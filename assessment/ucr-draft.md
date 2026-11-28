@@ -27,14 +27,14 @@
 
 ## 1. Objective
 
-This document defines the business and functional requirements for the Fiber Dashboard, a web application intended to serve as the master record for fibre cores and reservations, with Excel and KMZ files retained as data sources. It establishes the baseline for go-live and handover, and covers the following areas:
+This document defines the business and functional requirements for the Fiber Dashboard, a web application intended to serve as the master record for fibre cores and reservations. It establishes the baseline for go-live and handover. The Fiber Dashboard aims to:
 
-* Visibility of sites, segments, cores and available capacity on a map with route lines, supported by search by customer, segment or core
-* Route planning between two sites, with alternative route options
-* Core reservation requests, including admin approval, release, follow-up of stale reservations and an admin Action needed view, all supported by a full history
-* Calculated loss and Measured loss per core, with warning levels
-* Admin data editing with edit history, Excel and KMZ uploads, and KMZ download of a segment
-* Sign-in, user roles and account management
+* Provide a single source of truth for fibre core inventory, routes and reservations, replacing fragmented Excel workbooks and KMZ files
+* Give planners direct visibility of available cores, reducing the time taken to confirm availability and respond to customer requests
+* Remove the dependency on a single person by enabling planners to request cores and admins to approve them through one controlled process
+* Prevent double booking and recover unused capacity by ensuring that reservations are reviewed and released when no longer required
+* Ensure accountability by making every reservation and data change traceable to a user and time
+* Support network quality decisions by comparing Measured loss against Calculated loss for each core
 
 ---
 
