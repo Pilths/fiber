@@ -1,9 +1,9 @@
 # User Change Request: Fiber Dashboard
 
-| | |
+| Field | Value |
 | --- | --- |
 | Document | User Change Request: Fiber Dashboard |
-| Version | 0.2 |
+| Version | 0.3 |
 | Prepared by | [name] |
 | Project Sponsor | [name] |
 | Date | [date] |
@@ -14,6 +14,7 @@
 | --- | --- | --- | --- |
 | 0.1 | [date] | [name] | First draft |
 | 0.2 | [date] | [name] | Aligned to the UCR template and revised for formal language |
+| 0.3 | [date] | [name] | Updated KMZ requirements, added the Utilisation Dashboard, and formatted for Word |
 
 **Approved By**
 
@@ -22,8 +23,6 @@
 | [name] | Project Sponsor | | |
 | [name] | Business Owner | | |
 | [name] | IT Security | | |
-
----
 
 ## 1. Objective
 
@@ -35,8 +34,7 @@ This document defines the business and functional requirements for the Fiber Das
 * Prevent double booking and recover unused capacity by ensuring that reservations are reviewed and released when no longer required
 * Ensure accountability by making every reservation and data change traceable to a user and time
 * Support network quality decisions by comparing Measured loss against Calculated loss for each core
-
----
+* Support capacity planning by showing core utilisation across regions, route types and segments
 
 ## 2. Introduction
 
@@ -44,11 +42,9 @@ This requirement is raised by [requesting team] to replace the manual Excel-base
 
 At present, fibre core information is fragmented across separate Excel workbooks and KMZ files. Core availability, route information and loss readings are not viewed together, and all reservations are consolidated and updated manually by a single person. This approach limits visibility of available cores, allows reservations to remain held after they are no longer required, and provides no audit trail of requests and changes. Consequently, customer requests may be delayed while core availability is being confirmed.
 
-The Fiber Dashboard is proposed as a single planning tool that presents core availability, routes and loss information in one place. Planners select two sites, review feasible routes with available cores, and submit a reservation request for admin approval. Reservations held for more than three months are flagged for review, and every action is recorded with the user and time. Existing Excel and KMZ data is loaded through upload screens, after which the dashboard becomes the master record.
+The Fiber Dashboard is proposed as a single planning tool that presents core availability, routes, loss and utilisation information in one place. Planners select two sites, review feasible routes with available cores, and submit a reservation request for admin approval. Reservations held for more than three months are flagged for review, and every action is recorded with the user and time. Existing Excel and KMZ data is loaded through upload screens, after which the dashboard becomes the master record.
 
 Project Sponsor: [name, title]
-
----
 
 ## 3. Overview
 
@@ -66,6 +62,7 @@ At present:
 * Available cores are calculated manually by subtracting assigned cores from cores secured
 * No reminder exists for reservations that are no longer required
 * Measured loss is not compared with the expected loss of each core
+* Core utilisation across regions and routes cannot be seen without manual analysis
 * The source data contains inconsistencies
 * [Examples of process failures, such as lost reservations, double bookings or time spent]
 
@@ -75,8 +72,8 @@ At present:
 | --- | --- |
 | Project Sponsor | Owns the request and approves the scope and go-live |
 | Business Owner | Resolves open questions and accepts the delivery |
-| Planner | Identifies available cores, plans routes, submits reservation requests, retains or requests release of stale reservations, and withdraws their own pending requests |
-| Admin | Performs all planner functions, and additionally approves requests, releases cores, assigns cores, edits data, records Measured loss tests, uploads Excel and KMZ files, manages map elements and administers user accounts |
+| Planner | Identifies available cores, plans routes, submits reservation requests, retains or requests release of stale reservations, withdraws their own pending requests, and reviews utilisation |
+| Admin | Performs all planner functions, and additionally approves requests, releases cores, assigns cores, edits data, records Measured loss tests, uploads Excel and KMZ files, manages route lines and map elements, and administers user accounts |
 | Field team | Conducts physical loss tests. Results are recorded by an admin, and the team does not hold accounts |
 | Site master owner team | Maintains the site master workbook that is uploaded by the admin |
 | Data owner | Confirms data rules, for example that two sites are joined by no more than one segment |
@@ -92,8 +89,6 @@ At present:
 * All dates and the three-month stale rule follow Malaysia time
 * The map does not depend on any external map service
 * Production data has not yet been loaded
-
----
 
 ## 4. Project Details
 
@@ -112,6 +107,7 @@ At present:
 * Absence of an audit trail
 * Risk of double booking
 * Route drawings held separately from the inventory
+* No view of core utilisation to support capacity planning
 
 ### 4.3 Current Issues / Limitations
 
@@ -129,9 +125,8 @@ At present:
 * Admin approval before cores are held
 * Automatic flagging of stale reservations
 * Calculated loss and Measured loss presented together for each core
+* Utilisation by region, route type and segment visible at a glance
 * Complete history with no deletion of records
-
----
 
 ## 5. Scope of Delivery
 
@@ -151,222 +146,222 @@ At present:
 | Calculated loss and Measured loss per core with warning levels, and recording of Measured loss tests | One-time site master load |
 | Excel uploads for Sites, Segments and Reservations, closure of the reservation import, and Excel download of Sites and Segments | Monitoring sheet import |
 | KMZ import of route lines assigned to segments and displayed on the map | Interpretation of the free-text Port Info column |
-| Map elements from KMZ: display, hiding, reassignment and addition from KMZ | Joint closures on the map |
-| KMZ download of a segment | Dark theme |
-| Visible history of reservations, cores, edits and Measured loss tests | Mobile and tablet use |
+| Segments list (admin) with KMZ routes per segment: upload, download and removal of route lines | Joint closures on the map |
+| Map elements from KMZ: display, hiding, reassignment and addition from KMZ | Dark theme |
+| KMZ download of a segment | Mobile and tablet use |
+| Visible history of reservations, cores, edits and Measured loss tests | |
+| Utilisation Dashboard (GOOD to have, planned for this release) | |
 
 Items marked Out of Scope are not available to users in this release. Some have partial groundwork in the system but are not delivered until confirmed in a later phase.
-
----
 
 ## 6. Requirements
 
 ### 6.1 General Requirements
 
-* GR-001: The system MUST record every change with the user who made it and the time it was made.
-* GR-002: The system MUST NOT delete any record. Reservations, events, measurements and edits MUST be retained as history, and accounts MUST be deactivated rather than deleted.
-* GR-003: The system MUST NOT modify a reservation in place. Every change to a reservation MUST be recorded as a new event.
-* GR-004: After the initial import, the dashboard MUST serve as the master record, with Excel and KMZ files acting as data sources.
-* GR-005: The system MUST NOT allow later uploads to overwrite a field that has been edited in the dashboard.
-* GR-006: Remarks MUST be optional for every edit and event.
-* GR-007: The system MUST NOT indicate status by colour alone. A symbol, pattern or word MUST always accompany the colour.
-* GR-008: The system MUST allow only admins to approve, reject or release a reservation.
-* GR-009: The system MUST NOT allow any user to reserve more cores on a segment than its Free to reserve figure.
-* Priorities: **MUST have** = launch blocker; **GOOD to have** = target for launch; **NICE to have** = future release.
+**Priority definitions**
+
+| Priority | Meaning |
+| --- | --- |
+| MUST have | Launch blocker. The delivery is not accepted without it |
+| GOOD to have | Target for launch. Go-live may proceed without it |
+| NICE to have | Future release |
+
+**General rules**
+
+| ID | Requirement |
+| --- | --- |
+| GR-001 | The system MUST record every change with the user who made it and the time it was made. |
+| GR-002 | The system MUST NOT delete any record. Reservations, events, measurements and edits MUST be retained as history, and accounts MUST be deactivated rather than deleted. |
+| GR-003 | The system MUST NOT modify a reservation in place. Every change to a reservation MUST be recorded as a new event. |
+| GR-004 | After the initial import, the dashboard MUST serve as the master record, with Excel and KMZ files acting as data sources. |
+| GR-005 | The system MUST NOT allow later uploads to overwrite a field that has been edited in the dashboard. |
+| GR-006 | Remarks MUST be optional for every edit and event. |
+| GR-007 | The system MUST NOT indicate status by colour alone. A symbol, pattern or word MUST always accompany the colour. |
+| GR-008 | The system MUST allow only admins to approve, reject or release a reservation. |
+| GR-009 | The system MUST NOT allow any user to reserve more cores on a segment than its Free to reserve figure. |
 
 ### 6.2 Functional Requirements
 
 #### 6.2.1 Sign-in and Accounts
 
-**MUST Have**
-
-1. FR-001: The system MUST require users to sign in with a username and password. Self-registration MUST NOT be available.
-2. FR-002: The system MUST allow admins to create planner and admin accounts.
-3. FR-003: The system MUST allow admins to reset passwords and to deactivate or activate accounts. A deactivated user MUST NOT be able to sign in, and their name MUST remain in the history.
-4. FR-004: The system MUST regulate repeated failed sign-in attempts for the same username.
-5. FR-005: The system MUST NOT display admin screens (Approvals, Upload and Users) to planners.
-
-**NICE to Have**
-
-* Enterprise single sign-on
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-001 | The system MUST require users to sign in with a username and password. Self-registration MUST NOT be available. | MUST |
+| FR-002 | The system MUST allow admins to create planner and admin accounts. | MUST |
+| FR-003 | The system MUST allow admins to reset passwords and to deactivate or activate accounts. A deactivated user MUST NOT be able to sign in, and their name MUST remain in the history. | MUST |
+| FR-004 | The system MUST regulate repeated failed sign-in attempts for the same username. | MUST |
+| FR-005 | The system MUST NOT display admin screens (Approvals, Upload and Users) to planners. | MUST |
+| - | Enterprise single sign-on | NICE |
 
 #### 6.2.2 Inventory, Map and Search
 
-**MUST Have**
-
-1. FR-006: Each segment MUST connect two sites, and any two sites MUST be connected by no more than one segment.
-2. FR-007: Each segment MUST display one core for each verified core. A segment without a verified core count MUST be shown as blank and MUST NOT be available for reservation.
-3. FR-008: Each core MUST hold one of the following statuses: Available, Requested, Reserved or In service.
-4. FR-009: The map MUST display each segment as a line labelled with the number of available cores that can be reserved. Where a route line exists, the segment MUST follow it; otherwise, a straight line between its sites MUST be shown.
-5. FR-010: The header search MUST return customers, segments (entered as "A-B" in either order) and cores. Selecting a customer MUST highlight that customer's segments on the map.
-6. FR-011: The selected segment or route MUST be retained in the page link so that it can be shared.
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-006 | Each segment MUST connect two sites, and any two sites MUST be connected by no more than one segment. | MUST |
+| FR-007 | Each segment MUST display one core for each verified core. A segment without a verified core count MUST be shown as blank and MUST NOT be available for reservation. | MUST |
+| FR-008 | Each core MUST hold one of the following statuses: Available, Requested, Reserved or In service. | MUST |
+| FR-009 | The map MUST display each segment as a line labelled with the number of available cores that can be reserved. Where a route line exists, the segment MUST follow it; otherwise, a straight line between its sites MUST be shown. | MUST |
+| FR-010 | The header search MUST return customers, segments (entered as "A-B" in either order) and cores. Selecting a customer MUST highlight that customer's segments on the map. | MUST |
+| FR-011 | The selected segment or route MUST be retained in the page link so that it can be shared. | MUST |
 
 #### 6.2.3 Route Planning
 
-**MUST Have**
-
-1. FR-012: The system MUST allow a planner to enter Site A, Site B and the number of cores required per segment, and to select either Shortest distance or Most free cores.
-2. FR-013: The system MUST present up to five route options, each showing its segments, total distance in km, Calculated loss and lowest Free to reserve figure. The most suitable option MUST be labelled "Best match".
-3. FR-014: An option with insufficient free cores or an unverified segment MUST be marked, placed last in the list and excluded from reservation.
-4. FR-015: Segments marked as cut MUST NOT be used in route options.
-
-**NICE to Have**
-
-* "Lowest loss" route option
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-012 | The system MUST allow a planner to enter Site A, Site B and the number of cores required per segment, and to select either Shortest distance or Most free cores. | MUST |
+| FR-013 | The system MUST present up to five route options, each showing its segments, total distance in km, Calculated loss and lowest Free to reserve figure. The most suitable option MUST be labelled "Best match". | MUST |
+| FR-014 | An option with insufficient free cores or an unverified segment MUST be marked, placed last in the list and excluded from reservation. | MUST |
+| FR-015 | Segments marked as cut MUST NOT be used in route options. | MUST |
+| - | "Lowest loss" route option | NICE |
 
 #### 6.2.4 Reservation Requests
 
-**MUST Have**
-
-1. FR-016: A reservation MUST begin from "Reserve on this route", where the planner selects exactly the required number of Available cores on every segment of the route.
-2. FR-017: A customer, SRF ID and Opportunity ID MUST be specified for each request, while the planned date MUST be optional. **[Review: the current build has SRF ID as optional and no Opportunity ID field]** When a new customer is added, the system MUST warn of similar existing names.
-3. FR-018: A submitted request MUST hold its cores as Requested. No core MUST be reserved until an admin approves the request.
-4. FR-019: Where two planners select the same core, the system MUST accept the first request and inform the second planner which cores are no longer available.
-5. FR-020: A route reservation MUST be recorded as a single request across all of its segments.
-
-**NICE to Have**
-
-* Different core counts per segment within one route reservation
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-016 | A reservation MUST begin from "Reserve on this route", where the planner selects exactly the required number of Available cores on every segment of the route. | MUST |
+| FR-017 | A customer, SRF ID and Opportunity ID MUST be specified for each request, while the planned date MUST be optional. When a new customer is added, the system MUST warn of similar existing names. [Review: the current build has SRF ID as optional and no Opportunity ID field] | MUST |
+| FR-018 | A submitted request MUST hold its cores as Requested. No core MUST be reserved until an admin approves the request. | MUST |
+| FR-019 | Where two planners select the same core, the system MUST accept the first request and inform the second planner which cores are no longer available. | MUST |
+| FR-020 | A route reservation MUST be recorded as a single request across all of its segments. | MUST |
+| - | Different core counts per segment within one route reservation | NICE |
 
 #### 6.2.5 Approval, Rejection and Withdrawal
 
-**MUST Have**
-
-1. FR-021: The Approvals tab MUST list pending requests and release requests in order of age, oldest first, with a waiting count shown on the tab.
-2. FR-022: The system MUST allow an admin to approve or reject a pending request as a whole. Approved cores MUST become Reserved, and rejected cores MUST become Available.
-3. FR-023: The system MUST allow a planner to withdraw their own pending request, after which its cores MUST immediately become Available.
-4. FR-024: Pending requests MUST NOT expire.
-
-**NICE to Have**
-
-* Email alerts to admins for new requests
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-021 | The Approvals tab MUST list pending requests and release requests in order of age, oldest first, with a waiting count shown on the tab. | MUST |
+| FR-022 | The system MUST allow an admin to approve or reject a pending request as a whole. Approved cores MUST become Reserved, and rejected cores MUST become Available. | MUST |
+| FR-023 | The system MUST allow a planner to withdraw their own pending request, after which its cores MUST immediately become Available. | MUST |
+| FR-024 | Pending requests MUST NOT expire. | MUST |
+| - | Email alerts to admins for new requests | NICE |
 
 #### 6.2.6 Stale Reservations and Retention
 
-**MUST Have**
-
-1. FR-025: An approved reservation MUST be marked as Stale when three months have passed since its last approval or retention, unless a release request is pending.
-2. FR-026: Stale reservations MUST appear under the Stale filter, in the Action needed list, as a count badge on the My reservations tab, and in the Cores table.
-3. FR-027: The Keep action MUST be available only for stale reservations, to the requesting planner or an admin. Retaining a reservation MUST restart the three-month period.
-
-**NICE to Have**
-
-* Daily email digest of stale reservations for each planner
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-025 | An approved reservation MUST be marked as Stale when three months have passed since its last approval or retention, unless a release request is pending. | MUST |
+| FR-026 | Stale reservations MUST appear under the Stale filter, in the Action needed list, as a count badge on the My reservations tab, and in the Cores table. | MUST |
+| FR-027 | The Keep action MUST be available only for stale reservations, to the requesting planner or an admin. Retaining a reservation MUST restart the three-month period. | MUST |
+| - | Daily email digest of stale reservations for each planner | NICE |
 
 #### 6.2.7 Release
 
-**MUST Have**
-
-1. FR-028: The system MUST allow a planner to request the release of selected cores from their own approved reservation. These cores MUST remain Reserved until an admin decides, and only one release request MUST be pending at any time.
-2. FR-029: The system MUST allow an admin to release selected cores from any approved reservation directly, or to decline a release request.
-3. FR-030: A release MUST free only the selected cores, while the reservation and its history MUST be retained. Releasing all cores MUST end the reservation.
-
-**NICE to Have**
-
-* Correction of the customer or planned date on an approved reservation
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-028 | The system MUST allow a planner to request the release of selected cores from their own approved reservation. These cores MUST remain Reserved until an admin decides, and only one release request MUST be pending at any time. | MUST |
+| FR-029 | The system MUST allow an admin to release selected cores from any approved reservation directly, or to decline a release request. | MUST |
+| FR-030 | A release MUST free only the selected cores, while the reservation and its history MUST be retained. Releasing all cores MUST end the reservation. | MUST |
+| - | Correction of the customer or planned date on an approved reservation | NICE |
 
 #### 6.2.8 Count-only Reservations and Core Assignment
 
-**MUST Have**
-
-1. FR-031: Each reservation row imported from Excel MUST be recorded as a count-only reservation, which holds a number of cores on a segment without identifying specific cores.
-2. FR-032: Count-only reservations MUST appear as an "Unassigned" group in the Cores table and MUST reduce the Free to reserve figure.
-3. FR-033: The system MUST allow an admin to assign Available cores to an approved count-only reservation, up to the number that remains unassigned. Incorrectly assigned cores MUST be released and requested again.
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-031 | Each reservation row imported from Excel MUST be recorded as a count-only reservation, which holds a number of cores on a segment without identifying specific cores. | MUST |
+| FR-032 | Count-only reservations MUST appear as an "Unassigned" group in the Cores table and MUST reduce the Free to reserve figure. | MUST |
+| FR-033 | The system MUST allow an admin to assign Available cores to an approved count-only reservation, up to the number that remains unassigned. Incorrectly assigned cores MUST be released and requested again. | MUST |
 
 #### 6.2.9 My Reservations and Action Needed
 
-**MUST Have**
-
-1. FR-034: Planners MUST see only their own reservations, which can be filtered by All, Action needed, Pending and Stale.
-2. FR-035: The Action needed list MUST include stale reservations, pending release requests and reservations on cut segments.
-3. FR-036: Admins MUST additionally have an Action needed view covering the reservations of all planners.
-4. FR-037: Each reservation MUST display its age in days and only the actions permitted to the viewer.
-5. FR-038: The system MUST allow an admin to download the current Sites and Segments as an Excel workbook, in the same format accepted by the upload.
-
-**NICE to Have**
-
-* Excel export of reservations
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-034 | Planners MUST see only their own reservations, which can be filtered by All, Action needed, Pending and Stale. | MUST |
+| FR-035 | The Action needed list MUST include stale reservations, pending release requests and reservations on cut segments. | MUST |
+| FR-036 | Admins MUST additionally have an Action needed view covering the reservations of all planners. | MUST |
+| FR-037 | Each reservation MUST display its age in days and only the actions permitted to the viewer. | MUST |
+| - | Excel export of reservations | NICE |
 
 #### 6.2.10 Admin Data Editing
 
-**MUST Have**
-
-1. FR-039: The system MUST allow an admin to edit a segment's sites, distance, Region, cores secured and Total cores.
-2. FR-040: The system MUST allow an admin to edit a site's name, Region and coordinates. Site names MUST NOT contain the character "-".
-3. FR-041: The system MUST refuse a reduction of the verified core count where it would leave too few Available cores for count-only reservations.
-4. FR-042: The system MUST allow an admin to mark a segment as cut and to restore it. A cut applies to the whole segment, which then has no cores available to reserve. Reservations on a cut segment MUST be added to the Action needed list.
-5. FR-043: The system MUST allow an admin to set the ports of a single core, or to paste a port column for a segment end with a preview beforehand. Port labels MUST follow the format FDF1-MOD2-T3-P5 or ODF1-P5 and MUST be unique within each site.
-
-**NICE to Have**
-
-* Sites and data centres view (site details and racks)
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-038 | The system MUST allow an admin to edit a segment's sites, distance, Region, cores secured and Total cores. | MUST |
+| FR-039 | The system MUST allow an admin to edit a site's name, Region and coordinates. Site names MUST NOT contain the character "-". | MUST |
+| FR-040 | The system MUST refuse a reduction of the verified core count where it would leave too few Available cores for count-only reservations. | MUST |
+| FR-041 | The system MUST allow an admin to mark a segment as cut and to restore it. A cut applies to the whole segment, which then has no cores available to reserve. Reservations on a cut segment MUST be added to the Action needed list. | MUST |
+| FR-042 | The system MUST allow an admin to set the ports of a single core, or to paste a port column for a segment end with a preview beforehand. Port labels MUST follow the format FDF1-MOD2-T3-P5 or ODF1-P5 and MUST be unique within each site. | MUST |
+| - | Sites and data centres view (site details and racks) | NICE |
 
 #### 6.2.11 Visible History
 
-**MUST Have**
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-043 | Each reservation MUST display its history, showing the action taken, the user, the time and any Remarks. | MUST |
+| FR-044 | Core details MUST display the history of the core and all of its Measured loss tests, with the most recent first. | MUST |
+| FR-045 | The Edit segment and Edit site screens MUST display recent edits, showing the field, the previous and new values, the user and the time. | MUST |
 
-1. FR-044: Each reservation MUST display its history, showing the action taken, the user, the time and any Remarks.
-2. FR-045: Core details MUST display the history of the core and all of its Measured loss tests, with the most recent first.
-3. FR-046: The Edit segment and Edit site screens MUST display recent edits, showing the field, the previous and new values, the user and the time.
+#### 6.2.12 Excel Uploads and Download
 
-#### 6.2.12 Excel Uploads
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-046 | Every upload MUST present a preview before any data is saved. No data MUST be saved until the admin confirms. | MUST |
+| FR-047 | Every row MUST be assigned a status of Ready, Needs review or Rejected, together with a reason. The system MUST NOT infer missing values to allow a row to pass. | MUST |
+| FR-048 | The Sites upload MUST mark a missing site as inactive rather than deleting it, and MUST block a file containing 10% or more fewer rows than the dashboard unless the admin confirms. | MUST |
+| FR-049 | The Segments upload MUST create and update segments between known sites. A row referring to an unknown site MUST be marked Needs review, and a blank cell MUST NOT clear an existing value. | MUST |
+| FR-050 | The Reservations upload MUST import each row as a count-only reservation and MUST NOT change an existing reservation. | MUST |
+| FR-051 | The system MUST allow an admin to close the reservation import once. After closure, new reservations MUST be created only in the dashboard. [Review: check against the planned Excel export of reservations] | MUST |
+| FR-052 | The system MUST allow an admin to download the current Sites and Segments as an Excel workbook, in the same format accepted by the upload. | MUST |
+| - | Undo of a site master upload | NICE |
+| - | Monitoring sheet import | NICE |
+| - | Interpretation of the free-text Port Info column | NICE |
 
-**MUST Have**
+#### 6.2.13 KMZ Import, Route Lines and Map Elements
 
-1. FR-047: Every upload MUST present a preview before any data is saved. No data MUST be saved until the admin confirms.
-2. FR-048: Every row MUST be assigned a status of Ready, Needs review or Rejected, together with a reason. The system MUST NOT infer missing values to allow a row to pass.
-3. FR-049: The Sites upload MUST mark a missing site as inactive rather than deleting it, and MUST block a file containing 10% or more fewer rows than the dashboard unless the admin confirms.
-4. FR-050: The Segments upload MUST create and update segments between known sites. A row referring to an unknown site MUST be marked Needs review, and a blank cell MUST NOT clear an existing value.
-5. FR-051: The Reservations upload MUST import each row as a count-only reservation and MUST NOT change an existing reservation.
-6. FR-052: The system MUST allow an admin to close the reservation import once. After closure, new reservations MUST be created only in the dashboard. **[Review: check against the planned Excel export of reservations]**
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-053 | The system MUST allow an admin to upload a KMZ file and select the folders to be read. No data MUST be saved until the admin applies the import. | MUST |
+| FR-054 | Each line MUST be listed as Ready, To check or Skipped, with a suggested [Review] segment derived automatically from its title, folder or the location of its end points. The admin MUST be able to confirm, change or exclude each line. | MUST |
+| FR-055 | A line that would replace an existing route line on a segment MUST be flagged before the import is applied. | MUST |
+| FR-056 | An applied line MUST be stored as drawn against the selected segment. A segment MAY hold more than one route line. | MUST |
+| FR-057 | A KMZ upload MUST NOT create or delete a segment, nor change its distance, cores or route type. | MUST |
+| FR-058 | Other KMZ folders MUST be stored as map elements attached to a segment or site. The admin MUST be able to show, hide, reassign or add them from the Edit segment and Edit site screens. | MUST |
+| FR-059 | Route lines and map elements MUST NOT be deleted; they MAY only be hidden. Every change MUST be recorded in the history. | MUST |
+| FR-060 | The system MUST provide admins with a Segments list that can be searched and filtered by site and route. Expanding a segment MUST give access to Edit segment and its KMZ routes. | MUST |
+| FR-061 | The KMZ routes of a segment MUST list each route line with its folder, name, distance, source file and upload date. | MUST |
+| FR-062 | The system MUST allow an admin to upload a KMZ route for a single segment, download a stored route line, and remove a route line with the option to undo. | MUST |
+| FR-063 | The system MUST allow any user to download the selected segment as a KMZ file for use in Google Earth. | MUST |
+| - | Clusters | NICE |
 
-**NICE to Have**
+#### 6.2.14 Utilisation Dashboard
 
-* Undo of a site master upload
-* Monitoring sheet import
-* Interpretation of the free-text Port Info column
+The Utilisation Dashboard is planned for this release and is not yet built. It is rated GOOD to have, so go-live may proceed without it.
 
-#### 6.2.13 KMZ Import, Map Elements and Download
-
-**MUST Have**
-
-1. FR-053: The system MUST allow an admin to upload a KMZ file and select the folders to be read. No data MUST be saved until the admin applies the import.
-2. FR-054: Each line MUST be listed with a suggested **[Review]** segment, derived from its title or from the location of its end points. The admin MUST be able to confirm, change or exclude each line.
-3. FR-055: An applied line MUST be stored as drawn against the selected segment. A segment MAY hold more than one route line.
-4. FR-056: A KMZ upload MUST NOT create or delete a segment, nor change its distance, cores or route type.
-5. FR-057: Other KMZ folders MUST be stored as map elements attached to a segment or site. The admin MUST be able to show, hide, reassign or add them from the Edit segment and Edit site screens.
-6. FR-058: Map elements MUST NOT be deleted; they MAY only be hidden. Every change MUST be recorded in the history.
-7. FR-059: The system MUST allow any user to download the selected segment as a KMZ file for use in Google Earth.
-
-**NICE to Have**
-
-* Clusters
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-064 | The Inventory page MUST offer two views: Map and Dashboard. | GOOD |
+| FR-065 | The Dashboard MUST show a performance summary for each region, including core utilisation. | GOOD |
+| FR-066 | The Dashboard MUST show utilisation by route type together with the most utilised segments, in a single card. | GOOD |
+| FR-067 | The Dashboard MUST show customer hotspots: the customers holding the most cores and where those cores are. | GOOD |
+| FR-068 | The Dashboard MUST show average loss per km as a network health indicator. | GOOD |
+| FR-069 | The Dashboard MUST present plain utilisation figures for planners to interpret, rather than direct build recommendations or text summaries. Selecting an item MUST NOT open additional panels. | GOOD |
 
 ### 6.3 UI / UX Requirements
 
-**MUST Have**
-
-* A desktop layout with a minimum width of 1200 pixels, using a light theme
-* Accessibility in line with WCAG 2.1 AA, including readable text, sufficient contrast and full keyboard operation
-* Top-level tabs: Inventory and My reservations for all users, and Approvals (with a waiting count) and Upload for admins. Users and Change password are located in the account menu
-* An Inventory page presenting the map with the Site A to B panel and map filters alongside it, the segment diagram below, and the Cores table thereafter
-* A map in which line patterns indicate route type, site shapes indicate site kind, and closely located sites are grouped into a count badge
-* Reservation performed in a box displayed over the Inventory page
-* Concise status labels, with no helper text beneath titles or controls
-
-**NICE to Have**
-
-* Dark theme
+| Requirement | Priority |
+| --- | --- |
+| A desktop layout with a minimum width of 1200 pixels, using a light theme | MUST |
+| Accessibility in line with WCAG 2.1 AA, including readable text, sufficient contrast and full keyboard operation | MUST |
+| Top-level tabs: Inventory and My reservations for all users, and Approvals (with a waiting count) and Upload for admins. Users and Change password are located in the account menu | MUST |
+| An Inventory page presenting the map with the Site A to B panel and map filters alongside it, the segment diagram below, and the Cores table thereafter | MUST |
+| A map in which line patterns indicate route type, site shapes indicate site kind, and closely located sites are grouped into a count badge | MUST |
+| Reservation performed in a box displayed over the Inventory page | MUST |
+| Concise status labels, with no helper text beneath titles or controls | MUST |
+| Dark theme | NICE |
 
 ### 6.4 Loss and Network Rules Requirements
 
-**MUST Have**
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-070 | Loss MUST be recorded against a core rather than the whole cable, and MUST be labelled as either "Calculated loss" or "Measured loss". | MUST |
+| FR-071 | Calculated loss MUST be derived from the segment distance using the agreed formula (one splice every 4 km and two connectors per segment). The loss of a route MUST be the sum of its segments. Where no distance is recorded, no Calculated loss MUST be shown, rather than 0 dB. | MUST |
+| FR-072 | The system MUST allow an admin to record a Measured loss test for a core, comprising the value in dB, test date and test type. Tests MUST be added to the history and MUST NOT overwrite earlier results. | MUST |
+| FR-073 | Loss MUST be displayed in core details and the Reserve box, and MUST NOT be displayed on the map or the segment diagram. | MUST |
+| FR-074 | Each Measured loss MUST display a warning level according to its deviation above the Calculated loss, as set out in the warning band table below. | MUST |
+| FR-075 | Route type MUST be derived from the two end sites and MUST NOT be entered manually: two data centres = DC-DC; a data centre and a TOC = DC-TOC; a data centre and any other site = Metro; all other cases = Trunk. | MUST |
+| - | Measured loss coverage view | NICE |
+| - | Extended loss view | NICE |
 
-1. FR-060: Loss MUST be recorded against a core rather than the whole cable, and MUST be labelled as either "Calculated loss" or "Measured loss".
-2. FR-061: Calculated loss MUST be derived from the segment distance using the agreed formula (one splice every 4 km and two connectors per segment). The loss of a route MUST be the sum of its segments. Where no distance is recorded, no Calculated loss MUST be shown, rather than 0 dB.
-3. FR-062: The system MUST allow an admin to record a Measured loss test for a core, comprising the value in dB, test date and test type. Tests MUST be added to the history and MUST NOT overwrite earlier results.
-4. FR-063: Loss MUST be displayed in core details and the Reserve box, and MUST NOT be displayed on the map or the segment diagram.
-5. FR-064: Each Measured loss MUST display a warning level according to its deviation above the Calculated loss:
+**Warning bands**
 
 | Deviation | Level | Indicator |
 | --- | --- | --- |
@@ -375,13 +370,6 @@ Items marked Out of Scope are not available to users in this release. Some have 
 | 7 to 10% | High | Red diamond |
 | Above 10% | Off-scale | Red cross |
 
-6. FR-065: Route type MUST be derived from the two end sites and MUST NOT be entered manually: two data centres = DC-DC; a data centre and a TOC = DC-TOC; a data centre and any other site = Metro; all other cases = Trunk.
-
-**NICE to Have**
-
-* Measured loss coverage view
-* Extended loss view
-
 ### 6.5 Timeline Requirements
 
 | Phase | Expected Date | Impact / Remarks |
@@ -389,6 +377,7 @@ Items marked Out of Scope are not available to users in this release. Some have 
 | Requirement Finalisation | [TBC] | Requires all open questions to be resolved and this document to be approved |
 | UAT | [TBC] | Production Excel and KMZ data to be loaded and verified by planners and admins |
 | Go-Live | [TBC] | The reservation import is to be closed after the initial load |
+| Utilisation Dashboard | [TBC] | GOOD to have; may follow go-live without blocking it |
 | Handover | [TBC] | This document, the requirements and the decisions log are to be transferred to the receiving team |
 
 ### 6.6 Open Questions
@@ -404,17 +393,16 @@ Items marked Out of Scope are not available to users in this release. Some have 
 | 7 | Do production reservation rows contain blank or incomplete core assignments? | Data owner | [TBC] |
 | 8 | Which title format will the KMZ drawing team adopt for route lines? | Data owner | [TBC] |
 | 9 | Which data retention and compliance rules apply? | IT | [TBC] |
-
----
+| 10 | How is core utilisation to be calculated for the Utilisation Dashboard (for example, Reserved and In service cores as a share of verified cores)? | Business Owner | [TBC] |
 
 ## 7. System Architecture (High Level)
 
-* **Users:** Planners and admins, each with an individual account, accessing the dashboard from office desktop browsers
-* **Application layer:** The Fiber Dashboard web portal, covering inventory and map, route planning, reservations and approvals, loss, admin editing, uploads and user accounts
-* **Integrations:** Excel uploads (Sites, Segments and Reservations), KMZ uploads, and KMZ download for Google Earth. This release does not include email or any external map service
-* **Data layer:** A central database holding the full history of reservations, cores, edits, measurements, route lines, map elements and uploads. No records are deleted
-
----
+| Layer | Description |
+| --- | --- |
+| Users | Planners and admins, each with an individual account, accessing the dashboard from office desktop browsers |
+| Application layer | The Fiber Dashboard web portal, covering inventory and map, route planning, reservations and approvals, loss, utilisation, admin editing, uploads and user accounts |
+| Integrations | Excel uploads (Sites, Segments and Reservations) and download (Sites and Segments), KMZ uploads, and KMZ download for Google Earth. This release does not include email or any external map service |
+| Data layer | A central database holding the full history of reservations, cores, edits, measurements, route lines, map elements and uploads. No records are deleted |
 
 ## 8. Risks and Issues
 
@@ -427,103 +415,109 @@ A score of 15 or above (Impact × Possibility) is considered high.
 | System knowledge is held by a single developer | 4 | 3 | Hand over this document, the requirements and the decisions log |
 | An admin may approve their own request | 3 | 3 | Confirm the rule (6.6, item 2) and review approvals in the history in the interim |
 | Without email, new requests and stale reservations may be overlooked | 3 | 3 | Require users to review the dashboard daily and confirm the email requirement (6.6, item 3) |
-| KMZ line titles may not match site names | 2 | 4 | Use location-based suggestions and agree a title format (6.6, item 8) |
+| KMZ line titles may not match site names | 2 | 4 | Use automatic location-based suggestions and agree a title format (6.6, item 8) |
 | An incorrect customer or date may be recorded on an approved reservation | 2 | 3 | Release and request the cores again, and confirm the need for a correction screen (6.6, item 4) |
-
----
+| The Utilisation Dashboard may not be ready by go-live | 2 | 3 | Rated GOOD to have; go-live proceeds and the dashboard follows (6.5) |
 
 ## 9. Expectations and Conclusion
 
 This document sets out the business requirements for the Fiber Dashboard. Upon approval, it will serve as the baseline for UAT, go-live and handover. Reviewers are requested to confirm their respective sections and to respond to the open questions by [date]. Any change after approval will be subject to the change control process.
 
----
-
 ## Appendix A. Flowchart Context
 
 ### A1. Reservation Request through a Route
 
-* Actor: Planner
-* Steps:
-  1. The planner enters Site A, Site B, the number of cores required per segment, and either Shortest distance or Most free cores.
-  2. The system presents up to five route options.
-  3. Decision: does every segment have sufficient free cores and a verified core count? If not, the option is blocked and the planner selects another. If so, the planner selects "Reserve on this route".
-  4. The planner selects cores on each segment, specifies a customer, and optionally enters a planned date and SRF ID.
-  5. Decision: are all selected cores still available? If not, the request is refused and the planner selects again. If so, the cores become Requested.
-* End states: the request is pending; or no request is created.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Planner | Enters Site A, Site B, the number of cores required per segment, and either Shortest distance or Most free cores |
+| 2 | System | Presents up to five route options |
+| 3 | System | Decision: does every segment have sufficient free cores and a verified core count? If not, the option is blocked and the planner selects another. If so, the planner selects "Reserve on this route" |
+| 4 | Planner | Selects cores on each segment, and enters the customer, SRF ID, Opportunity ID and optional planned date |
+| 5 | System | Decision: are all selected cores still available? If not, the request is refused and the planner selects again. If so, the cores become Requested |
+| End | | Request pending; or no request created |
 
 ### A2. Approval, Rejection and Withdrawal
 
-* Actors: Admin, Planner
-* Steps:
-  1. The admin opens Approvals, ordered by age.
-  2. Decision: approve or reject? On approval, the cores become Reserved and the three-month period begins. On rejection, the cores become Available and the planner can view the Remarks.
-  3. Before a decision is made, the planner may withdraw the request, after which the cores become Available.
-* End states: Approved; Rejected; Withdrawn.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Opens Approvals, ordered by age |
+| 2 | Admin | Decision: approve or reject? On approval, the cores become Reserved and the three-month period begins. On rejection, the cores become Available and the planner can view the Remarks |
+| 3 | Planner | Before a decision is made, may withdraw the request, after which the cores become Available |
+| End | | Approved; Rejected; Withdrawn |
 
 ### A3. Stale Reservation and Retention
 
-* Actors: Planner, Admin
-* Steps:
-  1. An approved reservation without approval or retention for more than three months appears as Stale in the Action needed list.
-  2. Decision: retain, request release (planner) or release (admin)? Retention restarts the three-month period. Release proceeds as described in A4.
-* End states: approved and no longer stale; or the release process.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | System | Marks an approved reservation without approval or retention for more than three months as Stale and adds it to Action needed |
+| 2 | Planner or Admin | Decision: retain, request release (planner) or release (admin)? Retention restarts the three-month period. Release proceeds as in A4 |
+| End | | Approved and no longer stale; or the release process |
 
 ### A4. Release
 
-* Actors: Planner, Admin
-* Planner path: the planner selects cores from their own reservation and submits a release request. Decision (admin): release or decline? Release frees the selected cores, while declining keeps them Reserved.
-* Admin path: the admin selects cores from any approved reservation and releases them directly.
-* Decision: have all cores been released? If so, the reservation ends. If not, the remaining cores stay Reserved.
-* End states: partially released; fully released; declined.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1a | Planner | Selects cores from their own reservation and submits a release request |
+| 1b | Admin | Decision: release or decline? Release frees the selected cores; declining keeps them Reserved |
+| 2 | Admin | Alternatively, selects cores from any approved reservation and releases them directly |
+| 3 | System | Decision: have all cores been released? If so, the reservation ends. If not, the remaining cores stay Reserved |
+| End | | Partially released; fully released; declined |
 
 ### A5. Core Assignment for Count-only Reservations
 
-* Actor: Admin
-* Steps:
-  1. A count-only reservation appears in the Unassigned group of the Cores table.
-  2. The admin selects Available cores, up to the number that remains unassigned.
-* End states: partially assigned; fully assigned.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | System | Shows the count-only reservation in the Unassigned group of the Cores table |
+| 2 | Admin | Selects Available cores, up to the number that remains unassigned |
+| End | | Partially assigned; fully assigned |
 
 ### A6. Excel Uploads
 
-* Actor: Admin
-* Steps:
-  1. The admin selects Sites, Segments or Reservations and the relevant file.
-  2. Decision: does the file pass its validation checks? If not, the upload is blocked with a message.
-  3. The preview displays each row as Ready, Needs review or Rejected.
-  4. Decision: apply or discard? Applying saves Ready rows and preserves dashboard edits, while discarding saves nothing.
-  5. For Reservations only: once the import is closed, reservation rows are ignored with a warning.
-* End states: applied; discarded; blocked.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Selects Sites, Segments or Reservations and the relevant file |
+| 2 | System | Decision: does the file pass its validation checks? If not, the upload is blocked with a message |
+| 3 | System | Displays each row in the preview as Ready, Needs review or Rejected |
+| 4 | Admin | Decision: apply or discard? Applying saves Ready rows and preserves dashboard edits; discarding saves nothing |
+| 5 | System | For Reservations only: once the import is closed, reservation rows are ignored with a warning |
+| End | | Applied; discarded; blocked |
 
 ### A7. KMZ Import
 
-* Actor: Admin
-* Steps:
-  1. The admin uploads a KMZ file and selects the folders to be read.
-  2. The system lists each line with a suggested segment, and the admin may request suggestions based on location.
-  3. The admin confirms, changes or excludes each line, and selects a segment or site for each remaining folder.
-  4. Decision: apply or discard? Applying stores the route lines and map elements, while discarding saves nothing.
-* End states: route lines displayed on the map and map elements attached; or no data saved.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Uploads a KMZ file and selects the folders to be read |
+| 2 | System | Lists each line as Ready, To check or Skipped, with a segment suggested from its title, folder or end points, and flags any line that would replace an existing route |
+| 3 | Admin | Confirms, changes or excludes each line, and selects a segment or site for each remaining folder |
+| 4 | Admin | Decision: apply or discard? Applying stores the route lines and map elements; discarding saves nothing |
+| End | | Route lines displayed on the map and map elements attached; or no data saved |
 
-### A8. Segment and Site Editing
+### A8. KMZ Routes of a Single Segment
 
-* Actor: Admin
-* Steps:
-  1. The admin opens Edit segment or Edit site and changes the relevant fields, with optional Remarks.
-  2. Decision: would reducing the verified core count leave too few cores? If so, the change is refused.
-  3. Decision: is the segment marked as cut? If so, its Free to reserve figure becomes zero, it is excluded from routes, and its reservations are added to the Action needed list. Restoration reverses this.
-* End states: the record is updated, recorded in the history and protected from later uploads.
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Opens the Segments list, searches or filters, and expands a segment |
+| 2 | System | Lists the segment's route lines with folder, name, distance, file and upload date |
+| 3 | Admin | Decision: upload, download or remove? Upload adds a route from a KMZ file for this segment; download saves a route as a KMZ file; remove hides the route, with the option to undo |
+| End | | Route lines updated and recorded in the history |
 
-### A9. User Accounts
+### A9. Segment and Site Editing
 
-* Actors: Admin, User
-* Steps:
-  1. The admin creates an account.
-  2. The user signs in.
-  3. The admin may reset a password, or deactivate or activate an account.
-* End states: active user; deactivated user (unable to sign in, with history retained).
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Opens Edit segment or Edit site and changes the relevant fields, with optional Remarks |
+| 2 | System | Decision: would reducing the verified core count leave too few cores? If so, the change is refused |
+| 3 | System | Decision: is the segment marked as cut? If so, it has no cores available to reserve, is excluded from routes, and its reservations are added to Action needed. Restoration reverses this |
+| End | | Record updated, recorded in the history and protected from later uploads |
 
----
+### A10. User Accounts
+
+| Step | Actor | Action or Decision |
+| --- | --- | --- |
+| 1 | Admin | Creates an account |
+| 2 | User | Signs in |
+| 3 | Admin | May reset a password, or deactivate or activate an account |
+| End | | Active user; deactivated user (unable to sign in, with history retained) |
 
 ## Appendix B. Glossary
 
@@ -542,9 +536,11 @@ This document sets out the business requirements for the Fiber Dashboard. Upon a
 | Action needed | Reservations requiring a decision: stale, awaiting release, or on a cut segment |
 | Calculated loss | The expected loss of a core, derived from the segment distance |
 | Measured loss | The loss obtained from a physical field test |
-| Fiber cut | A segment marked as cut, with a Free to reserve figure of zero and excluded from routes |
+| Fiber cut | A segment marked as cut, with no cores available to reserve and excluded from routes |
 | Remarks | An optional free-text note recorded with an edit or event |
 | Needs review | An upload row that requires admin review before it can be saved |
+| Utilisation | The share of a segment's cores that are in use or held [definition to be confirmed, 6.6 item 10] |
+| Customer hotspot | A customer holding a large number of cores, and the locations of those cores |
 | SRF ID | [Definition required: service request reference] |
 | Opportunity ID | [Definition required] |
 | KMZ | A Google Earth file containing points, lines and areas |
