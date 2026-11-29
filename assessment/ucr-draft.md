@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | 0.1 | [date] | [name] | First draft |
 | 0.2 | [date] | [name] | Aligned to the UCR template and revised for formal language |
-| 0.3 | [date] | [name] | Updated KMZ requirements, added the Utilisation Dashboard, and formatted for Word |
+| 0.3 | [date] | [name] | Updated KMZ requirements, added the Utilisation Dashboard, formatted for Word, and removed open questions and appendices |
 
 **Approved By**
 
@@ -71,13 +71,6 @@ At present:
 | Role | Responsibility |
 | --- | --- |
 | Project Sponsor | Owns the request and approves the scope and go-live |
-| Business Owner | Resolves open questions and accepts the delivery |
-| Planner | Identifies available cores, plans routes, submits reservation requests, retains or requests release of stale reservations, withdraws their own pending requests, and reviews utilisation |
-| Admin | Performs all planner functions, and additionally approves requests, releases cores, assigns cores, edits data, records Measured loss tests, uploads Excel and KMZ files, manages route lines and map elements, and administers user accounts |
-| Field team | Conducts physical loss tests. Results are recorded by an admin, and the team does not hold accounts |
-| Site master owner team | Maintains the site master workbook that is uploaded by the admin |
-| Data owner | Confirms data rules, for example that two sites are joined by no more than one segment |
-| IT Security | Confirms sign-in and account requirements for go-live |
 
 ### 3.3 Assumptions
 
@@ -374,26 +367,11 @@ The Utilisation Dashboard is planned for this release and is not yet built. It i
 
 | Phase | Expected Date | Impact / Remarks |
 | --- | --- | --- |
-| Requirement Finalisation | [TBC] | Requires all open questions to be resolved and this document to be approved |
+| Requirement Finalisation | [TBC] | Requires this document to be approved |
 | UAT | [TBC] | Production Excel and KMZ data to be loaded and verified by planners and admins |
 | Go-Live | [TBC] | The reservation import is to be closed after the initial load |
 | Utilisation Dashboard | [TBC] | GOOD to have; may follow go-live without blocking it |
 | Handover | [TBC] | This document, the requirements and the decisions log are to be transferred to the receiving team |
-
-### 6.6 Open Questions
-
-| # | Question | Owner | Needed By |
-| --- | --- | --- | --- |
-| 1 | Are local accounts acceptable for go-live, or is single sign-on required? | IT Security | [TBC] |
-| 2 | Should an admin be prevented from approving their own request when other admins are available? | Business Owner | [TBC] |
-| 3 | Are email notifications (new request alerts and the stale digest) required for go-live? | Business Owner, IT | [TBC] |
-| 4 | Is a correction screen required for the customer or planned date? | Business Owner | [TBC] |
-| 5 | Is a Measured loss coverage view required? | Business Owner | [TBC] |
-| 6 | Should the site master move to a one-time load? | Site master owner team | [TBC] |
-| 7 | Do production reservation rows contain blank or incomplete core assignments? | Data owner | [TBC] |
-| 8 | Which title format will the KMZ drawing team adopt for route lines? | Data owner | [TBC] |
-| 9 | Which data retention and compliance rules apply? | IT | [TBC] |
-| 10 | How is core utilisation to be calculated for the Utilisation Dashboard (for example, Reserved and In service cores as a share of verified cores)? | Business Owner | [TBC] |
 
 ## 7. System Architecture (High Level)
 
@@ -413,136 +391,12 @@ A score of 15 or above (Impact × Possibility) is considered high.
 | Production data may not load cleanly | 4 | 4 | Load production Excel and KMZ data before go-live and resolve every row marked Needs review |
 | Reservations may continue to be made in Excel after go-live | 4 | 3 | Close the reservation import after the initial load and communicate the change to users |
 | System knowledge is held by a single developer | 4 | 3 | Hand over this document, the requirements and the decisions log |
-| An admin may approve their own request | 3 | 3 | Confirm the rule (6.6, item 2) and review approvals in the history in the interim |
-| Without email, new requests and stale reservations may be overlooked | 3 | 3 | Require users to review the dashboard daily and confirm the email requirement (6.6, item 3) |
-| KMZ line titles may not match site names | 2 | 4 | Use automatic location-based suggestions and agree a title format (6.6, item 8) |
-| An incorrect customer or date may be recorded on an approved reservation | 2 | 3 | Release and request the cores again, and confirm the need for a correction screen (6.6, item 4) |
+| An admin may approve their own request | 3 | 3 | Confirm the approval rule with the Business Owner and review approvals in the history in the interim |
+| Without email, new requests and stale reservations may be overlooked | 3 | 3 | Require users to review the dashboard daily and confirm the email requirement with the Business Owner |
+| KMZ line titles may not match site names | 2 | 4 | Use automatic location-based suggestions and agree a title format with the drawing team |
+| An incorrect customer or date may be recorded on an approved reservation | 2 | 3 | Release and request the cores again, and confirm the need for a correction screen with the Business Owner |
 | The Utilisation Dashboard may not be ready by go-live | 2 | 3 | Rated GOOD to have; go-live proceeds and the dashboard follows (6.5) |
 
 ## 9. Expectations and Conclusion
 
-This document sets out the business requirements for the Fiber Dashboard. Upon approval, it will serve as the baseline for UAT, go-live and handover. Reviewers are requested to confirm their respective sections and to respond to the open questions by [date]. Any change after approval will be subject to the change control process.
-
-## Appendix A. Flowchart Context
-
-### A1. Reservation Request through a Route
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Planner | Enters Site A, Site B, the number of cores required per segment, and either Shortest distance or Most free cores |
-| 2 | System | Presents up to five route options |
-| 3 | System | Decision: does every segment have sufficient free cores and a verified core count? If not, the option is blocked and the planner selects another. If so, the planner selects "Reserve on this route" |
-| 4 | Planner | Selects cores on each segment, and enters the customer, SRF ID, Opportunity ID and optional planned date |
-| 5 | System | Decision: are all selected cores still available? If not, the request is refused and the planner selects again. If so, the cores become Requested |
-| End | | Request pending; or no request created |
-
-### A2. Approval, Rejection and Withdrawal
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Opens Approvals, ordered by age |
-| 2 | Admin | Decision: approve or reject? On approval, the cores become Reserved and the three-month period begins. On rejection, the cores become Available and the planner can view the Remarks |
-| 3 | Planner | Before a decision is made, may withdraw the request, after which the cores become Available |
-| End | | Approved; Rejected; Withdrawn |
-
-### A3. Stale Reservation and Retention
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | System | Marks an approved reservation without approval or retention for more than three months as Stale and adds it to Action needed |
-| 2 | Planner or Admin | Decision: retain, request release (planner) or release (admin)? Retention restarts the three-month period. Release proceeds as in A4 |
-| End | | Approved and no longer stale; or the release process |
-
-### A4. Release
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1a | Planner | Selects cores from their own reservation and submits a release request |
-| 1b | Admin | Decision: release or decline? Release frees the selected cores; declining keeps them Reserved |
-| 2 | Admin | Alternatively, selects cores from any approved reservation and releases them directly |
-| 3 | System | Decision: have all cores been released? If so, the reservation ends. If not, the remaining cores stay Reserved |
-| End | | Partially released; fully released; declined |
-
-### A5. Core Assignment for Count-only Reservations
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | System | Shows the count-only reservation in the Unassigned group of the Cores table |
-| 2 | Admin | Selects Available cores, up to the number that remains unassigned |
-| End | | Partially assigned; fully assigned |
-
-### A6. Excel Uploads
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Selects Sites, Segments or Reservations and the relevant file |
-| 2 | System | Decision: does the file pass its validation checks? If not, the upload is blocked with a message |
-| 3 | System | Displays each row in the preview as Ready, Needs review or Rejected |
-| 4 | Admin | Decision: apply or discard? Applying saves Ready rows and preserves dashboard edits; discarding saves nothing |
-| 5 | System | For Reservations only: once the import is closed, reservation rows are ignored with a warning |
-| End | | Applied; discarded; blocked |
-
-### A7. KMZ Import
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Uploads a KMZ file and selects the folders to be read |
-| 2 | System | Lists each line as Ready, To check or Skipped, with a segment suggested from its title, folder or end points, and flags any line that would replace an existing route |
-| 3 | Admin | Confirms, changes or excludes each line, and selects a segment or site for each remaining folder |
-| 4 | Admin | Decision: apply or discard? Applying stores the route lines and map elements; discarding saves nothing |
-| End | | Route lines displayed on the map and map elements attached; or no data saved |
-
-### A8. KMZ Routes of a Single Segment
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Opens the Segments list, searches or filters, and expands a segment |
-| 2 | System | Lists the segment's route lines with folder, name, distance, file and upload date |
-| 3 | Admin | Decision: upload, download or remove? Upload adds a route from a KMZ file for this segment; download saves a route as a KMZ file; remove hides the route, with the option to undo |
-| End | | Route lines updated and recorded in the history |
-
-### A9. Segment and Site Editing
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Opens Edit segment or Edit site and changes the relevant fields, with optional Remarks |
-| 2 | System | Decision: would reducing the verified core count leave too few cores? If so, the change is refused |
-| 3 | System | Decision: is the segment marked as cut? If so, it has no cores available to reserve, is excluded from routes, and its reservations are added to Action needed. Restoration reverses this |
-| End | | Record updated, recorded in the history and protected from later uploads |
-
-### A10. User Accounts
-
-| Step | Actor | Action or Decision |
-| --- | --- | --- |
-| 1 | Admin | Creates an account |
-| 2 | User | Signs in |
-| 3 | Admin | May reset a password, or deactivate or activate an account |
-| End | | Active user; deactivated user (unable to sign in, with history retained) |
-
-## Appendix B. Glossary
-
-| Term | Definition |
-| --- | --- |
-| Site | Any end point of a segment, such as a site, a building or equipment within it |
-| Segment | A connection between two sites. Two sites are connected by no more than one segment |
-| Route | A label for a group of segments. Routing is performed over segments |
-| Core | A single fibre within the cable of a segment |
-| Core verification | The check that determines how many cores a segment displays |
-| Verified cores | The number of cores a segment displays, as determined by core verification |
-| Total cores | The number of cores in the cable, recorded for information only |
-| Free to reserve | Available verified cores less unassigned count-only holdings. This is zero when the segment is cut or not verified |
-| Count-only reservation | A reservation holding a number of cores without identifying them, imported from Excel |
-| Stale | An approved reservation without approval or retention for more than three months |
-| Action needed | Reservations requiring a decision: stale, awaiting release, or on a cut segment |
-| Calculated loss | The expected loss of a core, derived from the segment distance |
-| Measured loss | The loss obtained from a physical field test |
-| Fiber cut | A segment marked as cut, with no cores available to reserve and excluded from routes |
-| Remarks | An optional free-text note recorded with an edit or event |
-| Needs review | An upload row that requires admin review before it can be saved |
-| Utilisation | The share of a segment's cores that are in use or held [definition to be confirmed, 6.6 item 10] |
-| Customer hotspot | A customer holding a large number of cores, and the locations of those cores |
-| SRF ID | [Definition required: service request reference] |
-| Opportunity ID | [Definition required] |
-| KMZ | A Google Earth file containing points, lines and areas |
-| Route line | A KMZ line stored against a segment and displayed on the map |
-| Map element | A KMZ folder attached to a segment or site and displayed on the map |
+This document sets out the business requirements for the Fiber Dashboard. Upon approval, it will serve as the baseline for UAT, go-live and handover. Reviewers are requested to confirm their respective sections by [date]. Any change after approval will be subject to the change control process.
