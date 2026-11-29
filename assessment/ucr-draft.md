@@ -135,7 +135,7 @@ At present:
 
 ## 5. Scope of Delivery
 
-| In Scope | Out of Scope |
+| In Scope | Out of Scope (not in this release; future phases) |
 | --- | --- |
 | Sign-in and sign-out | Enterprise single sign-on |
 | User account management by admins: creation, password reset, deactivation and activation | Email alerts for new requests |
@@ -154,6 +154,8 @@ At present:
 | Map elements from KMZ: display, hiding, reassignment and addition from KMZ | Joint closures on the map |
 | KMZ download of a segment | Dark theme |
 | Visible history of reservations, cores, edits and Measured loss tests | Mobile and tablet use |
+
+Items marked Out of Scope are not available to users in this release. Some have partial groundwork in the system but are not delivered until confirmed in a later phase.
 
 ---
 
