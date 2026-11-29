@@ -10,6 +10,16 @@ export const STATUS: Record<CoreStatus, { icon: IconName; cls: string; tone: str
   Reserved: { icon: "rs", cls: "core-reserved", tone: "text-foreground" },
   "In use": { icon: "iu", cls: "core-inuse", tone: "text-use" },
 };
+// Display order of the four statuses, the stacked-bar part class of each, and the label for a segment with no region.
+export const STATUSES: CoreStatus[] = ["Available", "Requested", "Reserved", "In use"];
+export const BAR_CLASS: Record<CoreStatus, string> = {
+  Available: "border border-line bg-white text-foreground",
+  Requested: STATUS.Requested.cls,
+  Reserved: STATUS.Reserved.cls,
+  "In use": STATUS["In use"].cls,
+};
+export const NO_REGION = "No region";
+
 // The API and the data keep "In use"; the screens say "In service".
 export const statusLabel = (status: string) => (status === "In use" ? "In service" : status);
 

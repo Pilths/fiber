@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import type { View } from "@/components/Header";
+import type { InventorySub } from "@/components/InventoryView";
 import { ignoreFailure } from "@/lib/utils";
 
 type Bell = components["schemas"]["Bell"];
@@ -24,6 +25,8 @@ export function useDashboardView() {
   const [view, setViewState] = useState<View>(location.hash === "#users" ? "users" : "map");
   const [bell, setBell] = useState<Bell | null>(null);
   const [stale, setStale] = useState(0);
+  // Inventory shows the map or the Dashboard.
+  const [sub, setSub] = useState<InventorySub>("map");
   // Upload stays mounted once opened (hidden on other views),
   // so a staged preview and its choices survive tab changes.
   const [uploadSeen, setUploadSeen] = useState(false);
@@ -61,5 +64,5 @@ export function useDashboardView() {
 
   useEffect(refreshBell, [refreshBell, view]);
 
-  return { view, setView, bell, stale, uploadSeen, refreshBell };
+  return { view, setView, sub, setSub, bell, stale, uploadSeen, refreshBell };
 }
