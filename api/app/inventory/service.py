@@ -58,7 +58,7 @@ SELECT c.id, c.number, v.status, pa.port_id AS port_a, pb.port_id AS port_b,
        COALESCE(cust.name, hc.name) AS customer,
        COALESCE(corr_date.planned_date, r.planned_date) AS planned_date,
        r.id AS reservation_id, COALESCE(st.is_stale, false) AS stale, st.stale_since,
-       r.srf_id, pu.display_name AS planner,
+       r.srf_id, r.opportunity_id, pu.display_name AS planner,
        (now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date AS age_days
 FROM cores c
 JOIN core_status_v v ON v.core_id = c.id
@@ -106,7 +106,8 @@ CORE_ONE_SQL = (
 # Count-only holds with cores still to assign; customer and date take the latest correction like CORE_SQL.
 UNASSIGNED_SQL = f"""
 SELECT u.reservation_id, COALESCE(cust.name, hc.name) AS customer, u.remaining,
-       COALESCE(corr_date.planned_date, r.planned_date) AS planned_date, r.srf_id, pu.display_name AS planner,
+       COALESCE(corr_date.planned_date, r.planned_date) AS planned_date, r.srf_id, r.opportunity_id,
+       pu.display_name AS planner,
        COALESCE((now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date, 0) AS age_days
 FROM reservation_unassigned_v u
 JOIN reservations r ON r.id = u.reservation_id
@@ -308,6 +309,7 @@ def _holder(db: Session, row: Any, user: CurrentUser) -> Holder:
         stale=row["stale"],
         stale_since=row["stale_since"],
         srf_id=row["srf_id"],
+        opportunity_id=row["opportunity_id"],
         planner=row["planner"],
         age_days=row["age_days"],
         owner=Owner(**owner),

@@ -128,9 +128,9 @@ HELD_CORE_IDS_SQL = (
 CUSTOMER_EXISTS_SQL = "SELECT 1 FROM customers WHERE id = :customer_id"
 
 INSERT_RESERVATION_SQL = """
-INSERT INTO reservations (customer_id, planner_id, planned_date, is_new_customer, srf_id)
+INSERT INTO reservations (customer_id, planner_id, planned_date, is_new_customer, srf_id, opportunity_id)
 VALUES (:customer_id, :planner_id, :planned_date,
-        NOT EXISTS (SELECT 1 FROM reservations WHERE customer_id = :customer_id), :srf_id)
+        NOT EXISTS (SELECT 1 FROM reservations WHERE customer_id = :customer_id), :srf_id, :opportunity_id)
 RETURNING id
 """
 
@@ -348,7 +348,7 @@ def _check_book(db: Session, core_ids: list[int]) -> list[dict[str, Any]]:
 # ---------- planner / any user ----------
 
 def create(db: Session, user: CurrentUser, customer_id: int, planned_date: date | None, core_ids: list[int],
-           srf_id: str | None = None) -> ReservationOut:
+           srf_id: str, opportunity_id: str) -> ReservationOut:
     core_ids = sorted(set(core_ids))
     set_lock_timeout(db)
     if not _customer_exists(db, customer_id):
@@ -358,7 +358,8 @@ def create(db: Session, user: CurrentUser, customer_id: int, planned_date: date 
         "customer_id": customer_id,
         "planner_id": user.id,
         "planned_date": planned_date,
-        "srf_id": (srf_id or "").strip() or None,
+        "srf_id": srf_id,
+        "opportunity_id": opportunity_id,
     }
     reservation_id = db.execute(text(INSERT_RESERVATION_SQL), params).scalar_one()
     _event(db, reservation_id, "requested", user)

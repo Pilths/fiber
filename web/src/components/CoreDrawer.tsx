@@ -175,6 +175,8 @@ function CoreFacts({ core, holder, loss, calc }: {
     : <Blank key="p">No ports yet</Blank>;
   const facts: [string, ReactNode][] = [
     ["Customer", core.customer ?? notApplicable],
+    ["SRF ID", core.srf_id ?? notApplicable],
+    ["Opportunity ID", core.opportunity_id ?? notApplicable],
     ["Reserved by", reservedBy],
     ["Ports", ports],
     ["Planned date", core.planned_date ?? notApplicable],

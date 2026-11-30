@@ -1,3 +1,4 @@
+import { coordinateError, parseCoordinate } from "@/lib/coordinate";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { SITE_KINDS } from "@/lib/useSiteList";
@@ -14,6 +15,11 @@ export function AddSiteBox({ onClose, onSaved }: { onClose: () => void; onSaved:
   };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    const problem = coordinateError(form.lat, form.lon);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -21,8 +27,8 @@ export function AddSiteBox({ onClose, onSaved }: { onClose: () => void; onSaved:
         body: {
           name: form.name,
           kind: form.kind,
-          lat: form.lat === "" ? null : Number(form.lat),
-          lon: form.lon === "" ? null : Number(form.lon),
+          lat: parseCoordinate(form.lat, "lat"),
+          lon: parseCoordinate(form.lon, "lon"),
           remarks: "",
         },
       });
@@ -50,11 +56,11 @@ export function AddSiteBox({ onClose, onSaved }: { onClose: () => void; onSaved:
           <span />
           <label>
             <span className={LBL}>Lat</span>
-            <input className="field" inputMode="decimal" value={form.lat} onChange={set("lat")} />
+            <input className="field" placeholder="3.1425 or 3°8'30&quot;N" value={form.lat} onChange={set("lat")} />
           </label>
           <label>
             <span className={LBL}>Long</span>
-            <input className="field" inputMode="decimal" value={form.lon} onChange={set("lon")} />
+            <input className="field" placeholder="101.6869 or 101°41'12&quot;E" value={form.lon} onChange={set("lon")} />
           </label>
         </div>
         {error && <p role="alert" className="mt-3 text-body font-semibold text-red">{error}</p>}

@@ -24,7 +24,7 @@ function LineRows({ staged, statuses, state }: {
       <thead>
         <tr>
           <th scope="col"><span className="sr-only">Add</span></th><th scope="col">Name</th><th scope="col">Folder</th>
-          <th scope="col">Distance</th><th scope="col">Status</th>
+          <th scope="col">Distance (km)</th><th scope="col">Status</th>
         </tr>
       </thead>
       <tbody>
@@ -39,7 +39,7 @@ function LineRows({ staged, statuses, state }: {
               </td>
               <td title={name}>{name}</td>
               <td title={line?.folder_path}>{line?.folder_path || "-"}</td>
-              <td className="num">{status.distance_km.toFixed(1)} km</td>
+              <td className="num">{status.distance_km.toFixed(1)}</td>
               <td className={STATUS_CLASS[status.status]}>{STATUS_LABEL[status.status]}</td>
             </tr>
           );

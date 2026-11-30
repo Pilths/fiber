@@ -14,6 +14,7 @@ from app.ingest import checks
 from app.ingest.checks import blank, clean, norm
 
 SRF_HEADERS = ("srf", "srf id", "srf no", "srf number", "srf ref")  # optional header, any one
+OPPORTUNITY_HEADERS = ("opportunity id", "opportunity", "opportunity no", "opp id")  # optional, any one
 
 
 @dataclass
@@ -230,6 +231,8 @@ def _reservation(row: RowResult, fields: dict[str, Any], label: str | None, know
     parsed["remark"] = _text(fields.get("remark"))
     srf_value = next((fields[header] for header in SRF_HEADERS if header in fields), None)
     parsed["srf_id"] = _text(srf_value)
+    opportunity_value = next((fields[header] for header in OPPORTUNITY_HEADERS if header in fields), None)
+    parsed["opportunity_id"] = _text(opportunity_value)
     parsed["port_info_raw"] = _text(fields.get("port info"))
     parsed["monitoring_code"] = _text(fields.get("fiber core monitoring"))
 

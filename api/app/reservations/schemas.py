@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, StringConstraints
 
 # Remarks are optional (owner decision, 5 Nov 2026); a blank one is stored as NULL.
 Remarks = Annotated[str, StringConstraints(strip_whitespace=True)]
+# SRF ID and Opportunity ID are required on a dashboard reservation (owner decision, 30 Nov 2026).
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Status = Literal["pending", "rejected", "withdrawn", "approved", "ended"]
 
 
@@ -12,7 +14,8 @@ class ReservationCreate(BaseModel):
     customer_id: int
     planned_date: date | None = None
     cores: list[int] = Field(min_length=1)
-    srf_id: str | None = None
+    srf_id: RequiredText
+    opportunity_id: RequiredText
 
 
 class CoreIds(BaseModel):

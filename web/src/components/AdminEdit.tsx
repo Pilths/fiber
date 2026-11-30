@@ -210,12 +210,12 @@ export function EditSiteDialog({ siteId, onClose, onSaved }: {
             </label>
             <label>
               <span className={lbl}>Latitude</span>
-              <input className="field" type="number" step="any" min="-90" max="90" value={form.lat}
+              <input className="field" value={form.lat}
                 onChange={edit.setField("lat")} placeholder="No location" />
             </label>
             <label>
               <span className={lbl}>Longitude</span>
-              <input className="field" type="number" step="any" min="-180" max="180" value={form.lon}
+              <input className="field" value={form.lon}
                 onChange={edit.setField("lon")} placeholder="No location" />
             </label>
             <label>

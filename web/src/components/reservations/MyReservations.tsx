@@ -35,6 +35,7 @@ function chipFilter(chip: Chip, needsAction: Set<number>): (reservation: Reserva
 // every planner's items, while for a planner it would repeat the Action needed chip.
 export function MyReservations({ me, onChanged }: { me: Me; onChanged: () => void }) {
   const [chip, setChip] = useState<Chip>("All");
+  const [term, setTerm] = useState("");
   const mine = useLoad(() => api.get("/api/reservations", { query: { mine: true } }));
   const review = useLoad(() => api.get("/api/needs-review"));
   const needsAction = new Set((review.data ?? []).map((item) => item.reservation.id));
@@ -44,11 +45,18 @@ export function MyReservations({ me, onChanged }: { me: Me; onChanged: () => voi
     onChanged();
   };
   const countOf = (name: Chip) => (mine.data ?? []).filter(chipFilter(name, needsAction)).length;
-  const shown = mine.data?.filter(chipFilter(chip, needsAction));
+  // ponytail: matches against all of a reservation's text (customer, segments, cores, ports); no per-field index
+  const needle = term.trim().toLowerCase();
+  const shown = mine.data
+    ?.filter(chipFilter(chip, needsAction))
+    .filter((reservation) => !needle || JSON.stringify(reservation).toLowerCase().includes(needle));
   return (
     <>
       <section aria-labelledby="mine-h" className="card mx-auto w-full max-w-4xl space-y-3">
         <h2 id="mine-h" className="text-base leading-6 font-semibold">My reservations</h2>
+        <input type="search" className="field" aria-label="Search my reservations"
+          placeholder="Search customer, site, segment or core" value={term}
+          onChange={(event) => setTerm(event.target.value)} />
         <div role="group" aria-label="Filter reservations" className="flex gap-2">
           {CHIPS.map((name) => (
             <button key={name} type="button" className="chip" aria-pressed={chip === name} onClick={() => setChip(name)}>

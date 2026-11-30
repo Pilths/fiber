@@ -73,7 +73,7 @@ export function Header(props: HeaderProps) {
           ))}
         </ul>
       </nav>
-      <GlobalSearch onPick={onPick} />
+      {view === "mine" ? <div className="ml-auto" /> : <GlobalSearch onPick={onPick} />}
       {me && <Account me={me} onView={onView} onSignOut={onSignOut} onChangePassword={onChangePassword} />}
     </header>
   );

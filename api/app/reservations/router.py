@@ -22,7 +22,8 @@ User = Annotated[CurrentUser, Depends(get_current_user)]
 
 @router.post("/reservations")
 def create_reservation(db: DB, user: User, body: ReservationCreate) -> ReservationOut:
-    return service.create(db, user, body.customer_id, body.planned_date, body.cores, body.srf_id)
+    return service.create(db, user, body.customer_id, body.planned_date, body.cores, body.srf_id,
+                          body.opportunity_id)
 
 
 @router.get("/reservations")

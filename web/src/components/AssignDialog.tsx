@@ -55,8 +55,7 @@ export function AssignDialog({ d: detail, hold, onClose, onSaved }: {
   return (
     <Dialog title={`Assign cores to ${hold.customer ?? `reservation #${hold.reservation_id}`}`} onClose={onClose} wide>
       <p className="mt-2 text-body text-muted-foreground">
-        Reservation #{hold.reservation_id}, {hold.remaining} unassigned. Choose up to {hold.remaining}.{" "}
-        <b className="font-semibold text-foreground">{picked.size} chosen</b>.
+        Reservation #{hold.reservation_id}, {hold.remaining} unassigned. Choose up to {hold.remaining}.
       </p>
       {error && (
         <p role="alert" className="mt-3 rounded-md border border-red bg-red-bg px-3 py-2 text-body font-semibold text-red">

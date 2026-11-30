@@ -49,6 +49,7 @@ class CoreDetail(BaseModel):
     stale: bool = False
     stale_since: date | None = None  # date the 3-month stale clock started (latest keep, else approval)
     srf_id: str | None = None
+    opportunity_id: str | None = None
     planner: str | None = None  # display name of the planner who made the reservation
     age_days: int | None = None  # days since requested (Asia/Kuala_Lumpur dates)
 
@@ -67,6 +68,7 @@ class Holder(BaseModel):
     stale: bool
     stale_since: date | None
     srf_id: str | None = None
+    opportunity_id: str | None = None
     planner: str | None = None
     age_days: int
     owner: Owner
@@ -92,6 +94,7 @@ class UnassignedHold(BaseModel):
     remaining: int
     planned_date: date | None
     srf_id: str | None = None
+    opportunity_id: str | None = None
     planner: str | None = None
     age_days: int
 

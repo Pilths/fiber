@@ -36,6 +36,7 @@ export function useReserveBox(
   const [legData, setLegData] = useState<Record<number, LegData>>({});
   const [date, setDate] = useState("");
   const [srf, setSrf] = useState("");
+  const [opportunity, setOpportunity] = useState("");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,16 +93,18 @@ export function useReserveBox(
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setTried(true);
-    if (!customerPicker.customer || !ready) {
+    const srfId = srf.trim();
+    const opportunityId = opportunity.trim();
+    if (!customerPicker.customer || !ready || !srfId || !opportunityId) {
       return;
     }
     setBusy(true);
     setError(null);
-    const srfId = srf.trim();
     const body = {
       customer_id: customerPicker.customer.id,
       planned_date: date || null,
-      ...(srfId && { srf_id: srfId }),
+      srf_id: srfId,
+      opportunity_id: opportunityId,
       cores: [...ticked],
     };
     try {
@@ -131,6 +134,8 @@ export function useReserveBox(
     setDate,
     srf,
     setSrf,
+    opportunity,
+    setOpportunity,
     tried,
     busy,
     error,

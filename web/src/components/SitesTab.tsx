@@ -27,7 +27,6 @@ function Row({ row, onEdit, onSegments }: { row: SiteRow } & Pick<Props, "onEdit
           Edit
         </button>
       </td>
-      <td aria-hidden="true" />
     </tr>
   );
 }
@@ -50,14 +49,13 @@ export function SitesTab({ list, onEdit, onSegments }: Props) {
       {list.error && <p role="alert" className="px-4 pb-3 text-body font-semibold text-red">{list.error}</p>}
       <table className="tbl border-t" aria-label="Sites">
         <colgroup>
-          <col className="w-[260px]" /><col className="w-[130px]" /><col className="w-[130px]" />
-          <col className="w-[130px]" /><col className="w-[120px]" /><col className="w-[90px]" /><col />
+          <col className="w-[28%]" /><col className="w-[14%]" /><col className="w-[16%]" />
+          <col className="w-[16%]" /><col className="w-[14%]" /><col className="w-[12%]" />
         </colgroup>
         <thead>
           <tr>
             <th scope="col">Name</th><th scope="col">Type</th><th scope="col">Lat</th><th scope="col">Long</th>
             <th scope="col">Segments</th><th scope="col"><span className="sr-only">Edit</span></th>
-            <th scope="col" aria-hidden="true" />
           </tr>
         </thead>
         <tbody>

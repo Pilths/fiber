@@ -1631,6 +1631,8 @@ export interface components {
             stale_since?: string | null;
             /** Srf Id */
             srf_id?: string | null;
+            /** Opportunity Id */
+            opportunity_id?: string | null;
             /** Planner */
             planner?: string | null;
             /** Age Days */
@@ -1916,6 +1918,8 @@ export interface components {
             stale_since: string | null;
             /** Srf Id */
             srf_id?: string | null;
+            /** Opportunity Id */
+            opportunity_id?: string | null;
             /** Planner */
             planner?: string | null;
             /** Age Days */
@@ -2493,7 +2497,9 @@ export interface components {
             /** Cores */
             cores: number[];
             /** Srf Id */
-            srf_id?: string | null;
+            srf_id: string;
+            /** Opportunity Id */
+            opportunity_id: string;
         };
         /** ReservationOut */
         ReservationOut: {
@@ -3124,6 +3130,8 @@ export interface components {
             planned_date: string | null;
             /** Srf Id */
             srf_id?: string | null;
+            /** Opportunity Id */
+            opportunity_id?: string | null;
             /** Planner */
             planner?: string | null;
             /** Age Days */
