@@ -104,6 +104,7 @@ function PickedSegmentCores({ box }: { box: ReserveBoxState }) {
 
 function BookingFields({ box }: { box: ReserveBoxState }) {
   const customerMissing = box.tried && !box.customerPicker.customer;
+  const idsMissing = box.tried && (!box.srf.trim() || !box.opportunity.trim());
   return (
     <div className="border-t px-5 py-4">
       {box.error && <p role="alert" className={ERROR_CLASS}>{box.error}</p>}
@@ -115,9 +116,15 @@ function BookingFields({ box }: { box: ReserveBoxState }) {
             onChange={(event) => box.setDate(event.target.value)} />
         </label>
         <label className="grid w-[150px] gap-1">
-          <span className="lbl">SRF ID (optional)</span>
+          <span className="lbl">SRF ID</span>
           <input className="field" value={box.srf} onChange={(event) => box.setSrf(event.target.value)}
-            autoComplete="off" />
+            autoComplete="off" required aria-invalid={box.tried && !box.srf.trim()} />
+        </label>
+        <label className="grid w-[150px] gap-1">
+          <span className="lbl">Opportunity ID</span>
+          <input className="field" value={box.opportunity}
+            onChange={(event) => box.setOpportunity(event.target.value)}
+            autoComplete="off" required aria-invalid={box.tried && !box.opportunity.trim()} />
         </label>
         <button type="submit" className="btn btn-p ml-auto min-w-[150px]" disabled={box.busy || !box.ready}>
           {`Reserve ${coresText(box.ticked.size)}`}
@@ -127,6 +134,11 @@ function BookingFields({ box }: { box: ReserveBoxState }) {
       {customerMissing && (
         <p role="alert" className="mt-2.5 text-body font-bold text-red">
           Choose a customer before submitting.
+        </p>
+      )}
+      {idsMissing && (
+        <p role="alert" className="mt-2.5 text-body font-bold text-red">
+          Enter the SRF ID and Opportunity ID before submitting.
         </p>
       )}
     </div>

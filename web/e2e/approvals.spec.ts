@@ -22,7 +22,7 @@ async function freeCores(req: APIRequestContext, name: string): Promise<FreeCore
 async function request(req: APIRequestContext, picked?: number[]) {
   const cores = picked ?? (await freeCores(req, SEGMENT)).slice(0, 2).map((c) => c.id);
   const customer = (await (await req.get("/api/customers?q=DEV Telco Alpha")).json() as { id: number }[])[0];
-  const data = { customer_id: customer.id, planned_date: "2026-12-01", cores };
+  const data = { customer_id: customer.id, planned_date: "2026-12-01", srf_id: "SRF-E2E", opportunity_id: "OPP-E2E", cores };
   const response = await req.post("/api/reservations", { data });
   expect(response.ok()).toBe(true);
   return (await response.json() as { id: number }).id;

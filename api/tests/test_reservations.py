@@ -53,8 +53,12 @@ def H(user):
     return {"X-Dev-User": user}
 
 
+IDS = {"srf_id": "SRF-T", "opportunity_id": "OPP-T"}  # both required on a dashboard reservation
+
+
 def book(client, w, cores, user="planner1", **kw):
-    return client.post("/api/reservations", json={"customer_id": w["cust"], "cores": cores, **kw}, headers=H(user))
+    body = {"customer_id": w["cust"], "cores": cores, **IDS, **kw}
+    return client.post("/api/reservations", json=body, headers=H(user))
 
 
 def act(client, rid, action, user="admin1", **body):
@@ -490,11 +494,20 @@ def test_core_holder_endpoint_and_segment_stale(client, w, db):
 
 def test_srf_and_planner_on_segment_detail(client, w, db):
     core = w["c1"][1]
-    assert book(client, w, [core], srf_id=" SRF-9 ").status_code == 200
+    assert book(client, w, [core], srf_id=" SRF-9 ", opportunity_id=" OPP-9 ").status_code == 200
     held = next(c for c in segment(client, w["s1"])["cores"] if c["id"] == core)
-    assert held["srf_id"] == "SRF-9" and held["planner"] and held["srf_id"] != " SRF-9 "
+    assert held["srf_id"] == "SRF-9" and held["opportunity_id"] == "OPP-9" and held["planner"]
     free = next(c for c in segment(client, w["s1"])["cores"] if c["id"] != core and c["status"] == "Available")
-    assert free["srf_id"] is None and free["planner"] is None
+    assert free["srf_id"] is None and free["opportunity_id"] is None and free["planner"] is None
+
+
+def test_srf_and_opportunity_required(client, w, db):
+    core = w["c1"][1]
+    assert book(client, w, [core], srf_id="  ").status_code == 422
+    assert book(client, w, [core], opportunity_id="").status_code == 422
+    body = {"customer_id": w["cust"], "cores": [core], "srf_id": "SRF-1"}
+    assert client.post("/api/reservations", json=body, headers=H("planner1")).status_code == 422
+    assert one(db, "SELECT count(*) FROM reservations") == 0
 
 
 # ---------- actions, GET one, stale boundary, release remarks ----------

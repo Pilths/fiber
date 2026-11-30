@@ -406,8 +406,10 @@ def test_srf_header_imports(client, db, admin):
     ws = wb["Reservation"]
     ws.cell(1, 20, "SRF ID")
     ws.cell(2, 20, "  SRF-77 ")
+    ws.cell(1, 21, "Opportunity ID")
+    ws.cell(2, 21, "OPP-77")
     out = io.BytesIO()
     wb.save(out)
     uid = up(client, out.getvalue()).json()["upload_id"]
     assert confirm(client, uid).status_code == 200
-    assert n(db, "SELECT count(*) FROM reservations WHERE srf_id = 'SRF-77'") == 1
+    assert n(db, "SELECT count(*) FROM reservations WHERE srf_id = 'SRF-77' AND opportunity_id = 'OPP-77'") == 1

@@ -98,7 +98,7 @@ def test_two_reservations_listed_with_own_segments(client, db, w):
     assert reservations(client, w["cust"]) == [
         {"reservation_id": first, "srf_id": "SRF-1", "planned_date": "2026-12-01", "used_cores": 2,
          "segments": [{"segment_id": w["s1"], "used_cores": 2}]},
-        {"reservation_id": second, "srf_id": None, "planned_date": None, "used_cores": 1,
+        {"reservation_id": second, "srf_id": "SRF-T", "planned_date": None, "used_cores": 1,
          "segments": [{"segment_id": w["s2"], "used_cores": 1}]},
     ]
 
@@ -106,7 +106,7 @@ def test_two_reservations_listed_with_own_segments(client, db, w):
 def test_requested_only_reservation_listed_with_zero(client, db, w):
     rid = book(client, w, [w["c1"][1]]).json()["id"]
     assert reservations(client, w["cust"]) == [
-        {"reservation_id": rid, "srf_id": None, "planned_date": None, "used_cores": 0,
+        {"reservation_id": rid, "srf_id": "SRF-T", "planned_date": None, "used_cores": 0,
          "segments": [{"segment_id": w["s1"], "used_cores": 0}]},
     ]
 

@@ -27,9 +27,13 @@ test("Reserve box: Cores needed 3 is the target, tick 3, customer, Reserve; succ
   await expect(box.getByRole("button", { name: "Reserve 2 cores" })).toBeDisabled();
   await ticks.nth(2).check();
   await box.getByRole("button", { name: "Reserve 3 cores" }).click();
-  await expect(box.getByRole("alert")).toContainText("Choose a customer");
+  await expect(box.getByRole("alert").filter({ hasText: "Choose a customer" })).toBeVisible();
   await box.getByLabel("Search customers").fill("DEV Telco Alpha");
   await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByRole("button", { name: "Reserve 3 cores" }).click();
+  await expect(box.getByRole("alert")).toContainText("Enter the SRF ID and Opportunity ID");
+  await box.getByLabel("SRF ID").fill("SRF-E2E");
+  await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await page.screenshot({ path: "e2e/screenshots/reserve-box.png" });
   await box.getByRole("button", { name: "Reserve 3 cores" }).click();
 
@@ -78,6 +82,8 @@ test("Reserve box: a 409 shows inside the box and the box stays open", async ({ 
   await box.getByRole("checkbox").first().check();
   await box.getByLabel("Search customers").fill("DEV Telco Alpha");
   await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("SRF ID").fill("SRF-E2E");
+  await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await box.getByRole("button", { name: "Reserve 1 core" }).click();
   await expect(box.getByRole("alert")).toContainText("no longer available");
   await expect(box).toBeVisible();
@@ -124,6 +130,8 @@ test("planner request shows as Pending in My reservations; admin sees Approvals"
   await box.getByRole("checkbox").first().check();
   await box.getByLabel("Search customers").fill("DEV Telco Alpha");
   await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("SRF ID").fill("SRF-E2E");
+  await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await box.getByRole("button", { name: "Reserve 1 core" }).click();
   await expect(planner.getByTestId("request-sent")).toBeVisible();
   await planner.getByRole("button", { name: /My reservations/ }).click();

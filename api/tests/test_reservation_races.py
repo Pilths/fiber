@@ -98,7 +98,7 @@ def make_pending_reservation(engine):
         w = build(conn)
     planner = user_of(w["planner1"], "planner")
     with Session(engine) as session:
-        reservation = service.create(session, planner, w["cust"], None, [w["c1"][1]])
+        reservation = service.create(session, planner, w["cust"], None, [w["c1"][1]], "SRF-T", "OPP-T")
     return w, reservation.id
 
 
@@ -196,7 +196,8 @@ def make_world_with_one_free_core(engine):
         conn.execute(text(RENAME_SITE_SQL), {"old": "B", "new": "BBCC"})
     planner = user_of(w["planner1"], "planner")
     with Session(engine) as session:
-        service.create(session, planner, w["cust"], None, [w["c1"][number] for number in range(1, 6)])
+        cores = [w["c1"][number] for number in range(1, 6)]
+        service.create(session, planner, w["cust"], None, cores, "SRF-T", "OPP-T")
     return w
 
 
@@ -217,7 +218,7 @@ def test_dashboard_booking_wins_then_the_upload_places_nothing(engine):
             service.lock_segments(winner, {w["s1"]})
 
         def finish(winner):
-            service.create(winner, planner, w["cust2"], None, [w["c1"][6]])
+            service.create(winner, planner, w["cust2"], None, [w["c1"][6]], "SRF-T", "OPP-T")
 
         status, result = play_race(engine, hold, finish,
                                    lambda session: upload.confirm(session, w["admin1"], upload_id, []))
@@ -244,8 +245,10 @@ def test_upload_wins_then_the_dashboard_booking_is_refused(engine):
         def finish(winner):
             upload.confirm(winner, w["admin1"], upload_id, [])
 
-        status, _ = play_race(engine, hold, finish,
-                              lambda session: service.create(session, planner, w["cust2"], None, [w["c1"][6]]))
+        def book(session):
+            return service.create(session, planner, w["cust2"], None, [w["c1"][6]], "SRF-T", "OPP-T")
+
+        status, _ = play_race(engine, hold, finish, book)
         assert status == 409
         with engine.connect() as conn:
             assert conn.execute(text(HELD_CORES_SQL)).scalar_one() == 5
@@ -270,7 +273,7 @@ def test_a_request_stuck_on_a_lock_gets_409_not_a_hang(engine, monkeypatch):
             started = time.monotonic()
             response = TestClient(app).post(
                 "/api/reservations",
-                json={"customer_id": w["cust"], "cores": [w["c1"][1]]},
+                json={"customer_id": w["cust"], "cores": [w["c1"][1]], "srf_id": "SRF-T", "opportunity_id": "OPP-T"},
                 headers={"X-Dev-User": "planner1"},
             )
             waited = time.monotonic() - started

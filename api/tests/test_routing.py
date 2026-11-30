@@ -165,7 +165,8 @@ def test_pick_takes_first_free_cores_and_posts_one_reservation(client, g, db):
     assert p.status_code == 200
     body = p.json()
     assert [[c["number"] for c in s["cores"]] for s in body["segments"]] == [[1, 2], [1, 2]]
-    r = client.post("/api/reservations", json={"customer_id": g["cust"], "cores": body["core_ids"]}, headers=H())
+    reserve = {"customer_id": g["cust"], "cores": body["core_ids"], "srf_id": "S", "opportunity_id": "O"}
+    r = client.post("/api/reservations", json=reserve, headers=H())
     assert r.status_code == 200 and len(r.json()["cores"]) == 4
     assert {c["segment_id"] for c in r.json()["cores"]} == {g["AB"], g["AC"]}
     assert one(db, "SELECT count(*) FROM reservations") == 1

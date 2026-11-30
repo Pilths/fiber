@@ -65,7 +65,7 @@ Segment facts are only the two site names and the distance. No numbers row, no l
 - One row per core everywhere (no ranges); the core number sits centred under "Cores". (Owner, 3 Nov 2026.)
 - Unassigned row: a reservation for a number of cores whose core numbers are not picked yet (Excel import).
   Shown as "4 cores" in the Unassigned group.
-- Row click opens core details (side panel; admin has "Add test" for a Measured loss test: dB, test date, test type, field team): customer, planner, SRF, ports both ends (an admin picks FDF with FDF ID, Mod, Tray, Port, or ODF with ODF ID, Port, each a number or letters; no free text), "Measured loss",
+- Row click opens core details (side panel; admin has "Add test" for a Measured loss test: dB, test date, test type, field team): customer, SRF ID, Opportunity ID, planner, ports both ends (an admin picks FDF with FDF ID, Mod, Tray, Port, or ODF with ODF ID, Port, each a number or letters; no free text), "Measured loss",
   "Calculated loss", test date, history, Keep, Release.
 
 ### Reserve box (modal over Inventory)
@@ -76,7 +76,7 @@ Segment facts are only the two site names and the distance. No numbers row, no l
 - About 1040 wide with compact spacing (about 20px padding, 36px rows); the core list scrolls inside.
 - Header: the route's sites in order, close. Body: "Cores needed per segment" stepper (sets N, starts at the
   Site A to B "Cores needed"); per selected segment, a list of Available cores only: tick, core, ports (both ends), "Calculated loss", "Measured loss" ("Not tested"
-  when none; measured above calculated shows a triangle and bold amber). Even, fixed column widths. Footer: Customer (required), Planned date, SRF ID (optional), "Reserve N cores".
+  when none; measured above calculated shows a triangle and bold amber). Even, fixed column widths. Footer: Customer, Planned date, SRF ID, Opportunity ID, "Reserve N cores" (Customer, SRF ID and Opportunity ID required).
 - Closing with cores ticked asks "Discard N chosen cores?" (Keep editing, Discard).
 - After submit: the box closes, a closable "Request #N sent" box shows, and the new Requested row is highlighted
   in the Cores table.

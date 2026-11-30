@@ -131,11 +131,13 @@ test("Reserve on a sufficient route sends one request (then withdrawn)", async (
   }
   await box.getByLabel("Search customers").fill("DEV Telco Alpha");
   await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
-  await box.getByLabel("SRF ID (optional)").fill("SRF-E2E");
+  await box.getByLabel("SRF ID").fill("SRF-E2E");
+  await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   const sent = page.waitForRequest((q) => q.method() === "POST" && q.url().endsWith("/api/reservations"));
   await box.getByRole("button", { name: `Reserve ${legs} cores` }).click();
   const body = (await sent).postDataJSON();
   expect(body.srf_id).toBe("SRF-E2E");
+  expect(body.opportunity_id).toBe("OPP-E2E");
   expect(body.cores).toHaveLength(legs);
   await expect(box).toBeHidden();
   const status = page.getByTestId("request-sent");
