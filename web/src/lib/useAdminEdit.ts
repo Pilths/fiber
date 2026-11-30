@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, errorText } from "@/api/client";
 import type { components } from "@/api/schema";
+import { coordinateError, parseCoordinate } from "@/lib/coordinate";
 
 type SegmentEdit = components["schemas"]["SegmentEdit"];
 type SiteEdit = components["schemas"]["SiteEdit"];
@@ -191,11 +192,13 @@ function siteChanges(site: SiteEdit, form: SiteForm) {
   if (form.name.trim() !== site.name) {
     body.name = form.name;
   }
-  if (form.lat !== "" && Number(form.lat) !== site.lat) {
-    body.lat = Number(form.lat);
+  const lat = parseCoordinate(form.lat, "lat");
+  if (lat !== null && lat !== site.lat) {
+    body.lat = lat;
   }
-  if (form.lon !== "" && Number(form.lon) !== site.lon) {
-    body.lon = Number(form.lon);
+  const lon = parseCoordinate(form.lon, "lon");
+  if (lon !== null && lon !== site.lon) {
+    body.lon = lon;
   }
   if (form.region && form.region !== site.region) {
     body.region = form.region;
@@ -246,6 +249,11 @@ export function useEditSite(siteId: number, onClose: () => void, onSaved: () => 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!site) {
+      return;
+    }
+    const problem = coordinateError(form.lat, form.lon);
+    if (problem) {
+      setError(problem);
       return;
     }
     const body = siteChanges(site, form);

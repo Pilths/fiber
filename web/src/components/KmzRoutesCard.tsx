@@ -41,7 +41,7 @@ function RouteRow({ route, routes }: { route: StoredRoute; routes: Routes }) {
     <tr data-testid={`kmz-route-${route.name}`}>
       <td>{route.folder || "-"}</td>
       <td title={route.name}>{route.name}</td>
-      <td className="num">{route.distance_km.toFixed(1)} km</td>
+      <td className="num">{route.distance_km.toFixed(1)}</td>
       <td title={route.file}>{route.file}</td>
       <td className="num">{route.uploaded}</td>
       <td><Actions route={route} routes={routes} /></td>
@@ -74,7 +74,7 @@ export function KmzRoutesCard({ row, onChanged }: { row: SegmentRow; onChanged: 
           </colgroup>
           <thead>
             <tr>
-              <th scope="col">Folder</th><th scope="col">Name</th><th scope="col">Distance</th>
+              <th scope="col">Folder</th><th scope="col">Name</th><th scope="col">Distance (km)</th>
               <th scope="col">File</th><th scope="col">Uploaded</th><th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>

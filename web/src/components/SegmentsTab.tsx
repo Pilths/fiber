@@ -38,7 +38,7 @@ function Row({ row, open, onToggle, onEdit, onChanged }: RowProps) {
       <td>{row.route_type}</td>
       <td>{cell(row.route)}</td>
       <td>{cell(row.section)}</td>
-      <td className="num">{row.distance_km == null ? "-" : `${formatKm(Number(row.distance_km))} km`}</td>
+      <td className="num">{row.distance_km == null ? "-" : formatKm(Number(row.distance_km))}</td>
       <td className="num">{cell(row.survey_cores)}</td>
       <td className="num">{row.cable_size}</td>
       <td className="num">{row.kmz_route_count === 0 ? "-" : row.kmz_route_count}</td>
@@ -109,7 +109,7 @@ export function SegmentsTab({ list, sites, onAdd, onEdit }: Props) {
           <tr>
             <th scope="col"><span className="sr-only">Open</span></th>
             <th scope="col">Segment</th><th scope="col">Type</th><th scope="col">Route</th><th scope="col">Cluster</th>
-            <th scope="col">Distance</th><th scope="col">Registered cores</th><th scope="col">Total cores</th>
+            <th scope="col">Distance (km)</th><th scope="col">Registered cores</th><th scope="col">Total cores</th>
             <th scope="col">KMZ routes</th><th scope="col"><span className="sr-only">Edit</span></th>
           </tr>
         </thead>

@@ -186,6 +186,13 @@ test("segment list without the Link and Distance headers is blocked: no Apply", 
 test("segment list apply: confirm counts, result note (calls mocked)", async ({ page }) => {
   // Dev sites have spaces in their names, so no real link can be New or Changed: the upload, rows and apply are mocked.
   await openUpload(page, "Segments");
+  // the Inventory data (App-level /api/segments) must reload when the upload box closes
+  let inventoryLoads = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/segments") {
+      inventoryLoads += 1;
+    }
+  });
   const id = 987654;
   await page.route("**/api/admin/segment-list/uploads", (r) => r.fulfill({ status: 201, json: {
     upload_id: id, filename: "e2e-mock.xlsx", sheet_name: "Links", found: true, block_reason: null,
@@ -264,6 +271,9 @@ test("segment list apply: confirm counts, result note (calls mocked)", async ({ 
   await expect(result).toContainText("E2E segment warning");
   await expect(preview).toHaveCount(0);
   expect(body).toBeNull();
+  const loadsBeforeClose = inventoryLoads;
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect.poll(() => inventoryLoads).toBeGreaterThan(loadsBeforeClose);
 });
 
 test("reservation workbook: preview, confirm, re-upload shows Already imported", async ({ page }) => {

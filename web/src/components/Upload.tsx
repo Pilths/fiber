@@ -57,7 +57,7 @@ function Actions({ tab, onOpen }: { tab: Tab; onOpen: (box: Box) => void }) {
 }
 
 // Admin Upload page: Segments (master list), Sites and Reservations. Uploads open in boxes over the list.
-export function Upload() {
+export function Upload({ onChanged }: { onChanged: () => void }) {
   const [tab, setTab] = useState<Tab>("segments");
   const [box, setBox] = useState<Box | null>(null);
   const [editSegment, setEditSegment] = useState<number | null>(null);
@@ -69,6 +69,7 @@ export function Upload() {
   const reload = () => {
     segments.reload();
     sites.reload();
+    onChanged();
   };
   const closeBox = () => {
     setBox(null);

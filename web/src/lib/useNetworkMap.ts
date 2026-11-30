@@ -46,11 +46,13 @@ export type NetworkMapOptions = {
   version: number;
   onSelectSegment: (id: number) => void;
   onClear: () => void;
+  // False while the Dashboard sub-tab hides the map box.
+  enabled: boolean;
 };
 
 // Network map state: data, camera (MapLibre or own), basemap mode, layers, fitting and dragging.
 export function useNetworkMap(options: NetworkMapOptions) {
-  const { selectedIds, routeKey, version, onSelectSegment, onClear } = options;
+  const { selectedIds, routeKey, version, onSelectSegment, onClear, enabled } = options;
   const box = useRef<HTMLDivElement>(null);
   const glBox = useRef<HTMLDivElement>(null);
   const map = useRef<import("maplibre-gl").Map | null>(null);
@@ -86,7 +88,8 @@ export function useNetworkMap(options: NetworkMapOptions) {
   // Basemap: WebGL and the PMTiles file are both needed, otherwise stay on the SVG overlay.
   const ready = camera != null;
   useEffect(() => {
-    if (!ready || !gl) {
+    // The map box exists only while the Map sub-tab shows: build the basemap then, remove it when it hides.
+    if (!ready || !gl || !enabled) {
       return;
     }
     let live = true;
@@ -134,7 +137,7 @@ export function useNetworkMap(options: NetworkMapOptions) {
       map.current?.remove();
       map.current = null;
     };
-  }, [ready, gl]);
+  }, [ready, gl, enabled]);
 
   const go = useCallback((next: Camera) => {
     if (map.current) {

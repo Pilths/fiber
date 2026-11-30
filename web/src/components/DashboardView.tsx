@@ -1,57 +1,35 @@
 import { api } from "@/api/client";
-import type { components } from "@/api/schema";
 import { Card } from "@/components/Card";
-import { Icon } from "@/components/Icon";
-import { BAR_CLASS, NO_REGION, STATUS, STATUSES, statusLabel, type CoreStatus } from "@/lib/status";
+import { HotspotsCard } from "@/components/HotspotsCard";
+import { UtilisationCard } from "@/components/UtilisationCard";
+import { lossPerKm, statusCount, type CapacityGroup } from "@/lib/capacity";
+import { DASH_COLOR, DOT_CLASS } from "@/lib/dashStatus";
+import { NO_REGION, STATUSES, statusLabel } from "@/lib/status";
 import { useLoad } from "@/lib/useLoad";
 
-type Group = components["schemas"]["CapacityGroup"];
-
 const MIN_LABEL_PERCENT = 8;
-const LOSS_DECIMALS = 3;
 
-function countOf(group: Group, status: CoreStatus): number {
-  if (status === "Available") {
-    return group.available;
-  }
-  if (status === "Requested") {
-    return group.requested;
-  }
-  if (status === "Reserved") {
-    return group.reserved;
-  }
-  return group.in_use;
-}
-
-function lossPerKm(group: Group): string {
-  if (group.loss_per_km == null) {
-    return "-";
-  }
-  return `${group.loss_per_km.toFixed(LOSS_DECIMALS)} dB/km`;
-}
-
-// One region: the Available share as the big number, a bar split by status (pattern and number, never colour
-// alone), the four counts, and the measured loss per km.
-function RegionCard({ group }: { group: Group }) {
+// One region: the Available share as the big number, a bar split by status (plain colours on a grey track), the four counts, and the measured loss per km.
+function RegionCard({ group }: { group: CapacityGroup }) {
   const name = group.key ?? NO_REGION;
   const total = group.verified_cores;
   const availablePercent = total === 0 ? null : Math.round((group.available / total) * 100);
-  const label = STATUSES.map((status) => `${countOf(group, status)} ${statusLabel(status)}`).join(", ");
+  const label = STATUSES.map((status) => `${statusCount(group, status)} ${statusLabel(status)}`).join(", ");
   return (
-    <Card id={`capacity-${name.replace(/\s+/g, "-").toLowerCase()}`} title={name} className="col-span-3">
+    <Card id={`capacity-${name.replace(/\s+/g, "-").toLowerCase()}`} title={name} className="w-[calc(25%-12px)] min-w-[260px] flex-none">
       <p className="mb-3 flex items-baseline gap-2">
-        <span className="text-3xl leading-9 font-semibold tabular-nums">
+        <span className="text-[40px] leading-[48px] font-bold tabular-nums">
           {availablePercent == null ? "-" : `${availablePercent}%`}
         </span>
         <span className="text-sm">Available</span>
       </p>
-      <div className="mb-4 flex h-6 overflow-hidden rounded-sm" role="img" aria-label={`${name}: ${label}`}>
+      <div className="mb-4 flex h-6 overflow-hidden rounded-sm bg-[var(--d-fill)]" role="img" aria-label={`${name}: ${label}`}>
         {STATUSES.map((status) => {
-          const count = countOf(group, status);
+          const count = statusCount(group, status);
           const percent = total === 0 ? 0 : (count / total) * 100;
           return percent === 0 ? null : (
-            <div key={status} style={{ width: `${percent}%` }}
-              className={`flex items-center justify-center text-xs font-semibold ${BAR_CLASS[status]}`}>
+            <div key={status} style={{ width: `${percent}%`, backgroundColor: DASH_COLOR[status] }}
+              className="flex items-center justify-center text-xs font-semibold text-white">
               {percent >= MIN_LABEL_PERCENT ? count : ""}
             </div>
           );
@@ -59,9 +37,12 @@ function RegionCard({ group }: { group: Group }) {
       </div>
       <ul className="mb-4 space-y-1 text-sm">
         {STATUSES.map((status) => (
-          <li key={status} className={`flex items-center justify-between ${STATUS[status].tone}`}>
-            <span className="flex items-center gap-1.5"><Icon name={STATUS[status].icon} />{statusLabel(status)}</span>
-            <span className="tabular-nums">{countOf(group, status)}</span>
+          <li key={status} className="flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <span className={DOT_CLASS} style={{ backgroundColor: DASH_COLOR[status] }} aria-hidden="true" />
+              {statusLabel(status)}
+            </span>
+            <span className="tabular-nums">{statusCount(group, status)}</span>
           </li>
         ))}
       </ul>
@@ -76,15 +57,20 @@ function RegionCard({ group }: { group: Group }) {
 // Dashboard: one card per region from GET /api/capacity. The "No region" card shows only when the API sends it.
 export function DashboardView({ version }: { version: number }) {
   const capacity = useLoad(() => api.get("/api/capacity"), [version]);
+  const customers = useLoad(() => api.get("/api/capacity/customers"), [version]);
   if (capacity.error) {
-    return <p className="card empty col-span-12 text-center">The dashboard could not be loaded.</p>;
+    return <div className="dash"><p className="card empty col-span-12 text-center">The dashboard could not be loaded.</p></div>;
   }
   if (!capacity.data) {
-    return <p className="card empty col-span-12 text-center">Loading the dashboard...</p>;
+    return <div className="dash"><p className="card empty col-span-12 text-center">Loading the dashboard...</p></div>;
   }
   return (
-    <>
-      {capacity.data.by_region.map((group) => <RegionCard key={group.key ?? NO_REGION} group={group} />)}
-    </>
+    <div className="dash">
+      <div className="col-span-12 flex gap-4 overflow-x-auto pb-2">
+        {capacity.data.by_region.map((group) => <RegionCard key={group.key ?? NO_REGION} group={group} />)}
+      </div>
+      <UtilisationCard routeTypes={capacity.data.by_route_type} segments={capacity.data.segments} />
+      <HotspotsCard hotspots={customers.data} failed={customers.error} />
+    </div>
   );
 }
