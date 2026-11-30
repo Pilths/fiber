@@ -14,12 +14,12 @@ import { useNetworkMap } from "@/lib/useNetworkMap";
 
 // The map row ends one gutter above the window: 100vh minus the 60px header, main's 24px top padding and a
 // 16px gutter. The floor keeps the Site A to B panel usable on short windows, the ceiling stops tall ones stretching.
-const MAP_CARD_CLASS = "card col-span-8 flex min-h-[clamp(600px,calc(100vh-100px),1000px)] flex-col p-3";
+const MAP_CARD_CLASS = "card col-span-8 flex min-h-[clamp(600px,calc(100vh-148px),1000px)] flex-col p-3";
 
 export type InventorySub = "map" | "dashboard";
 const SUB_LABEL: Record<InventorySub, string> = { map: "Map", dashboard: "Dashboard" };
 
-// Map and Dashboard switch, drawn at the top of the map card and of the dashboard.
+// Map and Dashboard switch, drawn above the content on both pages, outside any card.
 function InventorySwitch({ sub, onSub }: { sub: InventorySub; onSub: (sub: InventorySub) => void }) {
   return (
     <div className="flex gap-1" role="group" aria-label="Inventory view">
@@ -72,6 +72,7 @@ export function InventoryView(props: {
     version,
     onSelectSegment: inventory.pickOnMap,
     onClear: clearMap,
+    enabled: sub === "map",
   });
   // A route's options show only their segments; otherwise the Region filter decides.
   const visible = (properties: { segment_id: number; region: string | null }) => {
@@ -96,8 +97,8 @@ export function InventoryView(props: {
   }
   return (
     <main className="grid grid-cols-12 gap-4 px-6 pt-6 pb-4">
+      <div className="col-span-12"><InventorySwitch sub={sub} onSub={onSub} /></div>
       <section className={MAP_CARD_CLASS} aria-label="Network map" aria-describedby="map-instr">
-        <div className="mb-3"><InventorySwitch sub={sub} onSub={onSub} /></div>
         <NetworkMap state={map} onClear={clearMap}
           customer={customer} onEmptyClick={customer ? clearMap : undefined}
           visible={visible}
