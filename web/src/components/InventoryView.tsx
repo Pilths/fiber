@@ -1,3 +1,4 @@
+import { DashboardView } from "@/components/DashboardView";
 import { MapFilters } from "@/components/FindCard";
 import { CustomerChip } from "@/components/MapOverlay";
 import { MapFilterPanel } from "@/components/MapPanels";
@@ -14,6 +15,23 @@ import { useNetworkMap } from "@/lib/useNetworkMap";
 // The map row ends one gutter above the window: 100vh minus the 60px header, main's 24px top padding and a
 // 16px gutter. The floor keeps the Site A to B panel usable on short windows, the ceiling stops tall ones stretching.
 const MAP_CARD_CLASS = "card col-span-8 flex min-h-[clamp(600px,calc(100vh-100px),1000px)] flex-col p-3";
+
+export type InventorySub = "map" | "dashboard";
+const SUB_LABEL: Record<InventorySub, string> = { map: "Map", dashboard: "Dashboard" };
+
+// Map and Dashboard switch, drawn at the top of the map card and of the dashboard.
+function InventorySwitch({ sub, onSub }: { sub: InventorySub; onSub: (sub: InventorySub) => void }) {
+  return (
+    <div className="flex gap-1" role="group" aria-label="Inventory view">
+      {(["map", "dashboard"] as const).map((each) => (
+        <button key={each} type="button" aria-pressed={sub === each}
+          className={`btn btn-sm ${sub === each ? "btn-p" : ""}`} onClick={() => onSub(each)}>
+          {SUB_LABEL[each]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // Customer mode selects all the customer's segments (plus a segment opened from the map) and fits to them.
 function mapSelection(inventory: Inventory, customer: CustomerHighlight | null) {
@@ -37,8 +55,10 @@ export function InventoryView(props: {
   customer: CustomerHighlight | null;
   onClearCustomer: () => void;
   onPickRequest: (requestId: number | null) => void;
+  sub: InventorySub;
+  onSub: (sub: InventorySub) => void;
 }) {
-  const { me, inventory, admin, version, onAssign, customer, onClearCustomer, onPickRequest } = props;
+  const { me, inventory, admin, version, onAssign, customer, onClearCustomer, onPickRequest, sub, onSub } = props;
   const { optionIds, detail, segmentId } = inventory;
   const { selectedIds, routeKey } = mapSelection(inventory, customer);
   const clearMap = () => {
@@ -66,9 +86,18 @@ export function InventoryView(props: {
   const region = (
     <MapFilters segments={inventory.segments} filter={inventory.filter} onFilter={inventory.changeFilter} />
   );
+  if (sub === "dashboard") {
+    return (
+      <main className="grid grid-cols-12 gap-4 px-6 pt-6 pb-10">
+        <div className="col-span-12"><InventorySwitch sub={sub} onSub={onSub} /></div>
+        <DashboardView version={version} />
+      </main>
+    );
+  }
   return (
     <main className="grid grid-cols-12 gap-4 px-6 pt-6 pb-4">
       <section className={MAP_CARD_CLASS} aria-label="Network map" aria-describedby="map-instr">
+        <div className="mb-3"><InventorySwitch sub={sub} onSub={onSub} /></div>
         <NetworkMap state={map} onClear={clearMap}
           customer={customer} onEmptyClick={customer ? clearMap : undefined}
           visible={visible}

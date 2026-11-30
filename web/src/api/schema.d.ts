@@ -175,6 +175,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capacity */
+        get: operations["capacity_api_capacity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/capacity/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capacity Customers */
+        get: operations["capacity_customers_api_capacity_customers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/segments/{segment_id}": {
         parameters: {
             query?: never;
@@ -1444,6 +1478,73 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Capacity */
+        Capacity: {
+            /** By Region */
+            by_region: components["schemas"]["CapacityGroup"][];
+            /** By Route Type */
+            by_route_type: components["schemas"]["CapacityGroup"][];
+            /** Segments */
+            segments: components["schemas"]["CapacitySegment"][];
+        };
+        /** CapacityGroup */
+        CapacityGroup: {
+            /** Verified Cores */
+            verified_cores: number;
+            /** Available */
+            available: number;
+            /** Requested */
+            requested: number;
+            /** Reserved */
+            reserved: number;
+            /** In Use */
+            in_use: number;
+            /** Utilisation Pct */
+            utilisation_pct: number | null;
+            /** Key */
+            key: string | null;
+            /** Segments */
+            segments: number;
+            /** Not Verified Segments */
+            not_verified_segments: number;
+            /** Cut Segments */
+            cut_segments: number;
+            /** Loss Per Km */
+            loss_per_km: number | null;
+            /** Loss Segments */
+            loss_segments: number;
+        };
+        /** CapacitySegment */
+        CapacitySegment: {
+            /** Verified Cores */
+            verified_cores: number;
+            /** Available */
+            available: number;
+            /** Requested */
+            requested: number;
+            /** Reserved */
+            reserved: number;
+            /** In Use */
+            in_use: number;
+            /** Utilisation Pct */
+            utilisation_pct: number | null;
+            /** Segment Id */
+            segment_id: number;
+            /** Site A */
+            site_a: string;
+            /** Site B */
+            site_b: string;
+            /** Region */
+            region: string | null;
+            /** Route Type */
+            route_type: string | null;
+            /** Fiber Cut */
+            fiber_cut: boolean;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Measured Db */
+            measured_db: number | null;
+        };
         /** Change */
         Change: {
             /**
@@ -1824,6 +1925,32 @@ export interface components {
             is_mine: boolean;
             /** Actions */
             actions: string[];
+        };
+        /** HotspotRow */
+        HotspotRow: {
+            /** Customer Id */
+            customer_id: number;
+            /** Name */
+            name: string;
+            /** Counts */
+            counts: number[];
+            /** Total */
+            total: number;
+        };
+        /** HotspotTotals */
+        HotspotTotals: {
+            /** Counts */
+            counts: number[];
+            /** Total */
+            total: number;
+        };
+        /** Hotspots */
+        Hotspots: {
+            /** Regions */
+            regions: (string | null)[];
+            /** Rows */
+            rows: components["schemas"]["HotspotRow"][];
+            totals: components["schemas"]["HotspotTotals"];
         };
         /** ImportStateOut */
         ImportStateOut: {
@@ -3693,6 +3820,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SegmentSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capacity_api_capacity_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                fiber_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    capacity_customers_api_capacity_customers_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                fiber_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hotspots"];
                 };
             };
             /** @description Validation Error */

@@ -1,8 +1,8 @@
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PlainSerializer
 
 CoreStatus = Literal["Available", "Requested", "Reserved", "In use"]
 
@@ -136,3 +136,57 @@ class CustomerUsage(BaseModel):
     name: str
     segments: list[SegmentUsage]
     reservations: list[ReservationUsage]
+
+
+class CapacityCounts(BaseModel):
+    verified_cores: int
+    available: int
+    requested: int  # specific cores Requested + count-only cores of pending reservations
+    reserved: int  # specific cores Reserved + count-only cores of approved reservations
+    in_use: int
+    utilisation_pct: float | None  # (requested + reserved + in_use) / verified_cores; None when no verified cores
+
+
+class CapacitySegment(CapacityCounts):
+    segment_id: int
+    site_a: str
+    site_b: str
+    region: str | None
+    route_type: str | None
+    fiber_cut: bool
+    distance_km: float | None
+    measured_db: float | None  # worst core's latest reading
+
+
+class CapacityGroup(CapacityCounts):
+    key: str | None  # region or route type; None = no region
+    segments: int
+    not_verified_segments: int
+    cut_segments: int
+    loss_per_km: Annotated[Decimal, PlainSerializer(lambda v: round(float(v), 3), return_type=float,
+                                                    when_used="json")] | None
+    loss_segments: int  # segments behind loss_per_km (a measured dB and a distance above 0)
+
+
+class Capacity(BaseModel):
+    by_region: list[CapacityGroup]
+    by_route_type: list[CapacityGroup]
+    segments: list[CapacitySegment]
+
+
+class HotspotRow(BaseModel):
+    customer_id: int
+    name: str
+    counts: list[int]  # core-segments per entry of `regions`
+    total: int
+
+
+class HotspotTotals(BaseModel):
+    counts: list[int]
+    total: int
+
+
+class Hotspots(BaseModel):
+    regions: list[str | None]  # columns; None = no region
+    rows: list[HotspotRow]  # sorted by total, biggest first
+    totals: HotspotTotals

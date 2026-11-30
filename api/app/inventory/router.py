@@ -3,13 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.auth.deps import DB, CurrentUser, get_current_user
-from app.inventory import service
+from app.inventory import capacity_report, service
 from app.inventory.schemas import (
+    Capacity,
     CoreHolderDetail,
     Customer,
     CustomerCreate,
     CustomerResult,
     CustomerUsage,
+    Hotspots,
     SearchResult,
     SegmentDetail,
     SegmentSummary,
@@ -27,6 +29,16 @@ def search(db: DB, q: Annotated[str, Query(min_length=1)]) -> list[SearchResult]
 def list_segments(db: DB, region: str | None = None, route_type: str | None = None,
                q: str | None = None, route: str | None = None) -> list[SegmentSummary]:
     return service.list_segment_summaries(db, region, route_type, q, route)
+
+
+@router.get("/capacity")
+def capacity(db: DB) -> Capacity:
+    return Capacity(**capacity_report.capacity(db))
+
+
+@router.get("/capacity/customers")
+def capacity_customers(db: DB) -> Hotspots:
+    return Hotspots(**capacity_report.customer_hotspots(db))
 
 
 @router.get("/segments/{segment_id}")

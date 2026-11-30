@@ -76,6 +76,7 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
       return;
     }
     dashboard.setView("map");
+    dashboard.setSub("map");
     if (result.type === "customer" && result.customer_id != null) {
       inventory.clearSelection();
       customerMode.show(result.customer_id);
@@ -103,12 +104,13 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
         </main>
       )}
       {showUpload && (
-        <main hidden={view !== "upload"} className="space-y-4 px-6 pt-6 pb-10"><Upload /></main>
+        <main hidden={view !== "upload"} className="space-y-4 px-6 pt-6 pb-10"><Upload onChanged={changed} /></main>
       )}
       {view === "map" && (
         <InventoryView me={me} inventory={inventory} admin={admin} version={version}
           onAssign={dialogs.setAssign} customer={customerMode.customer} onClearCustomer={customerMode.clear}
-          onPickRequest={customerMode.pickRequest} />
+          onPickRequest={customerMode.pickRequest}
+          sub={dashboard.sub} onSub={dashboard.setSub} />
       )}
       {detail && drawn && (
         <CoreDrawerForSegment inventory={inventory} detail={detail} coreId={drawn.id} me={me}
