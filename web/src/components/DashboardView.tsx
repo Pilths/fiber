@@ -38,7 +38,7 @@ function RegionCard({ group }: { group: Group }) {
   const availablePercent = total === 0 ? null : Math.round((group.available / total) * 100);
   const label = STATUSES.map((status) => `${countOf(group, status)} ${statusLabel(status)}`).join(", ");
   return (
-    <Card id={`capacity-${name.replace(/\s+/g, "-").toLowerCase()}`} title={name} className="col-span-3">
+    <Card id={`capacity-${name.replace(/\s+/g, "-").toLowerCase()}`} title={name} className="w-[calc(25%-12px)] min-w-[260px] flex-none">
       <p className="mb-3 flex items-baseline gap-2">
         <span className="text-3xl leading-9 font-semibold tabular-nums">
           {availablePercent == null ? "-" : `${availablePercent}%`}
@@ -84,7 +84,9 @@ export function DashboardView({ version }: { version: number }) {
   }
   return (
     <>
-      {capacity.data.by_region.map((group) => <RegionCard key={group.key ?? NO_REGION} group={group} />)}
+      <div className="col-span-12 flex gap-4 overflow-x-auto pb-2">
+        {capacity.data.by_region.map((group) => <RegionCard key={group.key ?? NO_REGION} group={group} />)}
+      </div>
     </>
   );
 }
