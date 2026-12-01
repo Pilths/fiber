@@ -24,16 +24,33 @@ test("Utilization shows four region donuts, the legend and the route type switch
   }
 });
 
-test("Clicking a region focuses the dashboard and the chip clears it", async ({ page }) => {
+test("Top cards: Available, Requested and Reserved show their share of total cores", async ({ page }) => {
+  await openDashboard(page);
+  const cards = page.locator(".dash > div").first().locator(".card");
+  const count = async (index: number) => Number((await cards.nth(index).innerText()).match(/\n(\d+)\n/)?.[1]);
+  const total = await count(0);
+  for (const index of [1, 2, 3]) {
+    const share = ((await count(index)) / total) * 100;
+    await expect(cards.nth(index)).toContainText(share > 0 && share < 1 ? "<1% of total cores" : `${Math.round(share)}% of total cores`);
+  }
+  await expect(cards.nth(2)).not.toContainText("pending approval");
+  await expect(cards.nth(3)).not.toContainText("requested");
+});
+
+test("Clicking a region focuses the dashboard; clicking it again or Escape clears it", async ({ page }) => {
   await openDashboard(page);
   const card = page.getByRole("region", { name: "Utilization" });
   const enabled = card.locator("button[aria-pressed]:not([disabled])").filter({ hasText: /North|Central|South|East Coast/ });
   const region = enabled.first();
   await region.click();
   await expect(region).toHaveAttribute("aria-pressed", "true");
-  await expect(card.getByRole("button", { name: "Clear focus" })).toBeVisible();
-  await card.getByRole("button", { name: "Clear focus" }).click();
-  await expect(card.getByRole("button", { name: "Clear focus" })).toHaveCount(0);
+  await expect(region).toHaveCSS("border-top-width", "1px");
+  await region.click();
+  await expect(region).toHaveAttribute("aria-pressed", "false");
+  await region.click();
+  await expect(region).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(region).toHaveAttribute("aria-pressed", "false");
 });
 
 test("Segment ranking lists every verified segment and filters by a picked customer", async ({ page }) => {
@@ -64,6 +81,34 @@ test("Customer hotspots lists customers by region with totals", async ({ page })
   await expect(card.locator("tfoot td").nth(-2)).toHaveText(String(sum));
 });
 
+test("Hotspot cells are plum, darker for bigger counts, and every number reads at 4.5:1", async ({ page }) => {
+  await openDashboard(page);
+  const card = page.getByRole("region", { name: "Customer hotspots" });
+  await card.locator("tbody tr").first().waitFor();
+  const cells = await card.locator("[data-heat]").evaluateAll((all) => {
+    const rgb = (text: string) => (text.match(/\d+/g) ?? []).slice(0, 3).map(Number);
+    const light = (channels: number[]) => {
+      const [r, g, b] = channels.map((value) => ((value / 255 <= 0.03928) ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    return all.map((cell) => {
+      const style = getComputedStyle(cell);
+      const [back, text] = [light(rgb(style.backgroundColor)), light(rgb(style.color))];
+      const ratio = (Math.max(back, text) + 0.05) / (Math.min(back, text) + 0.05);
+      return { count: Number(cell.textContent), back, ratio, plum: rgb(style.backgroundColor)[1] < rgb(style.backgroundColor)[0] };
+    });
+  });
+  expect(cells.length).toBeGreaterThan(0);
+  for (const cell of cells) {
+    expect(cell.ratio).toBeGreaterThanOrEqual(4.5);
+    expect(cell.plum).toBe(true); // green below red: never orange or amber
+  }
+  const [small, big] = [Math.min(...cells.map((cell) => cell.count)), Math.max(...cells.map((cell) => cell.count))];
+  const darkest = (count: number) => Math.min(...cells.filter((cell) => cell.count === count).map((cell) => cell.back));
+  expect(darkest(big)).toBeLessThan(darkest(small));
+  await expect(card.locator("tbody td", { hasText: "·" }).first()).not.toHaveAttribute("data-heat", /.*/);
+});
+
 test("Dashboard survives a trip to another tab and back", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -77,7 +122,7 @@ test("Dashboard survives a trip to another tab and back", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("A region and route filter show a chip and a count, and the chip clears them", async ({ page }) => {
+test("A region and route filter show a count and Escape clears the region", async ({ page }) => {
   await openDashboard(page);
   const ranking = page.getByRole("region", { name: "Segment ranking" });
   const util = page.getByRole("region", { name: "Utilization" });
@@ -85,15 +130,14 @@ test("A region and route filter show a chip and a count, and the chip clears the
   const all = await ranking.locator("tbody tr").count();
   await util.getByRole("button", { name: /^South/ }).click();
   await util.getByRole("button", { name: "Metro", exact: true }).click();
-  await expect(ranking.locator(".card-h").getByText("South · Metro")).toBeVisible();
   const shown = await ranking.locator("tbody tr").count();
   expect(shown).toBeLessThan(all);
   await expect(ranking.getByTestId("ranking-count")).toHaveText(`Showing ${shown} of ${all}`);
   for (const text of await ranking.locator("tbody tr td:nth-child(2)").allInnerTexts()) {
     expect(text).toContain("South · Metro");
   }
-  await ranking.getByRole("button", { name: "Clear filter" }).click();
+  await page.keyboard.press("Escape");
+  await util.getByRole("button", { name: "All", exact: true }).click();
   await expect(ranking.getByTestId("ranking-count")).toHaveCount(0);
   expect(await ranking.locator("tbody tr").count()).toBe(all);
-  await expect(util.getByRole("button", { name: "Clear focus" })).toHaveCount(0);
 });

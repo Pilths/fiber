@@ -99,3 +99,13 @@ def correct(db: DB, admin: Admin, rid: int, body: CorrectBody) -> ReservationOut
 @router.post("/reservations/{rid}/assign")
 def assign(db: DB, admin: Admin, rid: int, body: CoreIds) -> ReservationOut:
     return service.assign(db, admin, rid, body.cores)
+
+
+@router.post("/reservations/{rid}/mark-in-service")
+def mark_in_service(db: DB, admin: Admin, rid: int, body: ReleaseRequestBody) -> ReservationOut:
+    return service.mark_in_service(db, admin, rid, body.cores, body.remarks)
+
+
+@router.post("/reservations/{rid}/undo-in-service")
+def undo_in_service(db: DB, admin: Admin, rid: int, body: ReleaseRequestBody) -> ReservationOut:
+    return service.undo_in_service(db, admin, rid, body.cores, body.remarks)

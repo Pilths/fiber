@@ -84,6 +84,8 @@ class Site(Base):
     details: Mapped[Any] = mapped_column(JSONB, nullable=True)
     lrd_site_id: Mapped[int | None] = _fk("sites", True)
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    state: Mapped[str | None] = mapped_column(Text)
+    city: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created()
 
 
@@ -214,7 +216,7 @@ class ReservationCore(Base):
 
 
 EVENT_TYPES = ("requested", "approved", "rejected", "withdrawn", "kept", "release_requested",
-               "released", "release_declined", "corrected", "assigned")
+               "released", "release_declined", "corrected", "assigned", "in_service", "service_undone")
 
 
 class ReservationEvent(Base):
@@ -251,6 +253,15 @@ class AssignCore(Base):
     __tablename__ = "assign_cores"
     __table_args__ = (
         Index("assign_cores_core_id_ix", "core_id"),
+    )
+    event_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("reservation_events.id"), primary_key=True)
+    core_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("cores.id"), primary_key=True)
+
+
+class ServiceCore(Base):
+    __tablename__ = "service_cores"
+    __table_args__ = (
+        Index("service_cores_core_id_ix", "core_id"),
     )
     event_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("reservation_events.id"), primary_key=True)
     core_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("cores.id"), primary_key=True)

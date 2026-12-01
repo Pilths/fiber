@@ -16,7 +16,7 @@ from app.load_data import SEGMENTS, SITES
 
 KIND_TO_TYPE = {"site": "Trunk", "building": "Trunk", "data_center": "DC", "toc": "TOC"}
 SELECT_SITES = """
-    SELECT name, ST_Y(geom) AS lat, ST_X(geom) AS lon, kind FROM sites WHERE active ORDER BY name
+    SELECT name, ST_Y(geom) AS lat, ST_X(geom) AS lon, kind, state, city FROM sites WHERE active ORDER BY name
 """
 SELECT_SEGMENTS = """
     SELECT a.name AS site_a, b.name AS site_b, s.distance_km, s.route, s.section, s.survey_cores, s.cable_size
@@ -45,7 +45,8 @@ def _open_columns(ws: Worksheet, first_open: int, last_row: int) -> None:
 def _sites_sheet(ws: Worksheet, db: Session) -> None:
     ws.append(SITES_WITHOUT_REGION)
     for row in db.execute(text(SELECT_SITES)).mappings():
-        ws.append([row["name"], row["lat"], row["lon"], KIND_TO_TYPE.get(row["kind"], "Trunk")])
+        kind = KIND_TO_TYPE.get(row["kind"], "Trunk")
+        ws.append([row["name"], row["lat"], row["lon"], kind, row["state"], row["city"]])
     last = max(ws.max_row, 2)
     _validation(ws, "decimal", "-90", f"B2:B{last}", "Latitude is a number")
     ws.data_validations.dataValidation[-1].operator = "between"

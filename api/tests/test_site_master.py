@@ -416,3 +416,64 @@ def test_sheet_without_type_column_leaves_kinds_alone(client, admin, db):
     uid = post(client, workbook([site("AAAA"), site("BBBB"), site("NEWW")], None)).json()["upload_id"]
     apply(client, uid)
     assert [kind_of(db, n) for n in ("AAAA", "BBBB", "NEWW")] == ["toc", "building", "site"]
+
+
+PLACE_HEAD = ["SITE_NAME", "LATITUDE_IN_DECIMAL", "LONGITUDE_IN_DECIMAL", "Type", "State", "City"]
+
+
+def place_workbook(*rows, head=PLACE_HEAD):
+    return workbook([[name, 3.1, 101.6, None, *place] for name, *place in rows], None, site_head=head)
+
+
+def place_of(db, name):
+    return tuple(db.execute(text("SELECT state, city FROM sites WHERE name = :n"), {"n": name}).one())
+
+
+def test_state_and_city_are_trimmed_kept_as_typed_and_never_land_in_details(client, admin, db):
+    uid = post(client, place_workbook(("AAAA", " Perak ", "Ipoh"), ("BBBB", "KL", None))).json()["upload_id"]
+    assert apply(client, uid).status_code == 200
+    assert place_of(db, "AAAA") == ("Perak", "Ipoh")
+    assert place_of(db, "BBBB") == ("KL", None)  # spelling kept, an empty cell is NULL
+    assert count(db, "SELECT count(*) FROM sites WHERE details ?| array['State', 'City', 'state', 'city']") == 0
+
+
+def test_file_without_state_and_city_columns_leaves_them_alone(client, admin, db):
+    apply(client, post(client, place_workbook(("AAAA", "Perak", "Ipoh"))).json()["upload_id"])
+    head = PLACE_HEAD[:4]
+    again = post(client, workbook([["AAAA", 3.1, 101.6, None]], None, site_head=head))
+    assert sheets(again)["sites"]["counts"]["unchanged"] == 1
+    apply(client, again.json()["upload_id"])
+    assert place_of(db, "AAAA") == ("Perak", "Ipoh")
+
+
+def test_state_and_city_change_shows_in_review_and_is_written_with_history(client, admin, db):
+    apply(client, post(client, place_workbook(("AAAA", "Perak", "Ipoh"))).json()["upload_id"])
+    assert sheets(post(client, place_workbook(("AAAA", "Perak", "Ipoh"))))["sites"]["counts"]["unchanged"] == 1
+    uid = post(client, place_workbook(("AAAA", "Selangor", "Ipoh"))).json()["upload_id"]
+    row = row_of(client, uid, "sites", "changed", "AAAA")
+    assert [(c["field"], c["old"], c["new"]) for c in row["changes"]] == [("state", "Perak", "Selangor")]
+    assert apply(client, uid).json()["sheets"]["sites"]["changed"] == 1
+    assert place_of(db, "AAAA") == ("Selangor", "Ipoh")
+    edit = db.execute(text("SELECT old_value, new_value FROM data_edits WHERE entity = 'site' AND field = 'state' "
+                           "ORDER BY id DESC")).first()
+    assert tuple(edit) == ("Perak", "Selangor")
+
+
+def test_empty_state_cell_clears_the_value(client, admin, db):
+    apply(client, post(client, place_workbook(("AAAA", "Perak", "Ipoh"))).json()["upload_id"])
+    uid = post(client, place_workbook(("AAAA", None, "Ipoh"))).json()["upload_id"]
+    apply(client, uid)
+    assert place_of(db, "AAAA") == (None, "Ipoh")
+
+
+def test_dashboard_edited_state_and_city_are_protected(client, admin, db):
+    apply(client, post(client, place_workbook(("AAAA", "Perak", "Ipoh"))).json()["upload_id"])
+    db.execute(text("INSERT INTO data_edits (entity, entity_id, field, old_value, new_value, remarks, user_id) "
+                    "SELECT 'site', id, f, 'x', 'y', 'fixed by hand', :u FROM sites, unnest(array['state', 'city']) f "
+                    "WHERE name = 'AAAA'"), {"u": admin})
+    uid = post(client, place_workbook(("AAAA", "Selangor", "Cyberjaya"))).json()["upload_id"]
+    row = row_of(client, uid, "sites", "changed", "AAAA")
+    assert row["edited_in_dashboard"] and all(c["protected"] for c in row["changes"])
+    res = apply(client, uid).json()["sheets"]["sites"]
+    assert res["protected_kept"] == 2 and res["changed"] == 0
+    assert place_of(db, "AAAA") == ("Perak", "Ipoh")

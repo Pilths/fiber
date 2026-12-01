@@ -9,7 +9,7 @@ Put the file in api/data/ (git-ignored; real data is never committed). ADMIN is 
 (make one with app.create_admin); every write is attributed to that admin and kept as history.
 
 Sheet "Sites": site_name (any length, no '-'), latitude_in_decimal, longitude_in_decimal, region (optional),
-    Type (optional: Trunk, DC, TOC; blank means Trunk).
+    Type (optional: Trunk, DC, TOC; blank means Trunk), State and City (optional free text, kept as typed).
 Sheet "Segments": Link (AAAA-BBBB), Distance (km), Route, Section, Verified cores (old files with
     "Surveyed cores" still load), Total cores.
 Sheet "Reservation" (its own file; load sites and segments first): Region (optional: North, Central, South or
@@ -48,7 +48,7 @@ SELECT_UPLOAD_PROBLEMS = """
 """
 SELECT_ACTIVE_ADMIN = "SELECT id FROM users WHERE username = :u AND role = 'admin' AND active"
 
-SITES = ["site_name", "latitude_in_decimal", "longitude_in_decimal", "region", "Type"]
+SITES = ["site_name", "latitude_in_decimal", "longitude_in_decimal", "region", "Type", "State", "City"]
 SEGMENTS = ["Link", "Distance", "Route", "Section", "Verified cores", "Total cores"]
 RESERVATIONS = ["Region", "Nodes", "No of core requested", "Fiber core requestor", "Fiber core request date",
                 "Expected CV Ready", "Contractor", "Remark", "SRF", "Port Info", "Fiber monitored Y/N/WIP"]

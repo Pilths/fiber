@@ -2,9 +2,9 @@ import { useState } from "react";
 import { api } from "@/api/client";
 import { Icon } from "@/components/Icon";
 import { useLoad } from "@/lib/useLoad";
-import { ReservationHistory } from "@/components/reservations/ReservationHistory";
+import { HistoryTable, useReservationEvents } from "@/components/reservations/ReservationHistory";
 import { ReleaseBox } from "@/components/reservations/ReleaseBox";
-import { ReservationChips, ReservationSummary } from "@/components/reservations/ReservationSummary";
+import { ReservationChips } from "@/components/reservations/ReservationSummary";
 import {
   groupCores, lastEventText, lastRemarksLabel, type Me, type Mode, type Reservation, useReservationAction,
 } from "@/components/reservations/reservation";
@@ -23,7 +23,9 @@ function segmentText(reservation: Reservation) {
 // Approvals (admin): one table of waiting requests, oldest first. Approve / Reject (or Release / Decline for a release
 // request) sit at the right of each row; Reject and Decline open the row to ask for remarks, Release opens the
 // Release box. The chevron opens the row for its cores, notes and history.
-export function Approvals({ me, onChanged }: { me: Me; onChanged: () => void }) {
+export function Approvals({ me, onChanged, onViewCores }: {
+  me: Me; onChanged: () => void; onViewCores: (segmentId: number, coreId: number) => void;
+}) {
   const { data, error, reload } = useLoad(() => api.get("/api/approvals"));
   // Opened outside the table, so the box does not take the table's cell styles.
   const [releasing, setReleasing] = useState<Reservation | null>(null);
@@ -46,7 +48,7 @@ export function Approvals({ me, onChanged }: { me: Me; onChanged: () => void }) 
             <ApprovalsHead />
             {data.map((reservation) => (
               <ApprovalRow key={reservation.id} reservation={reservation} onChanged={rowChanged}
-                onRelease={setReleasing} />
+                onRelease={setReleasing} onViewCores={onViewCores} />
             ))}
           </table>
         </div>
@@ -63,9 +65,10 @@ function ApprovalsHead() {
     <thead><tr>
       <th scope="col" className="w-12"><span className="sr-only">Details</span></th>
       <th scope="col" className="w-[140px]">Requested</th>
+      <th scope="col" className="w-28">SRF ID</th>
       <th scope="col" className="w-20">Type</th>
-      <th scope="col">Planner</th>
-      <th scope="col">Customer</th>
+      <th scope="col" className="w-32">Planner</th>
+      <th scope="col" className="w-44">Customer</th>
       <th scope="col">Segment or route</th>
       <th scope="col" className="num w-24">Cores</th>
       <th scope="col" className="w-28">Planned</th>
@@ -120,9 +123,9 @@ function RemarksForm({ action }: { action: Action }) {
   );
 }
 
-// "#12 · Imported · Last Approved · 12 d"
+// "Request #12 · Imported · Last Approved · 12 d"
 function detailsText(reservation: Reservation) {
-  const parts = [`#${reservation.id}`];
+  const parts = [`Request #${reservation.id}`];
   if (reservation.imported) {
     parts.push("Imported");
   }
@@ -130,23 +133,37 @@ function detailsText(reservation: Reservation) {
   return parts.join(" · ");
 }
 
-function ApprovalDetails({ reservation, action }: { reservation: Reservation; action: Action }) {
+function ApprovalDetails({ reservation, action, onViewCores }: {
+  reservation: Reservation; action: Action; onViewCores: (segmentId: number, coreId: number) => void;
+}) {
   const message = action.message;
+  const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
+  const first = reservation.cores[0];
   return (
     <div className="space-y-1.5 text-body">
-      <p className="text-muted-foreground">{detailsText(reservation)}</p>
+      <p className="text-xs text-muted-foreground">{detailsText(reservation)}</p>
       <ReservationChips reservation={reservation} showWaiting={false} />
-      <ReservationSummary reservation={reservation} variant="row" />
+      {reservation.cores.length > 0 && (
+        <p className="flex flex-wrap items-center gap-1.5" data-testid="approval-cores">
+          {reservation.cores.map((core) => (
+            <span key={core.core_id} className="pill">{core.number}{core.held ? "" : " (released)"}</span>
+          ))}
+          <button type="button" className="ml-2 font-semibold text-blue underline underline-offset-2"
+            onClick={() => onViewCores(first.segment_id, first.core_id)}>View in Core inventory</button>
+        </p>
+      )}
       {reservation.last_remarks && <p role="note">{lastRemarksLabel(reservation)}: {reservation.last_remarks}</p>}
       <RemarksForm action={action} />
       {message && <p role="alert" className="font-medium text-destructive">{message}</p>}
-      <ReservationHistory key={reservation.last_event_at ?? ""} reservationId={reservation.id} />
+      <p className="pt-1 font-semibold">History</p>
+      <HistoryTable events={events} error={error} fallbackPlanned={reservation.planned_date} />
     </div>
   );
 }
 
-function ApprovalRow({ reservation, onChanged, onRelease }: {
+function ApprovalRow({ reservation, onChanged, onRelease, onViewCores }: {
   reservation: Reservation; onChanged: () => void; onRelease: (reservation: Reservation) => void;
+  onViewCores: (segmentId: number, coreId: number) => void;
 }) {
   const action = useReservationAction(reservation.id, onChanged);
   const [open, setOpen] = useState(false);
@@ -176,6 +193,7 @@ function ApprovalRow({ reservation, onChanged, onRelease }: {
         <td>
           {formatDate(reservation.last_event_at)} <span className="text-muted-foreground">· {reservation.age_days} d</span>
         </td>
+        <td>{reservation.srf_id ?? "—"}</td>
         <td>{release ? "Release" : "New"}</td>
         <td>{reservation.planner}</td>
         <th scope="row" className="font-semibold">
@@ -186,7 +204,7 @@ function ApprovalRow({ reservation, onChanged, onRelease }: {
             </span>
           )}
         </th>
-        <td className="truncate" title={allSegments || undefined}>{segmentText(reservation)}</td>
+        <td className="max-w-0 truncate" title={allSegments || undefined}>{segmentText(reservation)}</td>
         <td className="num">
           {cores}
           {!release && reservation.unassigned_cores > 0 && <span className="text-muted-foreground"> by count</span>}
@@ -201,12 +219,12 @@ function ApprovalRow({ reservation, onChanged, onRelease }: {
       </tr>
       <tr id={detailId} hidden={!open} className="bg-subtle">
         <td />
-        <td colSpan={8} className="h-auto! py-3! whitespace-normal!">
-          <ApprovalDetails reservation={reservation} action={action} />
+        <td colSpan={9} className="h-auto! py-3! whitespace-normal!">
+          {open && <ApprovalDetails reservation={reservation} action={action} onViewCores={onViewCores} />}
         </td>
       </tr>
       {action.message && !open && (
-        <tr><td colSpan={9}><p role="alert" className="font-medium text-destructive">{action.message}</p></td></tr>
+        <tr><td colSpan={10}><p role="alert" className="font-medium text-destructive">{action.message}</p></td></tr>
       )}
     </tbody>
   );

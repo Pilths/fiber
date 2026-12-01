@@ -99,6 +99,7 @@ def _event_cores(
     original: list[CoreRef],
     assigned: dict[int, list[CoreRef]],
     released: dict[int, list[CoreRef]],
+    serviced: dict[int, list[CoreRef]],
 ) -> list[CoreRef]:
     if event["type"] == "requested":
         return original
@@ -106,6 +107,8 @@ def _event_cores(
         return assigned.get(event["id"], [])
     if event["type"] in ("release_requested", "released"):
         return released.get(event["id"], [])
+    if event["type"] in ("in_service", "service_undone"):
+        return serviced.get(event["id"], [])
     return []
 
 
@@ -122,6 +125,7 @@ def events(db: Session, reservation_id: int) -> list[EventOut]:
     rows = db.execute(text(SELECT_EVENTS), params).mappings().all()
     released = _links(db, "release_cores", reservation_id)
     assigned = _links(db, "assign_cores", reservation_id)
+    serviced = _links(db, "service_cores", reservation_id)
     assigned_ids = {core.core_id for cores in assigned.values() for core in cores}
     original = [
         CoreRef(**row)
@@ -130,7 +134,7 @@ def events(db: Session, reservation_id: int) -> list[EventOut]:
     ]
     result = []
     for row in rows:
-        cores = _event_cores(row, original, assigned, released)
+        cores = _event_cores(row, original, assigned, released, serviced)
         change = _unassigned_change(row, cores)
         fields = {key: value for key, value in row.items() if key != "unassigned_cores"}
         result.append(EventOut(**fields, cores=cores, unassigned_change=change))

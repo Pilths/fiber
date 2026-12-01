@@ -522,6 +522,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reservations/{rid}/mark-in-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark In Service */
+        post: operations["mark_in_service_api_reservations__rid__mark_in_service_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservations/{rid}/undo-in-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo In Service */
+        post: operations["undo_in_service_api_reservations__rid__undo_in_service_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/loss/segments": {
         parameters: {
             query?: never;
@@ -2489,6 +2523,8 @@ export interface components {
             segment: string;
             /** Held */
             held: boolean;
+            /** In Service */
+            in_service: boolean;
         };
         /** ReservationCreate */
         ReservationCreate: {
@@ -2546,6 +2582,8 @@ export interface components {
             is_new_customer: boolean;
             /** Imported */
             imported: boolean;
+            /** Srf Id */
+            srf_id: string | null;
             /** Cores */
             cores: components["schemas"]["ResCore"][];
             /** Release Requested Cores */
@@ -3025,6 +3063,10 @@ export interface components {
             kind?: string | null;
             /** Region */
             region?: string | null;
+            /** State */
+            state?: string | null;
+            /** City */
+            city?: string | null;
             /** Active */
             active?: boolean | null;
         };
@@ -3058,6 +3100,10 @@ export interface components {
             lon: number | null;
             /** Region */
             region: string | null;
+            /** State */
+            state: string | null;
+            /** City */
+            city: string | null;
             /** Active */
             active: boolean;
             /** History */
@@ -3075,6 +3121,10 @@ export interface components {
             lat: number | null;
             /** Lon */
             lon: number | null;
+            /** State */
+            state: string | null;
+            /** City */
+            city: string | null;
             /** Segment Count */
             segment_count: number;
         };
@@ -4609,6 +4659,84 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CoreIds"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_in_service_api_reservations__rid__mark_in_service_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+            };
+            path: {
+                rid: number;
+            };
+            cookie?: {
+                fiber_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRequestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_in_service_api_reservations__rid__undo_in_service_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-dev-user"?: string | null;
+            };
+            path: {
+                rid: number;
+            };
+            cookie?: {
+                fiber_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseRequestBody"];
             };
         };
         responses: {

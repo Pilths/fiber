@@ -48,7 +48,10 @@ test("approvals: one table row per request, details open, reject offers optional
     const more = row.getByRole("button", { name: `Details of request #${rid}` });
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
-    await expect(row).toContainText(new RegExp(`${SEGMENT}: \\d`));
+    await expect(row.getByTestId("approval-cores")).toContainText(/\d/);
+    await expect(row.getByRole("button", { name: "View in Core inventory" })).toBeVisible();
+    await expect(row.getByTestId("res-history")).toContainText("Requested");
+    await expect(row.getByRole("row").first()).toContainText("SRF-E2E");
     await row.getByRole("button", { name: "Reject" }).click();
     await expect(row.getByLabel("Remarks (optional)")).toBeFocused();
     await expect(row.getByRole("button", { name: "Confirm rejection" })).toBeEnabled(); // remarks are optional

@@ -119,7 +119,7 @@ def test_data_edit_without_remarks_is_fine(db, ids):
 
 
 APPEND_ONLY_TABLES = {"assign_cores", "data_edits", "measurements", "release_cores", "reservation_cores",
-                      "reservation_events", "reservations"}
+                      "reservation_events", "reservations", "service_cores"}
 
 
 def test_append_only_triggers_exist_on_every_insert_only_table(db):

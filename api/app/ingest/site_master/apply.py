@@ -30,15 +30,16 @@ from app.ingest.uploads import ApplyError
 from app.routing.graph import invalidate as invalidate_routes
 
 INSERT_SITE_SQL = """
-INSERT INTO sites (name, kind, geom, details)
+INSERT INTO sites (name, kind, geom, details, state, city)
 VALUES (:name, :kind,
         ST_SetSRID(ST_MakePoint(CAST(:lon AS double precision), CAST(:lat AS double precision)), 4326),
-        CAST(:details AS jsonb))
+        CAST(:details AS jsonb), :state, :city)
 """
 UPDATE_SITE_SQL = """
 UPDATE sites SET name = :name, kind = :kind,
        geom = ST_SetSRID(ST_MakePoint(CAST(:lon AS double precision), CAST(:lat AS double precision)), 4326),
-       details = CAST(:details AS jsonb), lrd_site_id = :lrd_site_id, active = :active
+       details = CAST(:details AS jsonb), lrd_site_id = :lrd_site_id, active = :active,
+       state = :state, city = :city
 WHERE id = :id
 """
 SITE_MASTER_UPLOAD_SQL = """
@@ -75,6 +76,8 @@ def _site_values(row: DbSite) -> dict[str, Any]:
         "details": dict(row.details),
         "lrd_site_id": row.lrd_id,
         "active": row.active,
+        "state": row.state,
+        "city": row.city,
     }
 
 
@@ -92,8 +95,8 @@ def _apply_changes(row: DbSite, item: Item) -> tuple[dict[str, Any], list[tuple]
             final["lon"] = item.parsed["lon"]
         elif field_name == "active":
             final["active"] = True
-        elif field_name == "kind":
-            final["kind"] = new
+        elif field_name in ("kind", "state", "city"):
+            final[field_name] = new
         else:
             _set_detail(final["details"], field_name.removeprefix("details."), new)
         done.append((field_name, change["old"], new))
@@ -116,6 +119,8 @@ def _new_site(item: Item) -> dict[str, Any]:
         "lat": item.parsed["lat"],
         "lon": item.parsed["lon"],
         "details": json.dumps(dict(item.parsed["details"])),
+        "state": item.parsed.get("state"),
+        "city": item.parsed.get("city"),
     }
 
 

@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Fiber Dashboard - Inventory / Capacity (mock v6)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1115;--surface:#161a20;--surface2:#1d222a;--line:#2a313b;--text:#e8ecf1;--muted:#8d97a5;
+ --free:#3fb68b;--req:#5b9dff;--res:#e5b53c;--cut:#ef5b5b;--warn:#e5b53c;--free-bg:rgba(63,182,139,.14);--cut-bg:rgba(239,91,91,.14);--heat:150,132,255;--row-line:#2a313b;--bar:#8d97a5;--shadow-card:none}
+[data-theme="light"]{--bg:#eceff4;--surface:#ffffff;--surface2:#f1f4f8;--line:#d5dce6;--text:#18202b;--muted:#5d6b7c;
+ --free:#1ea577;--req:#3b7be8;--res:#e3a817;--cut:#d63a3a;--warn:#c98a06;--free-bg:rgba(30,165,119,.12);--cut-bg:rgba(214,58,58,.10);--heat:108,86,224;--row-line:#eef1f6;--bar:#a9b4c3;--shadow-card:0 1px 2px rgba(24,32,43,.06),0 4px 14px rgba(24,32,43,.04)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;min-height:100vh}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.top{display:flex;align-items:center;gap:28px;padding:0 24px;height:52px;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font-weight:600}
+.nav{display:flex;gap:4px;height:100%}
+.nav button{padding:0 14px;height:100%;color:var(--muted);border-bottom:2px solid transparent}
+.nav button.on{color:var(--text);border-bottom-color:var(--text)}
+.nav .badge{margin-left:6px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:12px}
+.spacer{flex:1}
+.icon-btn{border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--muted)}
+.user{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--text)}
+.sub{display:flex;gap:6px;padding:12px 24px 0;border-bottom:1px solid var(--line)}
+.sub button{padding:9px 14px;border-radius:8px 8px 0 0;color:var(--muted);border:1px solid transparent;border-bottom:0;position:relative;top:1px}
+.sub button.on{color:var(--text);background:var(--bg);border-color:var(--line)}
+main{padding:22px 24px 48px;max-width:1280px;margin:0 auto}
+
+.regions{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.rc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:var(--shadow-card)}
+.rc .hd{display:flex;align-items:center;justify-content:space-between}
+.rc .hd b{font-weight:600;font-size:15px}
+.big{font-size:30px;font-weight:600;letter-spacing:-.5px;margin:10px 0 12px}
+.big small{font-size:12px;font-weight:400;color:var(--muted);margin-left:6px}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;background:var(--free)}
+dl{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:13px}
+dt{color:var(--muted)}dd{text-align:right}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.tag.short{color:var(--cut);background:var(--cut-bg)}
+.tag.ok{color:var(--free);background:var(--free-bg)}
+
+.layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:540px;box-shadow:var(--shadow-card)}
+.card h3{font-size:17px;font-weight:600;letter-spacing:-.2px;padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;min-height:60px}
+.scroll{overflow:auto;flex:1}
+th{position:sticky;top:0;background:var(--surface);z-index:1}
+.ctl{display:flex;background:var(--surface2);border-radius:8px;padding:2px}
+.ctl button{padding:5px 12px;border-radius:6px;color:var(--muted);font-weight:400;font-size:13px}
+.ctl button.on{background:var(--surface);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:18px 16px}
+.tcol{text-align:center}
+.tcol h4{font-size:14px;font-weight:600;margin-bottom:2px}
+.tcol .meta{margin-bottom:14px}
+.donut{width:136px;height:136px;border-radius:50%;position:relative;margin:0 auto 16px;display:grid;place-items:center}
+.donut::after{content:"";position:absolute;inset:20px;border-radius:50%;background:var(--surface)}
+.donut span{position:relative;z-index:1;font-size:22px;font-weight:600}
+.tcol dl{text-align:left;max-width:170px;margin:0 auto}
+.legend{display:flex;gap:16px;justify-content:center;padding:0 16px 14px;color:var(--muted);font-size:12px}
+.legend span{display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+table{width:100%;border-collapse:collapse}
+th{font-weight:400;color:var(--muted);text-align:right;padding:10px 14px;font-size:12px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+td:first-child{max-width:260px}
+#types th,#types td{padding-left:8px;padding-right:8px}
+.seg{font-weight:500}
+.meta{color:var(--muted);font-size:12px}
+.heat td.c{padding:6px}
+.heat td{border-bottom:1px solid var(--row-line)}
+.heat tr:last-child td{border-bottom:0}
+.heat td.c span{display:block;padding:6px 0;border-radius:6px;text-align:center}
+[data-theme="light"] .heat td.c span{color:var(--text)}
+.heat tfoot td{color:var(--muted);border-top:1px solid var(--line)}
+.neg{color:var(--cut)}
+.pts .pt{display:grid;grid-template-columns:140px 1fr;gap:14px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.pts .pt:last-child{border-bottom:0}
+.pts .pt>span{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px 18px}
+.chips div b{font-weight:500;margin-right:6px}
+.chips div em{font-style:normal;color:var(--muted);margin-left:6px;font-size:12px}
+.mc{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 60px;gap:16px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+.mc:last-child{border-bottom:0}
+.track{height:10px;border-radius:5px;background:var(--surface2);position:relative;overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px;background:var(--bar)}
+.track i.low{background:var(--warn)}
+.mc .v{text-align:right;font-weight:600}
+.mc{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 60px;gap:16px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--line)}
+.track{height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.track i{display:block;height:100%;border-radius:5px;background:var(--bar)}
+.track i.hi{background:var(--res)}
+.mc .v{text-align:right;font-weight:600}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.regions{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand">Fiber Dashboard</div>
+  <nav class="nav"><button class="on">Inventory</button><button>My reservations <span class="badge">3</span></button><button>Approvals <span class="badge">5</span></button><button>Upload</button><button>Users</button></nav>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="theme">Light</button>
+  <div class="user"><div class="avatar">LA</div>Admin</div>
+</div>
+<div class="sub"><button>Cores</button><button>Route planner</button><button class="on">Capacity</button></div>
+
+<main>
+  <div class="regions" id="regions"></div>
+  <div class="layout">
+    <div class="card"><h3>Utilisation <div class="ctl" id="ctl"><button class="on" data-v="type">Route type</button><button data-v="seg">Segment</button></div></h3><div class="scroll" id="util"></div></div>
+    <div class="card"><h3>Customer hotspots</h3><div class="scroll"><table class="heat" id="heat"></table></div></div>
+  </div>
+</main>
+
+<script>
+// seg, region, type, km, free, requested, reserved, planned cores in next 90 days, measured dB (null = none)
+const S=[
+ ["KL Central → Cyberjaya DC","Central","Trunk",38,6,4,134,8,11.69],
+ ["Shah Alam TOC → Subang DC","Central","Metro",14,3,2,43,5,5.08],
+ ["Cyberjaya DC → Putrajaya TOC","Central","Bespoke",6,4,1,7,3,null],
+ ["Penang DC → Butterworth TOC","North","Metro",9,5,3,64,4,3.78],
+ ["Ipoh TOC → Penang DC","North","Trunk",85,22,6,68,6,24.67],
+ ["KL Central → Seremban TOC","South","Trunk",62,61,9,74,10,17.91],
+ ["Seremban TOC → Melaka DC","South","Trunk",71,28,4,64,5,21.26],
+ ["Melaka DC → Muar TOC","South","Metro",30,2,0,46,3,10.29],
+ ["Muar TOC → Batu Pahat TOC","South","Metro",42,10,0,14,4,null],
+ ["JB DC → Pasir Gudang TOC","South","Bespoke",11,11,1,12,2,null],
+ ["KL Central → Kuantan TOC","East Coast","Trunk",190,39,7,98,12,54.69],
+ ["Kuantan TOC → Kuala Terengganu DC","East Coast","Trunk",150,9,2,85,11,44.83],
+].map(a=>({n:a[0],r:a[1],t:a[2],km:a[3],f:a[4],q:a[5],s:a[6],p:a[7],m:a[8]}));
+const R=["North","Central","South","East Coast"];
+
+document.getElementById("regions").innerHTML=R.map(r=>{
+  const v=S.filter(d=>d.r===r),sum=k=>v.reduce((a,d)=>a+d[k],0);
+  const f=sum("f"),q=sum("q"),s=sum("s"),p=sum("p"),tot=f+q+s;
+  const mv=v.filter(d=>d.m!==null),lpk=mv.reduce((a,d)=>a+d.m,0)/mv.reduce((a,d)=>a+d.km,0);
+  const gap=p-f;
+  return `<div class="rc"><div class="hd"><b>${r}</b></div>
+  <div class="big mono">${Math.round(f/tot*100)}%<small>free</small></div>
+  <div class="bar"><i style="width:${f/tot*100}%"></i></div>
+  <dl><dt>Free cores</dt><dd class="mono">${f}</dd><dt>Requested</dt><dd class="mono">${q}</dd><dt>Reserved</dt><dd class="mono">${s}</dd>
+  <dt>Loss per km</dt><dd class="mono">${lpk.toFixed(2)} dB</dd></dl></div>`}).join("");
+
+const H={"Northwind Retail":[6,22,14,0],"Orbit Telco":[4,18,20,9],"Harbour Logistics":[0,3,5,26],"Meridian Bank":[12,15,9,4],"Atlas Media":[0,12,3,8],"Pioneer Health":[8,4,6,2],"Kite Networks":[2,9,11,6],"Summit Energy":[3,0,12,18],"Crestline Telecom":[5,7,3,2],"Bayview Hospital":[9,2,0,3],"Delta Freight":[0,4,8,5],"Evergreen Foods":[3,5,2,0],"Falcon Cloud":[0,11,2,0],"Granite Insurance":[4,1,3,2],"Helix Labs":[0,6,0,1]};
+const used=d=>(d.q+d.s)/(d.f+d.q+d.s)*100;
+const sumOf=(v,k)=>v.reduce((a,d)=>a+d[k],0);
+function typeView(){
+  const col=t=>{const v=S.filter(d=>d.t===t),f=sumOf(v,"f"),q=sumOf(v,"q"),r=sumOf(v,"s"),tot=f+q+r,
+    mv=v.filter(d=>d.m!==null),lpk=mv.length?(sumOf(mv,"m")/sumOf(mv,"km")).toFixed(2)+" dB":"-";
+    const a=r/tot*100,b=a+q/tot*100;
+    return `<div class="tcol"><h4>${t}</h4><div class="meta">${v.length} segments · ${tot} cores</div>
+    <div class="donut" style="background:conic-gradient(var(--res) 0 ${a}%,var(--req) ${a}% ${b}%,var(--free) ${b}% 100%)"><span class="mono">${Math.round(q/tot*100+r/tot*100)}%</span></div>
+    <dl><dt>Free</dt><dd class="mono">${f}</dd><dt>Requested</dt><dd class="mono">${q}</dd><dt>Reserved</dt><dd class="mono">${r}</dd><dt>Planned 90d</dt><dd class="mono">${sumOf(v,"p")}</dd><dt>Loss per km</dt><dd class="mono">${lpk}</dd></dl></div>`};
+  return `<div class="types">${["Trunk","Metro","Bespoke"].map(col).join("")}</div>
+  <div class="legend"><span><i class="dot" style="background:var(--res)"></i>Reserved</span><span><i class="dot" style="background:var(--req)"></i>Requested</span><span><i class="dot" style="background:var(--free)"></i>Free</span></div>`;
+}
+function segView(){
+  return [...S].sort((a,b)=>used(b)-used(a)).map(d=>`<div class="mc"><div><div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.n}</div><div class="meta">${d.r} · ${d.t}</div></div><div class="track"><i class="${used(d)>=90?"hi":""}" style="width:${used(d)}%"></i></div><div class="v mono">${Math.round(used(d))}%</div></div>`).join("");
+}
+let view="type";
+function drawUtil(){document.getElementById("util").innerHTML=view==="type"?typeView():segView();
+  document.querySelectorAll("#ctl button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));}
+document.getElementById("ctl").onclick=e=>{const b=e.target.closest("button");if(!b)return;view=b.dataset.v;drawUtil();};
+drawUtil();
+const mx=Math.max(...Object.values(H).flat());
+document.getElementById("heat").innerHTML=`<thead><tr><th>Customer</th>${R.map(r=>`<th>${r}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+ Object.entries(H).sort((a,b)=>b[1].reduce((x,y)=>x+y)-a[1].reduce((x,y)=>x+y)).map(([c,v])=>`<tr><td>${c}</td>${v.map(n=>`<td class="c mono"><span style="background:rgba(var(--heat),${n?(.06+.34*n/mx).toFixed(2):0})">${n||""}</span></td>`).join("")}<td class="mono">${v.reduce((x,y)=>x+y)}</td></tr>`).join("")+`</tbody>`;
+
+document.getElementById("theme").onclick=e=>{const h=document.documentElement,d=h.dataset.theme==="dark";h.dataset.theme=d?"light":"dark";e.target.textContent=d?"Dark":"Light"};
+</script>
+</body>
+</html>

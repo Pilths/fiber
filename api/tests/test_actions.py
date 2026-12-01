@@ -13,15 +13,18 @@ def row(status, last_event="approved", is_stale=False, remaining=0):
             "remaining": remaining}
 
 
+SERVICE = ["mark-in-service", "undo-in-service"]  # admin only, approved, no release waiting
+
 # state -> (own planner, other planner, admin)
 TABLE = {
     "pending": (row("pending", "requested"), ["withdraw"], [], ["approve", "reject"]),
     "approved": (row("approved"), ["request-release"], [],
-                 ["release", "correct"]),
+                 ["release", "correct", *SERVICE]),
     "approved_stale": (row("approved", is_stale=True), ["keep", "request-release"], [],
-                       ["keep", "release", "correct"]),
+                       ["keep", "release", "correct", *SERVICE]),
     "release_waiting": (row("approved", "release_requested"), [], [], ["release", "decline-release", "correct"]),
-    "approved_count_only": (row("approved", remaining=2), ["request-release"], [], ["release", "correct", "assign"]),
+    "approved_count_only": (row("approved", remaining=2), ["request-release"], [],
+                            ["release", "correct", "assign", *SERVICE]),
     "ended": (row("ended", "released"), [], [], []),
     "rejected": (row("rejected", "rejected"), [], [], []),
     "withdrawn": (row("withdrawn", "withdrawn"), [], [], []),

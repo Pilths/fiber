@@ -21,6 +21,16 @@ SITES = [
     ("PEN", "DEV Penang Tower", "building", (100.3327, 5.4164)),
     ("KTN", "DEV Kuantan Hut", "site", None),
 ]
+# FAKE state and city per DEV site name: dev data only, not real site data.
+SITE_PLACE = {
+    "DEV Kuala Lumpur DC": ("Kuala Lumpur", "Kuala Lumpur"),
+    "DEV Cyberjaya DC": ("Selangor", "Cyberjaya"),
+    "DEV Bukit Jalil TOC": ("Kuala Lumpur", "Bukit Jalil"),
+    "DEV Ipoh Exchange": ("Perak", "Ipoh"),
+    "DEV Penang Tower": ("Penang", "George Town"),
+    "DEV Kuantan Hut": ("Pahang", "Kuantan"),
+}
+SET_PLACE_SQL = "UPDATE sites SET state = :state, city = :city WHERE name = :name AND state IS NULL AND city IS NULL"
 # site A, site B, route type (unused: derived from the site kinds), region, distance_km,
 # loss factor vs distance*0.3 (None = no measurements)
 SEGMENTS: list[tuple[str, str, str, str, float | None, float | None]] = [
@@ -65,6 +75,9 @@ def run(db: Session) -> None:
         lon, lat = lonlat or (None, None)
         site[code] = one(f"INSERT INTO sites (name, kind, geom) VALUES (:n, :k, {geom}) RETURNING id",
                          n=name, k=kind, lon=lon, lat=lat)
+
+    for name, (state, city) in SITE_PLACE.items():
+        ins(SET_PLACE_SQL, name=name, state=state, city=city)
 
     site_name = {code: name for code, name, _, _ in SITES}
     rng = random.Random(1)

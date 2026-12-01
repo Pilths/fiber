@@ -25,6 +25,8 @@ export function DashboardView({ version }: { version: number }) {
   const { cells, segments } = capacity.data;
   const totals = sumCells(cells, focus);
   const percentOf = (count: number) => (totals.total === 0 ? 0 : Math.round((count / totals.total) * 100));
+  // Share of total cores; "<1%" when some cores exist but the share is under 1%.
+  const shareOf = (count: number) => (count > 0 && count / totals.total < 0.01 ? "<1%" : `${percentOf(count)}%`);
   const loss = avgLossPerKm(segmentsInFocus(segments, focus));
   const customerName = customers.data?.rows.find((row) => row.customer_id === customerId)?.name ?? "";
   return (
@@ -38,22 +40,22 @@ export function DashboardView({ version }: { version: number }) {
         <div className={KPI}>
           <span className="flex items-center gap-2 text-sm"><span className={`${DOT_CLASS} bg-[var(--s-free)]`} aria-hidden="true" />Available</span>
           <span className="text-3xl font-semibold text-[var(--s-free)] tabular-nums">{totals.available}</span>
-          <span className="text-sm tabular-nums">{percentOf(totals.available)}% · {Math.floor(totals.available / 2)} pairs</span>
+          <span className="text-sm tabular-nums">{shareOf(totals.available)} of total cores</span>
         </div>
         <div className={KPI}>
           <span className="flex items-center gap-2 text-sm"><span className={`${DOT_CLASS} bg-[var(--s-req)]`} aria-hidden="true" />Requested</span>
           <span className="text-3xl font-semibold text-[var(--s-req)] tabular-nums">{totals.requested}</span>
-          <span className="text-sm tabular-nums">{percentOf(totals.requested)}% · pending approval</span>
+          <span className="text-sm tabular-nums">{shareOf(totals.requested)} of total cores</span>
         </div>
         <div className={KPI}>
           <span className="flex items-center gap-2 text-sm"><span className={`${DOT_CLASS} bg-[var(--s-res)]`} aria-hidden="true" />Reserved</span>
           <span className="text-3xl font-semibold text-[var(--s-res)] tabular-nums">{totals.reserved}</span>
-          <span className="text-sm tabular-nums">{percentOf(totals.reserved)}% · held, not yet in service</span>
+          <span className="text-sm tabular-nums">{shareOf(totals.reserved)} of total cores</span>
         </div>
       </div>
       <UtilisationCard cells={cells} segments={segments} focus={focus} onFocus={setFocus} />
       <SegmentRankingCard segments={segments} focus={focus} customerId={customerId} customerName={customerName}
-        onClearCustomer={() => setCustomerId(null)} onClearFocus={() => setFocus({ region: null, route: "" })} />
+        onClearCustomer={() => setCustomerId(null)} />
       <HotspotsCard hotspots={customers.data} failed={customers.error} focusRegion={focus.region}
         customerId={customerId} onPick={(id) => setCustomerId(id === customerId ? null : id)} />
     </div>

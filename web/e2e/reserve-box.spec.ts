@@ -109,8 +109,8 @@ test("count-only reservation shows on the segment and in My reservations", async
   await pickSegment(page, /^DEV Cyberjaya DC - DEV Bukit Jalil/);
   await expect(page.getByTestId("unassigned-row").first()).toContainText("3 cores");
   await page.getByRole("button", { name: /My reservations/ }).click();
-  await expect(page.getByTestId("reservation").filter({ hasText: "3 not assigned" })).toBeVisible();
-  const pendingChip = page.getByRole("button", { name: /^Pending \d+$/ });
+  await expect(page.getByTestId("reservation").filter({ hasText: "3 unassigned" })).toBeVisible();
+  const pendingChip = page.getByRole("button", { name: /^Awaiting approval \d+$/ });
   await pendingChip.click();
   await expect(pendingChip).toHaveAttribute("aria-pressed", "true");
   const mine = page.getByRole("region", { name: "My reservations" });
@@ -137,7 +137,7 @@ test("planner request shows as Pending in My reservations; admin sees Approvals"
   await planner.getByRole("button", { name: /My reservations/ }).click();
   await expect(planner.getByTestId("reservation").first()).toContainText("Pending approval");
   await planner.getByRole("button", { name: "Withdraw" }).first().click(); // leave the dev data as found
-  await expect(planner.getByText("Withdrawn").first()).toBeVisible();
+  await expect(planner.getByTestId("reservation").filter({ hasText: "Withdrawn" }).first()).toBeVisible();
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, "admin1");

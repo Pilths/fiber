@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fibre Core Availability</title>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f5f6f8; --surface:#ffffff; --line:#e7e9ee; --line-2:#f0f2f5;
+  --ink:#191c22; --ink-2:#5f6773; --ink-3:#98a0ab;
+  --free:#2f9e63; --req:#3b78d8; --res:#e0a030; --track:#eceef2;
+  --crit:#dc3c3d; --crit-bg:#fdeceb; --warn-ink:#8a5a00; --warn-bg:#fdf3dc; --ok-ink:#1f7a49; --ok-bg:#e7f5ed;
+  --sel:#191c22; --sel-bg:#f1f4fa;
+  --heat-lo:#ece8fc; --heat-hi:#4f34c4;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --page:#0f1114; --surface:#191b1f; --line:#2a2e35; --line-2:#22252b;
+  --ink:#eceef1; --ink-2:#a3aab4; --ink-3:#6e7580;
+  --free:#2fae6c; --req:#4f8ae6; --res:#d9952a; --track:#2a2e35;
+  --crit:#eb6263; --crit-bg:#3a1f20; --warn-ink:#f0c46a; --warn-bg:#3a2f17; --ok-ink:#6fd39b; --ok-bg:#183024;
+  --sel:#eceef1; --sel-bg:#22262d;
+  --heat-lo:#2e2852; --heat-hi:#6a4ce2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:1200px;margin:0 auto;padding:28px 24px 56px}
+
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px}
+.crumb{font-size:12px;color:var(--ink-3)}
+h1{font-size:22px;font-weight:600;margin:2px 0 0}
+.meta{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--ink-2)}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}
+
+/* KPI cards */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .l{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:30px;font-weight:600;margin:4px 0 2px;line-height:1.1}
+.kpi .n{font-size:12px;color:var(--ink-2)}
+.key{display:inline-block;width:8px;height:8px;border-radius:2px}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.card h2{font-size:15px;font-weight:600;margin:0;color:var(--ink)}
+.hint{font-size:12px;color:var(--ink-3)}
+.sub{font-size:12px;color:var(--ink-2);margin:0 0 14px}
+.foot{font-size:12px;color:var(--ink-3);margin-top:12px}
+
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--ink-2);padding:5px 12px;font:inherit;font-size:12px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--surface)}
+.rc{font-size:11px;opacity:.6;margin-left:3px}
+.seg button[disabled]{color:var(--ink-3);cursor:not-allowed}
+.ctl{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2)}
+
+/* donuts */
+.donuts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.dn{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;border:1px solid transparent;border-radius:12px;padding:12px 8px 10px;background:none;font:inherit;color:inherit;cursor:pointer;text-align:center}
+.dn:hover{background:var(--sel-bg)}
+.dn.on{border-color:var(--sel);background:var(--sel-bg)}
+.dn.off{cursor:default;opacity:.55}
+.dn.off:hover{background:none}
+.dn .t{font-weight:600;font-size:13px;margin-bottom:6px}
+.dn svg{width:124px;height:124px;display:block;margin:0 auto}
+.lg{width:150px;margin:10px auto 0;font-size:12px;border-collapse:collapse}
+.lg td{padding:2px 0;color:var(--ink-2)}
+.lg td.v{text-align:right;color:var(--ink);font-weight:600}
+.lg .key{margin-right:6px;vertical-align:0}
+.st{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:500;padding:1px 7px;border-radius:999px;white-space:nowrap}
+.st svg{width:10px;height:10px}
+.st.crit{background:var(--crit-bg);color:var(--crit)}
+.st.watch{background:var(--warn-bg);color:var(--warn-ink)}
+.st.ok{background:var(--ok-bg);color:var(--ok-ink)}
+.dn .stw{margin-top:8px;min-height:18px}
+.scope{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 6px 3px 10px;color:var(--ink);background:var(--sel-bg)}
+.chip button{border:0;background:none;color:var(--ink-2);cursor:pointer;font:inherit;padding:0 4px;border-radius:999px}
+
+.grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.grid2 .card{margin-bottom:0}
+
+/* ranking */
+table{border-collapse:collapse;width:100%}
+.rk th,.hm th{font-size:11px;font-weight:500;color:var(--ink-3);text-align:left;padding:6px;border-bottom:1px solid var(--line);text-transform:uppercase;letter-spacing:.04em}
+.rk td{padding:9px 6px;border-bottom:1px solid var(--line-2);vertical-align:middle}
+.rk tr:last-child td{border-bottom:0}
+.r{text-align:right}
+.pos{width:24px;color:var(--ink-3);font-size:12px}
+.nm{font-weight:500}
+.tg{font-size:11px;color:var(--ink-2)}
+.ub{height:6px;border-radius:3px;background:var(--track);width:100px;overflow:hidden}
+.ub i{display:block;height:100%;border-radius:3px}
+.empty{padding:22px 0;text-align:center;color:var(--ink-3);font-size:13px}
+
+/* heatmap */
+.hm td{padding:4px;border-bottom:0}
+.hm td.name{padding:4px 8px 4px 0;font-size:13px}
+.hm th.c,.hm td.c{text-align:center}
+.hc{border-radius:6px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+.hc.zero{color:var(--ink-3);font-weight:400}
+.hm .dim{opacity:.3}
+.hm tr.tot td{border-top:1px solid var(--line);padding-top:8px;font-weight:600}
+.scale{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ink-3);margin-top:10px}
+.scale i{display:block;width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--heat-lo),var(--heat-hi))}
+
+.lg tr.ls td{border-top:1px solid var(--line-2);padding-top:6px}
+.lg tr.ls td:first-child{padding-left:14px}
+.scope{min-height:28px}
+.hm tbody tr[data-cu]{cursor:pointer}
+.hm tbody tr[data-cu]:hover td.name{color:var(--ink);text-decoration:underline}
+.hm tr.pick td.name{font-weight:600}
+.hm tr.pick .hc:not(.zero){box-shadow:0 0 0 2px var(--sel)}
+.hm tr.mute{opacity:.4}
+#custChip .chip{margin:0}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);font-size:12px;padding:8px 10px;border-radius:8px;opacity:0;transition:opacity .08s;z-index:10;min-width:140px}
+#tip .rw{display:flex;justify-content:space-between;gap:14px}
+
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.donuts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <div>
+    <div class="crumb">Inventory / Dashboard</div>
+    <h1>Fibre core availability</h1>
+  </div>
+  <div class="meta">
+    <span>Data as of 30 Nov 2026</span>
+    <button class="btn" id="theme">Dark mode</button>
+  </div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<section class="card">
+  <div class="card-h">
+    <h2>Utilization</h2>
+    <div class="ctl">Route type
+      <div class="seg" id="routeSeg"></div>
+    </div>
+  </div>
+  <div class="donuts" id="donuts"></div>
+  <div class="scope" id="scope"></div>
+</section>
+
+<div class="grid2">
+  <section class="card">
+    <div class="card-h">
+      <div class="ctl"><h2>Segment ranking</h2><span id="custChip"></span></div>
+      <div class="seg" id="rankSeg">
+        <button class="on" data-m="spare">Fewest available</button>
+        <button data-m="used">Most utilized</button>
+        <button disabled title="Needs measured loss readings. Lives in Fiber health.">Highest loss</button>
+      </div>
+    </div>
+    <table class="rk">
+      <thead><tr><th>#</th><th>Segment</th><th class="r">Available</th><th>Used</th><th class="r">%</th></tr></thead>
+      <tbody id="rank"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><h2>Customer hotspots</h2></div>
+    <table class="hm">
+      <thead><tr><th>Customer</th><th class="c">North</th><th class="c">Central</th><th class="c">South</th><th class="r">Total</th><th class="r">Share</th></tr></thead>
+      <tbody id="cust"></tbody>
+    </table>
+    <div class="scale"><span>Fewer</span><i></i><span>More</span></div>
+  </section>
+</div>
+
+</div>
+<div id="tip"></div>
+
+<script>
+/* ---------- data ---------- */
+const REGIONS=['North','Central','South','East Coast'];
+const cells=[ /* l = avg loss per km (dB), sample values, null = no readings */
+  {g:'North',  t:'Trunk',  a:80, q:0,r:20,l:0.31},
+  {g:'North',  t:'DC-TOC', a:4,  q:0,r:4, l:0.34},
+  {g:'Central',t:'Trunk',  a:18, q:0,r:6, l:0.29},
+  {g:'South',  t:'Trunk',  a:166,q:1,r:24,l:0.30},
+  {g:'Central',t:'Metro',  a:40, q:2,r:14,l:0.33},
+  {g:'South',  t:'Metro',  a:22, q:0,r:6, l:0.32},
+  {g:'North',  t:'DC-DC',  a:6,  q:0,r:2, l:0.36},
+  {g:'Central',t:'DC-DC',  a:4,  q:0,r:8, l:0.35},
+  {g:'Central',t:'Bespoke',a:9,  q:1,r:4, l:0.38},
+  {g:'South',  t:'Bespoke',a:5,  q:0,r:1, l:null}
+];
+const ROUTES=['Trunk','Metro','Bespoke','DC-DC','DC-TOC'];
+const segs=[ /* sample: [from, to, region, route, available, total, customers] */
+  ['Penang DC','Butterworth TOC','North','DC-TOC',2,6,['Alibaba','Microsoft']],
+  ['KL Central','Cyberjaya TOC','Central','Trunk',3,12,['Google','Bytedance']],
+  ['Seremban','Nilai DC','Central','Trunk',6,12,['Bytedance']],
+  ['Ipoh TOC','Kuala Kangsar','North','Trunk',9,24,['Alibaba','Google','Amazon']],
+  ['JB DC','Kulai TOC','South','Trunk',14,36,['Alibaba','Bytedance']],
+  ['Alor Setar','Sungai Petani','North','Trunk',18,36,['Google','Amazon']],
+  ['Melaka TOC','Muar','South','Trunk',30,48,['Alibaba','Tencent']],
+  ['Skudai','Pontian','South','Trunk',60,72,['Bytedance']],
+  ['Bangsar','Mid Valley','Central','Metro',4,16,['Google']],
+  ['Shah Alam DC','Klang DC','Central','DC-DC',1,8,['Bytedance']],
+  ['Puchong','Kinrara TOC','Central','Bespoke',2,6,['Google']],
+  ['Johor Bahru','Tebrau','South','Metro',8,12,['Alibaba']]
+].map(s=>({a:s[0],b:s[1],g:s[2],t:s[3],spare:s[4],total:s[5],cu:s[6],used:Math.round((s[5]-s[4])/s[5]*100)}));
+const cust=[ /* [name, North, Central, South] dummy companies */
+  ['Alibaba',8,0,8],['Google',8,2,0],['Bytedance',0,4,6],
+  ['Microsoft',4,0,0],['Amazon',4,0,0],['Tencent',0,0,3],['Others (7)',0,0,8]
+];
+const CUST_REG=['North','Central','South'];
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const pct=(q,r,tot)=>tot?Math.round((q+r)/tot*100):0;
+const sum=l=>l.reduce((o,c)=>({a:o.a+c.a,q:o.q+c.q,r:o.r+c.r}),{a:0,q:0,r:0});
+const barCol=u=>u>75?'var(--crit)':u>=50?'var(--res)':'var(--free)';
+const lossAvg=list=>{const r=list.filter(c=>c.l!=null);const w=r.reduce((n,c)=>n+c.a+c.q+c.r,0);return w?(r.reduce((n,c)=>n+c.l*(c.a+c.q+c.r),0)/w).toFixed(2):null;};
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return `rgb(${A.map((x,i)=>Math.round(x+(B[i]-x)*t)).join(',')})`;}
+
+/* ---------- state ---------- */
+let route='', region=null, pickCust=null, rankMode='spare';
+const inScope=c=>(!route||c.t===route)&&(!region||c.g===region);
+
+/* ---------- KPI cards ---------- */
+function renderKpis(){
+  const T=sum(cells.filter(inScope)), tot=T.a+T.q+T.r, lo=lossAvg(cells.filter(inScope));
+  const where=[region,route].filter(Boolean).join(' · ')||'All regions';
+  $('kpis').innerHTML=`
+   <div class="kpi"><div class="l">Total cores</div><div class="v num">${tot}</div><div class="n">${where}</div><div class="n">${pct(T.q,T.r,tot)}% used${lo?' · '+lo+' dB/km':''}</div></div>
+   <div class="kpi"><div class="l"><span class="key" style="background:var(--free)"></span>Available</div><div class="v num" style="color:var(--free)">${T.a}</div><div class="n">${Math.floor(T.a/2)} pairs max</div></div>
+   <div class="kpi"><div class="l"><span class="key" style="background:var(--req)"></span>Requested</div><div class="v num">${T.q}</div><div class="n">Pending</div></div>
+   <div class="kpi"><div class="l"><span class="key" style="background:var(--res)"></span>Reserved</div><div class="v num">${T.r}</div><div class="n">${tot?Math.round(T.r/tot*100):0}% of total</div></div>`;
+}
+
+/* ---------- donuts ---------- */
+function donutSVG(o){
+  const tot=o.a+o.q+o.r, R=48, C=2*Math.PI*R, gap=tot?2:0;
+  let off=0, arcs='';
+  if(tot){
+    [['free',o.a,'Available'],['req',o.q,'Requested'],['res',o.r,'Reserved']].forEach(([k,v,l])=>{
+      if(!v) return;
+      const len=v/tot*C, draw=Math.max(len-gap,1.2);
+      arcs+=`<circle cx="62" cy="62" r="${R}" fill="none" stroke="var(--${k})" stroke-width="13" stroke-dasharray="${draw} ${C-draw}" stroke-dashoffset="${-off}" transform="rotate(-90 62 62)" data-tt="${l}|${v}|${tot}"/>`;
+      off+=len;
+    });
+  }
+  const mid=tot?`<text x="62" y="64" text-anchor="middle" font-size="22" font-weight="600" fill="var(--ink)">${pct(o.q,o.r,tot)}%</text><text x="62" y="80" text-anchor="middle" font-size="11" fill="var(--ink-2)">used</text>`
+               :`<text x="62" y="71" text-anchor="middle" font-size="24" fill="var(--ink-3)">–</text>`;
+  return `<svg viewBox="0 0 124 124"><circle cx="62" cy="62" r="${R}" fill="none" stroke="var(--track)" stroke-width="13"/>${arcs}${mid}</svg>`;
+}
+function renderDonuts(){
+  $('donuts').innerHTML=REGIONS.map(g=>{
+    const list=cells.filter(c=>(!route||c.t===route)&&c.g===g);
+    const o=sum(list), tot=o.a+o.q+o.r, lo=lossAvg(list), off=!tot;
+    const v=n=>off?'–':n;
+    return `<button class="dn ${g===region?'on':''} ${off?'off':''}" data-g="${g}" ${off?'disabled':''}>
+      <div class="t">${g}</div>${donutSVG(o)}
+      <table class="lg">
+        <tr><td><span class="key" style="background:var(--free)"></span>Available</td><td class="v num">${v(o.a)}</td></tr>
+        <tr><td><span class="key" style="background:var(--req)"></span>Requested</td><td class="v num">${v(o.q)}</td></tr>
+        <tr><td><span class="key" style="background:var(--res)"></span>Reserved</td><td class="v num">${v(o.r)}</td></tr>
+        <tr class="ls"><td>Avg loss/km</td><td class="v num">${lo?lo+' dB':'–'}</td></tr>
+      </table>
+    </button>`;
+  }).join('');
+  const label=[region,route].filter(Boolean).join(' · ');
+  $('scope').innerHTML=label?`Focused on <span class="chip">${label}<button aria-label="Clear" id="clr">✕</button></span>`:'';
+}
+$('donuts').addEventListener('click',e=>{
+  const b=e.target.closest('.dn'); if(!b||b.disabled) return;
+  const g=b.dataset.g||null; region=(g===region)?null:g; renderAll();
+});
+$('scope').addEventListener('click',e=>{ if(e.target.id==='clr'){region=null;route='';syncRoute();renderAll();} });
+function syncRoute(){
+  $('routeSeg').innerHTML=['',...ROUTES].map(t=>`<button class="${t===route?'on':''}" data-t="${t}">${t||'All'}</button>`).join('');
+}
+$('routeSeg').addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return; route=b.dataset.t; renderAll();});
+
+/* ---------- ranking ---------- */
+function renderRank(){
+  const list=segs.filter(s=>inScope(s)&&(!pickCust||s.cu.includes(pickCust)))
+    .sort((x,y)=>rankMode==='used'?y.used-x.used||x.spare-y.spare:x.spare-y.spare||y.used-x.used).slice(0,6);
+  $('custChip').innerHTML=pickCust?`<span class="chip">${pickCust}<button aria-label="Clear customer" id="clrCu">✕</button></span>`:'';
+  $('rank').innerHTML=list.length?list.map((s,i)=>`<tr>
+      <td class="pos num">${i+1}</td>
+      <td><div class="nm">${s.a} → ${s.b}</div><div class="tg">${s.g} · ${s.t}</div></td>
+      <td class="r num"><b>${s.spare}</b><span class="tg"> / ${s.total}</span></td>
+      <td><div class="ub" data-tt="Available|${s.spare}|${s.total}#In use|${s.total-s.spare}|${s.total}"><i style="width:${s.used}%;background:${barCol(s.used)}"></i></div></td>
+      <td class="r num">${s.used}%</td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">No segments</td></tr>`;
+}
+$('custChip').addEventListener('click',e=>{ if(e.target.id==='clrCu'){pickCust=null;renderAll();} });
+$('rankSeg').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||b.disabled) return;
+  rankMode=b.dataset.m; [...$('rankSeg').children].forEach(x=>x.classList.toggle('on',x===b)); renderRank();
+});
+
+/* ---------- heatmap ---------- */
+function renderCust(){
+  const lo=css('--heat-lo'), hi=css('--heat-hi');
+  const rows=cust.map(r=>({n:r[0],v:r.slice(1),t:r[1]+r[2]+r[3],other:r[0].startsWith('Others')}));
+  const ordered=[...rows.filter(r=>!r.other).sort((a,b)=>a.t-b.t||a.n.localeCompare(b.n)),...rows.filter(r=>r.other)];
+  const max=Math.max(...rows.flatMap(r=>r.v)), T=rows.reduce((s,r)=>s+r.t,0);
+  const colOn=g=>!region||region===g;
+  const cell=(v,g,name)=>{
+    if(!v) return `<td class="c ${colOn(g)?'':'dim'}"><div class="hc zero">·</div></td>`;
+    const t=0.15+0.85*(v/max);
+    return `<td class="c ${colOn(g)?'':'dim'}"><div class="hc num" style="background:${mix(lo,hi,t)};color:${t>0.55?'#fff':'var(--ink)'}" data-tt="${name} · ${g}|${v}|">${v}</div></td>`;
+  };
+  const colT=CUST_REG.map((g,i)=>rows.reduce((s,r)=>s+r.v[i],0));
+  $('cust').innerHTML=ordered.map(r=>`<tr ${r.other?'':`data-cu="${r.n}"`} class="${pickCust===r.n?'pick':''} ${pickCust&&pickCust!==r.n?'mute':''}"><td class="name" style="${r.other?'color:var(--ink-2)':''}">${r.n}</td>
+     ${r.v.map((v,i)=>cell(v,CUST_REG[i],r.n)).join('')}
+     <td class="r num"><b>${r.t}</b></td><td class="r num tg">${Math.round(r.t/T*100)}%</td></tr>`).join('')
+    +`<tr class="tot"><td>Total</td>${colT.map((v,i)=>`<td class="c num ${colOn(CUST_REG[i])?'':'dim'}">${v}</td>`).join('')}<td class="r num">${T}</td><td></td></tr>`;
+}
+$('cust').addEventListener('click',e=>{
+  const tr=e.target.closest('tr[data-cu]'); if(!tr) return;
+  pickCust=(pickCust===tr.dataset.cu)?null:tr.dataset.cu; renderAll();
+});
+
+/* ---------- tooltip ---------- */
+const tip=$('tip');
+document.addEventListener('mousemove',e=>{
+  const el=e.target.closest('[data-tt]');
+  if(!el){tip.style.opacity=0;return;}
+  tip.innerHTML=el.dataset.tt.split('#').map(x=>{const [l,v,t]=x.split('|');return `<div class="rw"><span>${l}</span><b class="num">${v}${t?` <span style="opacity:.6;font-weight:400">(${Math.round(v/t*100)}%)</span>`:''}</b></div>`;}).join('');
+  const w=tip.offsetWidth; let x=e.clientX+14; if(x+w>innerWidth-8) x=e.clientX-w-14;
+  tip.style.left=x+'px'; tip.style.top=(e.clientY+14)+'px'; tip.style.opacity=1;
+});
+
+$('theme').addEventListener('click',()=>{
+  const d=document.documentElement.dataset.theme==='dark';
+  document.documentElement.dataset.theme=d?'light':'dark';
+  $('theme').textContent=d?'Dark mode':'Light mode';
+  renderCust();
+});
+
+function renderAll(){syncRoute();renderKpis();renderDonuts();renderRank();renderCust();}
+renderAll();
+</script>
+</body>
+</html>

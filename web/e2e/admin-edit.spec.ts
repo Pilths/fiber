@@ -249,6 +249,8 @@ test("admin opens a site from the segment diagram: fields, deactivation refused,
   const dlg = page.getByRole("dialog", { name: "Edit site DEV Cyberjaya DC" });
   await expect(dlg.getByLabel("Name")).toHaveValue("DEV Cyberjaya DC");
   await expect(dlg.getByLabel("Latitude")).toHaveValue("2.9213");
+  await expect(dlg.getByLabel("State")).toHaveValue("Selangor"); // fake DEV place from the dev seed
+  await expect(dlg.getByLabel("City")).toHaveValue("Cyberjaya");
   await dlg.getByLabel("Active").uncheck();
   await expect(dlg).toContainText("A site used by a segment cannot be deactivated");
   await dlg.getByLabel("Remarks (optional)").fill("E2E: try to deactivate");
@@ -269,8 +271,10 @@ test("reservation History disclosure lists events in order", async ({ page }) =>
     .filter({ hasText: "DEV Telco Alpha" })
     .filter({ hasText: "Approved" })
     .first();
-  await card.getByText("History", { exact: true }).click();
-  const items = card.getByTestId("res-history").getByRole("listitem");
+  await card.click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("tab", { name: "History" }).click();
+  const items = drawer.getByRole("listitem");
   await expect(items.first()).toContainText("Requested by DEV planner1");
   await expect(items.nth(1)).toContainText("Approved by DEV admin1");
 });
@@ -351,4 +355,17 @@ test("one Unassigned row per reservation; admin assign dialog limits the choice"
   await dlg.getByRole("button", { name: new RegExp(`^Assign ${remaining} cores?$`) }).click();
   await expect(dlg).toBeHidden();
   expect((posted as { cores: number[] }).cores).toHaveLength(remaining);
+});
+
+test("Upload > Sites lists State and City", async ({ page }) => {
+  await signIn(page, "admin1");
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Upload" }).click();
+  await page.getByRole("tab", { name: /^Sites/ }).click();
+  const table = page.getByRole("table", { name: "Sites" });
+  for (const column of ["Name", "Type", "State", "City", "Lat", "Long", "Segments"]) {
+    await expect(table.getByRole("columnheader", { name: column })).toBeVisible();
+  }
+  const row = table.getByRole("row").filter({ hasText: "DEV Cyberjaya DC" }).first();
+  await expect(row).toContainText("Selangor");
+  await expect(row).toContainText("Cyberjaya");
 });

@@ -19,7 +19,7 @@ from app.ingest.site_master.model import (
 
 SNAPSHOT_SQL = """
 SELECT s.id, s.name, s.kind, s.active, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon, s.details,
-       s.lrd_site_id AS lrd_id
+       s.lrd_site_id AS lrd_id, s.state, s.city
 FROM sites s
 """
 PROTECTED_SQL = "SELECT entity_id, field FROM data_edits WHERE entity = :entity AND upload_id IS NULL"
@@ -75,6 +75,9 @@ def _new_fields(parsed: dict[str, Any]) -> dict[str, Any]:
     fields: dict[str, Any] = {"location": _fmt(parsed["lat"], parsed["lon"])}
     if parsed.get("kind"):
         fields["kind"] = parsed["kind"]
+    for column in ("state", "city"):
+        if column in parsed:
+            fields[column] = parsed[column]
     for key, value in parsed["details"].items():
         fields["details." + key] = value
     return fields
@@ -92,6 +95,8 @@ def _old_fields(row: DbSite) -> dict[str, Any]:
     details = dict(row.details)
     fields: dict[str, Any] = {"location": _fmt(row.lat, row.lon)}
     fields["kind"] = row.kind
+    fields["state"] = row.state
+    fields["city"] = row.city
     _drop_region(details)
     for key, value in details.items():
         fields["details." + key] = value
@@ -104,6 +109,9 @@ def diff_fields(parsed: dict[str, Any], row: DbSite,
     old = _old_fields(row)
     if "kind" not in new:
         old.pop("kind", None)  # the file has no Type column
+    for column in ("state", "city"):
+        if column not in new:
+            old.pop(column, None)  # the file has no such column
     old_by_norm = {norm(key): key for key in old}
     changes = []
     for key, value in new.items():

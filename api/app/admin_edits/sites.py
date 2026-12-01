@@ -18,7 +18,7 @@ router = APIRouter()
 
 SITE_SQL = """
 SELECT id, name, kind, ST_Y(geom) AS lat, ST_X(geom) AS lon,
-       details->>'region' AS region, active
+       details->>'region' AS region, state, city, active
 FROM sites WHERE id = :site_id
 """
 FIND_SITES_SQL = "SELECT id, name FROM sites WHERE name ILIKE '%' || :q || '%' ORDER BY name LIMIT 20"
@@ -39,8 +39,9 @@ SET_SITE_ACTIVE_SQL = "UPDATE sites SET active = :active WHERE id = :site_id"
 SITE_FOR_UPDATE_SQL = SITE_SQL + " FOR UPDATE"
 SITE_KINDS = ("site", "building", "data_center", "toc")
 SET_SITE_KIND_SQL = "UPDATE sites SET kind = :kind WHERE id = :site_id"
+SET_SITE_TEXT_SQL = {column: f"UPDATE sites SET {column} = :value WHERE id = :site_id" for column in ("state", "city")}
 SITE_LIST_SQL = """
-SELECT s.id, s.name, s.kind, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon,
+SELECT s.id, s.name, s.kind, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon, s.state, s.city,
        (SELECT count(*) FROM segments g WHERE g.site_a_id = s.id OR g.site_b_id = s.id) AS segment_count
 FROM sites s WHERE s.active ORDER BY s.name
 """
@@ -59,6 +60,8 @@ class SiteBody(BaseModel):
     lon: float | None = None
     kind: str | None = None
     region: str | None = None
+    state: str | None = None  # blank clears it
+    city: str | None = None
     active: bool | None = None  # no other endpoint deactivates a site
 
 
@@ -69,6 +72,8 @@ class SiteEdit(BaseModel):
     lat: float | None
     lon: float | None
     region: str | None
+    state: str | None
+    city: str | None
     active: bool
     history: list[HistoryRow]
 
@@ -86,6 +91,8 @@ class SiteListRow(BaseModel):
     kind: str
     lat: float | None
     lon: float | None
+    state: str | None
+    city: str | None
     segment_count: int
 
 
@@ -203,6 +210,18 @@ def _edit_region(
     edits.append(("region", old["region"], region))
 
 
+def _edit_text(db: Session, site_id: int, column: str, typed: str | None, old: Any,
+               edits: list[tuple[str, Any, Any]]) -> None:
+    """State or City: trimmed, the spelling kept, blank stored as NULL."""
+    if typed is None:
+        return
+    value = " ".join(typed.split()) or None
+    if value == old[column]:
+        return
+    db.execute(text(SET_SITE_TEXT_SQL[column]), {"value": value, "site_id": site_id})
+    edits.append((column, old[column], value))
+
+
 def _edit_active(db: Session, site_id: int, active: bool | None, old: Any,
                  edits: list[tuple[str, Any, Any]]) -> None:
     if active is None or active == old["active"]:
@@ -223,6 +242,8 @@ def edit_site(db: DB, admin: Admin, sid: int, body: SiteBody) -> Edited:
     _edit_kind(db, sid, body.kind, old, edits)
     _edit_location(db, sid, body, old, edits)
     _edit_region(db, sid, body.region, old, edits)
+    _edit_text(db, sid, "state", body.state, old, edits)
+    _edit_text(db, sid, "city", body.city, old, edits)
     _edit_active(db, sid, body.active, old, edits)
     if not edits:
         raise ServiceError(400, "nothing changed")

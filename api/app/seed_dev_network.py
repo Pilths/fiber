@@ -13,6 +13,7 @@ from app.db import engine
 from app.environment import require_development
 from app.seed_dev import CORES, dev_port_label
 from app.seed_dev import SEGMENTS as OLD_SEGMENTS
+from app.seed_dev import SET_PLACE_SQL, SITE_PLACE
 from app.seed_dev import SITES as OLD_SITES
 
 SHAPES = Path(__file__).with_name("dev_road_shapes.json")
@@ -27,6 +28,17 @@ SITES = [
     ("DEV Melaka Hut", "site", (102.2501, 2.1896)),
     ("DEV Kajang Hut", "site", (101.7900, 2.9935)),
 ]
+# FAKE state and city per DEV site name: dev data only, not real site data.
+NETWORK_PLACE = {
+    "DEV Butterworth Hut": ("Penang", "Butterworth"),
+    "DEV Taiping Hut": ("Perak", "Taiping"),
+    "DEV Teluk Intan Hut": ("Perak", "Teluk Intan"),
+    "DEV Tanjung Malim Hut": ("Perak", "Tanjung Malim"),
+    "DEV Klang Hut": ("Selangor", "Klang"),
+    "DEV Seremban Hut": ("Negeri Sembilan", "Seremban"),
+    "DEV Melaka Hut": ("Melaka", "Melaka"),
+    "DEV Kajang Hut": ("Selangor", "Kajang"),
+}
 KL, CJ, IPH, PEN = "DEV Kuala Lumpur DC", "DEV Cyberjaya DC", "DEV Ipoh Exchange", "DEV Penang Tower"
 BW, TP, TI, TM, KG, SB, ML, KJ = (s[0] for s in SITES)
 INSERT_SITE_SQL = (
@@ -219,6 +231,10 @@ def main() -> None:
             shaped += 1
         relabel_dev_ports(db)
         added_segments += seed_near_dcs(db, site)
+        places = SITE_PLACE | NETWORK_PLACE
+        places |= {member: SITE_PLACE[anchor] for anchor, members in NEAR_DCS for member, _ in members}
+        for name, (state, city) in places.items():
+            db.execute(text(SET_PLACE_SQL), {"name": name, "state": state, "city": city})
         db.execute(text(CLEAR_PORT_GAPS_SQL), {"segment_id": seg[PORT_GAPS_SEGMENT]})
         # DEV trunk route labels: R1 up north and central, R3 down south. Only fills a blank route.
         db.execute(text(DEV_TRUNK_ROUTES_SQL))

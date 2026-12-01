@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fiber architecture review</title>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+<style>
+  body { background: #fafaf9; }
+  .seam { border-style: dashed !important; }
+  .deep { background: linear-gradient(135deg, #0f172a, #1e293b); color: #f8fafc; }
+  .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .mermaid { display: flex; justify-content: center; }
+</style>
+</head>
+<body class="text-slate-900 font-sans">
+<main class="max-w-6xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+
+<header class="space-y-3">
+  <h1 class="font-serif text-4xl">Fiber Dashboard: deepening opportunities</h1>
+  <p class="text-sm text-slate-500">dev @ f7ace5f · 21 Nov 2026 · scope: hot spots of last 80 commits (ingest, admin edits, reservations, inventory, map)</p>
+  <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+    <span class="flex items-center gap-2"><span class="inline-block w-5 h-4 border-2 border-slate-500 bg-white"></span>module</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-5 h-4 border-2 border-slate-500 seam"></span>seam</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-6 h-0.5 bg-red-600"></span>leak / duplicate rule</span>
+    <span class="flex items-center gap-2"><span class="inline-block w-5 h-4 deep rounded-sm"></span>deep module</span>
+  </div>
+  <p class="text-xs text-slate-500">No GLOSSARY.md or docs/adr/ yet; domain terms below follow CLAUDE.md.</p>
+</header>
+
+<section id="candidates" class="space-y-10">
+
+<!-- 1 -->
+<article id="c1" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">1. One Segment capacity module (free to reserve)</h2>
+    <span class="rounded-full bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5">Strong</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">local-substitutable (Postgres)</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/app/inventory/service.py:26-33, 104-108, 254-263
+api/app/reservations/service.py:30-45, 71, 94, 310-312, 484
+api/app/admin_edits/segments.py:42-58, 119-124  (FREE_AFTER_SQL, ANY_COUNT_HOLD_SQL)
+api/app/routing/service.py:116-159
+api/app/map/service.py:72-73  (_chip: 10 / 1 thresholds)
+web/src/lib/status.ts:17-34  (health: same 10 / 1 thresholds)
+web/src/components/CoresTable.tsx:18-21 · web/src/lib/useReserveBox.ts:29</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">Before</div>
+      <pre class="mermaid">
+flowchart TB
+  V[(reservation_unassigned_v)]
+  INV[inventory.list_segments<br/>free - unassigned_reserved]
+  RES[reservations.request<br/>requested &gt; free_to_reserve]
+  ADM[admin_edits.segments<br/>FREE_AFTER_SQL]
+  RT[routing<br/>bottleneck + own message]
+  MAP[map._chip<br/>&gt;=10 ok, &gt;=1 low]
+  WEB[status.ts health<br/>&gt;=10, &gt;0]
+  V --> INV
+  V --> RES
+  V --> ADM
+  INV --> RT
+  INV --> MAP
+  INV --> WEB
+  linkStyle 1,2,5 stroke:#dc2626,stroke-width:2px
+      </pre></div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">After</div>
+      <pre class="mermaid">
+flowchart TB
+  CAP[[Segment capacity<br/>Available · unassigned held · free to reserve · health]]
+  INV[inventory]
+  RES[reservations]
+  ADM[admin edits]
+  RT[routing]
+  MAP[map]
+  WEB[web: reads health from API]
+  CAP --> INV
+  CAP --> RES
+  CAP --> ADM
+  CAP --> RT
+  CAP --> MAP
+  MAP --> WEB
+  style CAP fill:#0f172a,color:#f8fafc,stroke:#0f172a
+      </pre></div>
+  </div>
+  <p><b>Problem.</b> "Free to reserve" is computed in Python, two raw SQL strings and a view; the 10 / 1 health thresholds live in both <code>map._chip</code> and <code>status.ts</code>.</p>
+  <p><b>Solution.</b> One capacity module owns the count-only rule and the health class; every caller and the web read its result.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>Locality: 409 rule fixed once</li>
+    <li>Leverage: five callers, one interface</li>
+    <li>Web stops recomputing health</li>
+    <li>Boundary tests on one module</li>
+  </ul>
+</article>
+
+<!-- 2 -->
+<article id="c2" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">2. One Upload pipeline module, four kinds as adapters</h2>
+    <span class="rounded-full bg-emerald-100 text-emerald-800 text-xs px-2 py-0.5">Strong</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">ports &amp; adapters</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/app/ingest/uploads.py:33-59  (lock / finish only)
+api/app/ingest/site_master/{parse,evaluate,stage,apply,model}.py
+api/app/ingest/segment_list.py  (update_segment_field_sql :57, _staged_row :280, _segment_id_order :326)
+api/app/ingest/reservation_upload.py  (same three again :131, :507, :614; confirm :687)
+api/app/ingest/kmz_router.py:69-155  (apply logic in the router)
+api/app/ingest/*_router.py  (four copies of upload / rows / apply / ApplyError mapping)</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">Before: each kind carries its own lifecycle</div>
+      <div class="grid grid-cols-4 gap-2 text-center">
+        <div class="space-y-1"><div class="lbl text-slate-500">site master</div>
+          <div class="border border-slate-400 rounded py-1 text-xs">router</div><div class="border border-slate-400 rounded py-1 text-xs">parse</div><div class="border border-slate-400 rounded py-1 text-xs">evaluate</div><div class="border border-slate-400 rounded py-1 text-xs">stage</div><div class="border border-slate-400 rounded py-1 text-xs">apply</div></div>
+        <div class="space-y-1"><div class="lbl text-slate-500">segment list</div>
+          <div class="border border-slate-400 rounded py-1 text-xs">router</div><div class="border border-slate-400 rounded py-1 text-xs">parse</div><div class="border border-slate-400 rounded py-1 text-xs">evaluate</div><div class="border border-red-500 rounded py-1 text-xs text-red-700">stage*</div><div class="border border-red-500 rounded py-1 text-xs text-red-700">apply*</div></div>
+        <div class="space-y-1"><div class="lbl text-slate-500">reservation</div>
+          <div class="border border-slate-400 rounded py-1 text-xs">router</div><div class="border border-slate-400 rounded py-1 text-xs">parse</div><div class="border border-slate-400 rounded py-1 text-xs">evaluate</div><div class="border border-red-500 rounded py-1 text-xs text-red-700">stage*</div><div class="border border-red-500 rounded py-1 text-xs text-red-700">confirm*</div></div>
+        <div class="space-y-1"><div class="lbl text-slate-500">kmz</div>
+          <div class="border border-red-500 rounded py-1 text-xs text-red-700">router + apply</div><div class="border border-slate-400 rounded py-1 text-xs">load_kmz</div></div>
+      </div>
+      <div class="mt-3 border-2 border-slate-400 rounded py-1 text-center text-xs">uploads.py: lock · finish · ApplyError</div>
+      <p class="text-xs text-red-700 mt-2">* same helpers copied, bodies differ (distance_km cast)</p>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">After</div>
+      <div class="border border-slate-300 rounded py-1 text-center text-xs mb-2">one router: upload · rows · apply</div>
+      <div class="deep rounded-lg p-4 space-y-2">
+        <div class="lbl text-slate-300">Upload pipeline</div>
+        <div class="text-sm">stage raw rows → status + reason → lock → apply → finish → history</div>
+        <div class="text-xs text-slate-400">owns: staged-row shape, segment field writes, ordering, protected fields</div>
+      </div>
+      <div class="border-2 border-slate-400 seam rounded mt-3 p-2">
+        <div class="lbl text-slate-500 text-center mb-2">seam: kind adapter (parse + evaluate + apply rows)</div>
+        <div class="grid grid-cols-4 gap-2 text-center text-xs">
+          <div class="border border-slate-400 rounded py-1">site master</div><div class="border border-slate-400 rounded py-1">segment list</div><div class="border border-slate-400 rounded py-1">reservation</div><div class="border border-slate-400 rounded py-1">kmz</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p><b>Problem.</b> <code>uploads.py</code> is shallow (lock and finish only); the lifecycle, staged-row shape and segment writes are copied per kind and have already drifted.</p>
+  <p><b>Solution.</b> The pipeline module owns the Ready / Needs review / Rejected lifecycle; each kind supplies only its row rules behind one seam. Four adapters make it a real seam.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>Delete three duplicated helpers</li>
+    <li>Locality: lock and race fixes once</li>
+    <li>Four routers collapse to one</li>
+    <li>Kind tests skip HTTP plumbing</li>
+  </ul>
+</article>
+
+<!-- 3 -->
+<article id="c3" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">3. CLI loaders become callers of the Upload pipeline</h2>
+    <span class="rounded-full bg-amber-100 text-amber-800 text-xs px-2 py-0.5">Worth exploring</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">in-process</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/app/load_data.py:28-256  (own _cell/_count/survey_counts, problems, load)
+api/app/load_kmz.py:75-424  (KML parse + geometry + DB writes + CLI in one file)
+api/app/ingest/kmz_router.py:12  (imports load_kmz internals)</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">Before: cross-section of load_kmz.py</div>
+      <div class="space-y-1">
+        <div class="h-10 border-l-4 border-slate-400 bg-slate-50 pl-3 flex items-center text-sm">CLI: run · print_report · main</div>
+        <div class="h-10 border-l-4 border-red-500 bg-red-50 pl-3 flex items-center text-sm">DB writes: save_shape · compute_shapes</div>
+        <div class="h-10 border-l-4 border-slate-400 bg-slate-50 pl-3 flex items-center text-sm">geometry: haversine · join_pieces · orient</div>
+        <div class="h-10 border-l-4 border-slate-400 bg-slate-50 pl-3 flex items-center text-sm">KML parse</div>
+        <div class="text-xs text-red-700 pt-1">kmz_router reaches into the DB band; load_data re-drives three pipelines and adds its own "problems" pass</div>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">After</div>
+      <div class="flex gap-2 mb-2 text-xs text-center"><div class="flex-1 border border-slate-400 rounded py-1">Upload tab</div><div class="flex-1 border border-slate-400 rounded py-1">load_data CLI</div><div class="flex-1 border border-slate-400 rounded py-1">load_kmz CLI</div></div>
+      <div class="text-center text-slate-400">↓ ↓ ↓</div>
+      <div class="deep rounded-lg p-4 h-24 flex items-center justify-center text-sm">Upload pipeline (candidate 2)</div>
+      <p class="text-xs text-slate-500 mt-2">CLI = file path in, staged report out; exit code from row statuses</p>
+    </div>
+  </div>
+  <p><b>Problem.</b> CLAUDE.md promises "same code as the Upload tab", yet the CLIs keep their own parsers and problem checks, and the KMZ router depends on a CLI file.</p>
+  <p><b>Solution.</b> CLIs call the same pipeline interface as the Upload tab and print its row statuses.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>One import path, one behaviour</li>
+    <li>CLI tests reuse upload tests</li>
+    <li>Router stops importing CLI internals</li>
+  </ul>
+  <div class="rounded bg-amber-50 border border-amber-200 text-amber-900 text-sm px-3 py-2">Depends on candidate 2. Memory note: legacy seed path (seed.py, excel_check, parse_workbook) stays until production; leave it out of scope.</div>
+</article>
+
+<!-- 4 -->
+<article id="c4" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">4. Protected fields behind one interface</h2>
+    <span class="rounded-full bg-amber-100 text-amber-800 text-xs px-2 py-0.5">Worth exploring</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">local-substitutable (Postgres)</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/app/ingest/site_master/evaluate.py:49  (load_protected, re-exported via site_master/__init__)
+api/app/ingest/segment_list.py:210-231, 369  (UPLOAD_REMARKS, RESERVATION_REMARKS; protected_kept)
+api/app/ingest/reservation_upload.py:254-281, 628-634  (REMARKS only; wins override; re-check at confirm)
+api/app/admin_edits/{segments,sites}.py  (write the data_edits rows that create protection)</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">Before</div>
+      <pre class="mermaid">
+flowchart LR
+  DE[(data_edits)]
+  LP[site_master.evaluate<br/>load_protected]
+  SL[segment_list._changes<br/>2 remark tags]
+  RU[reservation_upload<br/>1 remark tag + wins]
+  CF[confirm re-check]
+  DE --> LP
+  LP --> SL
+  LP --> RU
+  RU --> CF
+  linkStyle 1,2 stroke:#dc2626,stroke-width:2px
+      </pre></div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">After</div>
+      <pre class="mermaid">
+flowchart LR
+  DE[(data_edits)]
+  PF[[Protected fields<br/>is field dashboard-edited?<br/>may this upload win?]]
+  P[Upload pipeline]
+  DE --> PF
+  PF --> P
+  style PF fill:#0f172a,color:#f8fafc,stroke:#0f172a
+      </pre></div>
+  </div>
+  <p><b>Problem.</b> Which edits count as "dashboard-edited" depends on a remarks-tag tuple each caller passes differently; the rule has no test of its own.</p>
+  <p><b>Solution.</b> One module answers "is this field protected, and may this upload override it"; callers stop passing tags.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>Interface shrinks: no tag tuples</li>
+    <li>Domain rule tested directly</li>
+    <li>Folds into candidate 2 cleanly</li>
+  </ul>
+</article>
+
+<!-- 5 -->
+<article id="c5" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">5. Reservation actions decided once (Keep, Release, Correct)</h2>
+    <span class="rounded-full bg-amber-100 text-amber-800 text-xs px-2 py-0.5">Worth exploring</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">local-substitutable (Postgres)</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/alembic/versions/0001_baseline.py:314  (stale view, 3 mons, Asia/Kuala_Lumpur)
+api/app/reservations/service.py:28, 80, 215-217, 375-376
+api/app/inventory/service.py:57, 310-311
+web/src/components/CoreDrawer.tsx:92, 137  (canKeep = canRequestRelease &amp;&amp; holder.stale)
+web/src/lib/status.ts:55-67  (EVENT_WORD mirrors 10 event names)</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">Before: mass diagram</div>
+      <div class="flex items-end gap-6 h-48">
+        <div class="flex flex-col items-center gap-1"><div class="w-16 h-40 border-2 border-red-500 bg-red-50"></div><div class="lbl text-slate-500">interface</div></div>
+        <div class="flex flex-col items-center gap-1"><div class="w-16 h-44 border-2 border-slate-500 bg-slate-100"></div><div class="lbl text-slate-500">impl</div></div>
+        <p class="text-xs text-slate-600 w-40">Callers must know: stale flag, last_event = release_requested, approved status, imported flag. Web rebuilds "may Keep" from them.</p>
+      </div>
+    </div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-3">After</div>
+      <div class="flex items-end gap-6 h-48">
+        <div class="flex flex-col items-center gap-1"><div class="w-16 h-8 border-2 border-emerald-600 bg-emerald-50"></div><div class="lbl text-slate-500">interface</div></div>
+        <div class="flex flex-col items-center gap-1"><div class="w-16 h-44 deep rounded-sm"></div><div class="lbl text-slate-500">impl</div></div>
+        <p class="text-xs text-slate-600 w-40">Callers get the allowed actions for this viewer; the 409 checks and the buttons read the same answer.</p>
+      </div>
+    </div>
+  </div>
+  <p><b>Problem.</b> Stale lives in a view, but "may Keep / may Release" is re-derived in the reservation module and again in CoreDrawer.</p>
+  <p><b>Solution.</b> The reservation module decides allowed actions per reservation and the web shows what it returns.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>Buttons and 409 never disagree</li>
+    <li>Stale boundary tested once</li>
+    <li>Web drops event-name logic</li>
+  </ul>
+</article>
+
+<!-- 6 -->
+<article id="c6" class="rounded-xl border border-slate-200 bg-white p-6 space-y-5 shadow-sm">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="font-serif text-2xl mr-2">6. One data-edit history writer</h2>
+    <span class="rounded-full bg-slate-200 text-slate-700 text-xs px-2 py-0.5">Speculative</span>
+    <span class="rounded-full bg-slate-100 text-slate-700 text-xs px-2 py-0.5">in-process</span>
+  </div>
+  <pre class="font-mono text-sm text-slate-600 whitespace-pre-wrap">api/app/admin_edits/{segments,sites,ports,measurements,history}.py
+api/app/history.py:183  (_data_edit_items; second "history" module)
+writers of data_edits: ingest/reservation_upload.py, site_master/{apply,evaluate}.py, load_data.py, auth/users.py, seed_dev_network.py</pre>
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">Before</div>
+      <pre class="mermaid">
+flowchart LR
+  A[admin_edits.*] --> DE[(data_edits)]
+  U[upload apply x3] --> DE
+  L[load_data] --> DE
+  S[auth.users] --> DE
+  DE --> H1[admin_edits.history]
+  DE --> H2[app.history]
+  linkStyle 4,5 stroke:#dc2626,stroke-width:2px
+      </pre></div>
+    <div class="rounded-lg border border-slate-200 p-3"><div class="lbl text-slate-500 mb-2">After</div>
+      <pre class="mermaid">
+flowchart LR
+  A[admin edits] --> H[[Edit history<br/>record · read]]
+  U[upload pipeline] --> H
+  S[auth] --> H
+  H --> DE[(data_edits)]
+  style H fill:#0f172a,color:#f8fafc,stroke:#0f172a
+      </pre></div>
+  </div>
+  <p><b>Problem.</b> Every writer builds the data_edits row shape itself, and two modules named "history" read it.</p>
+  <p><b>Solution.</b> One module records and reads edit history; remarks blank-to-NULL and attribution live there.</p>
+  <ul class="list-disc pl-6 text-sm space-y-1">
+    <li>Attribution rule in one place</li>
+    <li>One history module, not two</li>
+  </ul>
+  <div class="rounded bg-slate-50 border border-slate-200 text-slate-700 text-sm px-3 py-2">Speculative: inserts are simple today; earns its keep only if protection (candidate 4) reads through it too.</div>
+</article>
+
+</section>
+
+<section id="top-recommendation" class="rounded-xl deep p-8 space-y-3">
+  <div class="lbl text-slate-300">Top recommendation</div>
+  <h2 class="font-serif text-3xl"><a href="#c1" class="underline decoration-emerald-400">1. One Segment capacity module</a></h2>
+  <p class="text-slate-200">It guards the booking rule (409 on over-reserve), the same rule already lives in six places across Python, SQL and TypeScript, and it is small: one module, five callers, one web helper to delete. Candidate 2 is bigger and higher-leverage; tackle it next, with 3 and 4 folded in.</p>
+</section>
+
+</main>
+</body>
+</html>

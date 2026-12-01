@@ -92,6 +92,9 @@ def _parse_row(kind: str, headers: list[str], values: tuple[Any, ...]) -> Item:
         parsed["kind"] = _site_kind(fields["type"])
         if parsed["kind"] is None:
             reasons.append("Type must be Trunk, DC, TOC or blank")
+    for column in ("state", "city"):  # no such column in the file: parsed has none and the stored value stays
+        if column in fields:
+            parsed[column] = _cell_text(fields[column])
     parsed["reasons"] = reasons
     item.parsed = parsed
     return item

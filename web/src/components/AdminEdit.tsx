@@ -225,6 +225,14 @@ export function EditSiteDialog({ siteId, onClose, onSaved }: {
               </select>
             </label>
             <RegionSelect value={form.region} onChange={edit.setField("region")} hasRegion={!!site.region} />
+            <label>
+              <span className={lbl}>State</span>
+              <input className="field" value={form.state} onChange={edit.setField("state")} />
+            </label>
+            <label>
+              <span className={lbl}>City</span>
+              <input className="field" value={form.city} onChange={edit.setField("city")} />
+            </label>
             <label className="flex items-center gap-2 self-end pb-2 text-sm">
               <input type="checkbox" className="size-4" checked={form.active}
                 onChange={(event) => edit.setActive(event.target.checked)} />Active

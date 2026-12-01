@@ -561,3 +561,19 @@ def test_raise_verified_count_after_lowering_ignores_hidden_core_history(client,
     assert r.status_code == 200
     detail = client.get(f"/api/segments/{s}", headers=H("planner1")).json()
     assert [c["number"] for c in detail["cores"]] == [1, 2, 3, 4, 5]
+
+
+def test_site_state_and_city_edit(client, w, db):
+    a = one(db, "SELECT id FROM sites WHERE name = 'A'")
+    r = post(client, f"sites/{a}", state="  Perak ", city="Ipoh", remarks="from the survey")
+    assert r.status_code == 200 and sorted(r.json()["changed"]) == ["city", "state"]
+    assert edits(db, "site", a) == [
+        ("state", None, "Perak", "from the survey"), ("city", None, "Ipoh", "from the survey")]
+    g = client.get(f"/api/admin/sites/{a}", headers=H("admin1")).json()
+    assert (g["state"], g["city"]) == ("Perak", "Ipoh")
+    listed = {s["name"]: s for s in client.get("/api/admin/sites/list", headers=H("admin1")).json()}
+    assert (listed["A"]["state"], listed["A"]["city"]) == ("Perak", "Ipoh")
+    assert post(client, f"sites/{a}", state="Perak", remarks="same").status_code == 400
+    assert post(client, f"sites/{a}", city="  ", remarks="cleared").status_code == 200
+    assert one(db, "SELECT city FROM sites WHERE id = :i", i=a) is None
+    assert edits(db, "site", a)[-1] == ("city", "Ipoh", None, "cleared")

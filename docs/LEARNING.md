@@ -115,6 +115,11 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 - Why it's used here: rules can be tested without a web server.
 - Learn more: service layer pattern
 
+### Core In service
+- In simple words: a core goes Reserved when a customer is promised it, and In service when the customer is really using it. An admin flips it by hand, for one core or several, and can flip it back. A core in service is not forgotten about, so it never shows up as stale, and nobody can release it until it is set back to Reserved.
+- Where in our code: `api/app/reservations/service.py` (`mark_in_service`, `undo_in_service`), the rule in `api/app/reservations/actions.py`, migration `0014_core_in_service.py`, buttons in `web/src/components/CoreDrawer.tsx` and `ReservationCard.tsx`.
+- Why it's used here: the state itself is the old `cores.in_use` flag, which the status view already read. Every flip also adds an event with the admin's name and remarks, so history keeps it.
+
 ### SQL and PostgreSQL
 - In simple words: a very strict spreadsheet program. Tables hold rows, and rules reject bad rows.
 - Where in our code: SQL text sits in named constants in `api/app/*/service.py`, tables in `api/alembic/versions/0001_baseline.py`.
