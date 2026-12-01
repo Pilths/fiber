@@ -66,7 +66,7 @@ export function useNetworkMap(options: NetworkMapOptions) {
   const [kmzTip, setKmzTip] = useState<KmzTip | null>(null);
   const fullscreen = useFullscreen(box);
   const data = useMapData(version);
-  const size = useMapSize(box, setCamera);
+  const size = useMapSize(box, setCamera, enabled);
 
   const cameraRef = useRef(camera);
   useEffect(() => {
