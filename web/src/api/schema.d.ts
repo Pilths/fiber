@@ -1480,10 +1480,8 @@ export interface components {
         };
         /** Capacity */
         Capacity: {
-            /** By Region */
-            by_region: components["schemas"]["CapacityGroup"][];
-            /** By Route Type */
-            by_route_type: components["schemas"]["CapacityGroup"][];
+            /** Cells */
+            cells: components["schemas"]["CapacityGroup"][];
             /** Segments */
             segments: components["schemas"]["CapacitySegment"][];
         };
@@ -1503,6 +1501,8 @@ export interface components {
             utilisation_pct: number | null;
             /** Key */
             key: string | null;
+            /** Route Type */
+            route_type: string;
             /** Segments */
             segments: number;
             /** Not Verified Segments */
@@ -1542,8 +1542,10 @@ export interface components {
             fiber_cut: boolean;
             /** Distance Km */
             distance_km: number | null;
-            /** Measured Db */
-            measured_db: number | null;
+            /** Latest Db */
+            latest_db: number | null;
+            /** Customer Ids */
+            customer_ids: number[];
         };
         /** Change */
         Change: {

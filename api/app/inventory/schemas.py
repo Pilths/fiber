@@ -158,11 +158,13 @@ class CapacitySegment(CapacityCounts):
     route_type: str | None
     fiber_cut: bool
     distance_km: float | None
-    measured_db: float | None  # worst core's latest reading
+    latest_db: float | None  # mean over cores of each core's latest reading; None without readings
+    customer_ids: list[int]  # customers holding or requesting cores on this segment
 
 
 class CapacityGroup(CapacityCounts):
-    key: str | None  # region or route type; None = no region
+    key: str | None  # region
+    route_type: str  # one group per region x route type
     segments: int
     not_verified_segments: int
     cut_segments: int
@@ -172,8 +174,7 @@ class CapacityGroup(CapacityCounts):
 
 
 class Capacity(BaseModel):
-    by_region: list[CapacityGroup]
-    by_route_type: list[CapacityGroup]
+    cells: list[CapacityGroup]
     segments: list[CapacitySegment]
 
 

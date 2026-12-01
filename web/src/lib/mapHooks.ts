@@ -51,10 +51,14 @@ export function useMapData(version: number) {
 // Map size from the card; the camera starts on Malaysia (the data fit follows once segments arrive).
 export type CameraUpdate = (current: Camera | null) => Camera | null;
 
-export function useMapSize(box: React.RefObject<HTMLDivElement | null>, setCamera: (update: CameraUpdate) => void) {
+// The box exists only while the Map sub-tab shows, so observe it when `enabled` and skip it otherwise.
+export function useMapSize(box: React.RefObject<HTMLDivElement | null>, setCamera: (update: CameraUpdate) => void, enabled: boolean) {
   const [size, setSize] = useState<Size>({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const element = box.current!;
+    const element = box.current;
+    if (!enabled || !element) {
+      return;
+    }
     const observer = new ResizeObserver(() => {
       setSize({ w: element.clientWidth, h: element.clientHeight });
       setCamera((current) => {
@@ -66,6 +70,6 @@ export function useMapSize(box: React.RefObject<HTMLDivElement | null>, setCamer
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [box, setCamera]);
+  }, [box, setCamera, enabled]);
   return size;
 }

@@ -1,80 +1,99 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "@/components/Card";
 import { CARD_HEIGHT, type Hotspots } from "@/lib/capacity";
+import { heatCell } from "@/lib/heat";
 import { NO_REGION } from "@/lib/status";
 
-const MIN_SHADE_PERCENT = 12;
-const MAX_SHADE_PERCENT = 34;
-
-// Bigger counts get a darker cell; the number is always printed, so shade is only a bonus.
-function shade(count: number, biggest: number): React.CSSProperties | undefined {
-  if (count === 0 || biggest === 0) {
-    return undefined;
-  }
-  const percent = MIN_SHADE_PERCENT + Math.round((count / biggest) * (MAX_SHADE_PERCENT - MIN_SHADE_PERCENT));
-  return { backgroundColor: `rgb(var(--s-hot) / ${percent}%)` };
-}
-
-const HEAD_CELL = "sticky top-0 z-10 bg-white px-2 py-2 text-sm font-semibold";
-const TOTAL_TIP_ID = "hotspot-total-tip";
-
-// "Total" with a tooltip on hover and on keyboard focus (Esc closes it); screen readers read it as the description.
-function TotalHeading() {
-  return (
-    <span tabIndex={0} aria-describedby={TOTAL_TIP_ID} className="group relative cursor-help rounded-sm"
-      onKeyDown={(event) => event.key === "Escape" && event.currentTarget.blur()}>
-      Total
-      <span id={TOTAL_TIP_ID} role="tooltip"
-        className="pointer-events-none absolute top-full right-0 z-20 mt-1 hidden rounded-sm border border-line bg-white px-2 py-1 text-xs font-normal whitespace-nowrap group-hover:block group-focus:block">
-        Cores counted per segment
-      </span>
-    </span>
-  );
-}
-
+const HEAD_CELL = "sticky top-0 z-10 bg-white h-10 px-2 text-xs font-medium text-[var(--d-muted)]";
 const NUMBER_CELL = "px-2 py-2 text-right text-sm tabular-nums";
+const FOOT_CELL = "sticky bottom-0 border-t border-line bg-white px-2 py-2 text-sm font-semibold tabular-nums";
+const REGIONS_WIDTH = 56; // four regions at 14% each
+const MIN_SHADE = 0.15;
 
-function HotspotTable({ hotspots }: { hotspots: Hotspots }) {
+// Heat ramp endpoints and ink come from CSS variables (light and dark values live in index.css).
+// They are defined on the .dash wrapper, so read them from an element inside it, not from <html>.
+function readRamp(element: Element) {
+  const style = getComputedStyle(element);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  return { low: read("--heat-lo"), middle: read("--heat-mid"), high: read("--heat-hi"), ink: read("--heat-ink") };
+}
+
+function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
+  hotspots: Hotspots; focusRegion: string | null; customerId: number | null; onPick: (customerId: number) => void;
+}) {
+  const table = useRef<HTMLTableElement>(null);
+  const [ramp, setRamp] = useState<ReturnType<typeof readRamp> | null>(null);
+  useLayoutEffect(() => {
+    if (table.current) {
+      setRamp(readRamp(table.current));
+    }
+  }, []);
   const biggest = Math.max(0, ...hotspots.rows.flatMap((row) => row.counts));
+  const grandTotal = hotspots.totals.total;
+  // Region focus only fades the other columns.
+  const columnClass = (region: string | null) => (focusRegion == null || focusRegion === region ? "" : "opacity-30");
   return (
-    <table className="w-full border-collapse">
+    <table ref={table} className="w-full table-fixed border-collapse">
+      <colgroup>
+        <col style={{ width: "28%" }} />
+        {hotspots.regions.map((region) => <col key={region ?? NO_REGION} style={{ width: `${REGIONS_WIDTH / hotspots.regions.length}%` }} />)}
+        <col style={{ width: "8%" }} />
+        <col style={{ width: "8%" }} />
+      </colgroup>
       <thead>
         <tr>
           <th scope="col" className={`${HEAD_CELL} text-left`}>Customer</th>
           {hotspots.regions.map((region) => (
-            <th key={region ?? NO_REGION} scope="col" className={`${HEAD_CELL} text-right`}>{region ?? NO_REGION}</th>
+            <th key={region ?? NO_REGION} scope="col" className={`${HEAD_CELL} text-center ${columnClass(region)}`}>{region ?? NO_REGION}</th>
           ))}
-          <th scope="col" className={`${HEAD_CELL} text-right`}><TotalHeading /></th>
+          <th scope="col" className={`${HEAD_CELL} text-right`}>Total</th>
+          <th scope="col" className={`${HEAD_CELL} pr-3 pl-0 text-right`}>Share</th>
         </tr>
       </thead>
-      <tbody className="divide-y divide-rule">
-        {hotspots.rows.map((row) => (
-          <tr key={row.customer_id}>
-            <th scope="row" className="max-w-[9rem] truncate px-2 py-2 text-left text-sm font-semibold" title={row.name}>
-              {row.name}
-            </th>
-            {row.counts.map((count, index) => (
-              <td key={hotspots.regions[index] ?? NO_REGION} className={NUMBER_CELL} style={shade(count, biggest)}>
-                {count === 0 ? "" : count}
-              </td>
-            ))}
-            <td className={`${NUMBER_CELL} font-semibold`}>{row.total}</td>
-          </tr>
-        ))}
+      <tbody>
+        {hotspots.rows.map((row) => {
+          const picked = customerId === row.customer_id;
+          return (
+            <tr key={row.customer_id} className={customerId != null && !picked ? "opacity-40" : ""}>
+              <th scope="row" className="truncate p-0 text-left text-sm" title={row.name}>
+                <button type="button" aria-pressed={picked}
+                  className={`w-full cursor-pointer truncate px-2 py-2 text-left hover:underline ${picked ? "font-semibold" : "font-medium"}`}
+                  onClick={() => onPick(row.customer_id)}>
+                  {row.name}
+                </button>
+              </th>
+              {row.counts.map((count, index) => {
+                const region = hotspots.regions[index];
+                if (count === 0 || !ramp) {
+                  return <td key={region ?? NO_REGION} className={`px-0 py-1.5 text-center text-sm text-[var(--d-muted)] ${columnClass(region)}`}>·</td>;
+                }
+                const cell = heatCell(MIN_SHADE + (1 - MIN_SHADE) * (count / biggest), ramp.low, ramp.middle, ramp.high, ramp.ink);
+                return (
+                  <td key={region ?? NO_REGION} className={`px-0 py-1.5 ${columnClass(region)}`}>
+                    <div className={`mx-auto flex h-10 w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums ${picked ? "ring-2 ring-[var(--d-text)]" : ""}`}
+                      style={{ backgroundColor: cell.background, color: cell.color }}>
+                      {count}
+                    </div>
+                  </td>
+                );
+              })}
+              <td className={`${NUMBER_CELL} font-semibold`}>{row.total}</td>
+              <td className={`${NUMBER_CELL} pr-3 pl-0`}>{grandTotal === 0 ? "-" : `${Math.round((row.total / grandTotal) * 100)}%`}</td>
+            </tr>
+          );
+        })}
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row" className="sticky bottom-0 border-t border-line bg-white px-2 py-2 text-left text-sm font-semibold">
-            Total
-          </th>
+          <th scope="row" className="sticky bottom-0 border-t border-line bg-white px-2 py-2 text-left text-sm font-semibold">Total</th>
           {hotspots.totals.counts.map((count, index) => (
             <td key={hotspots.regions[index] ?? NO_REGION}
-              className={`${NUMBER_CELL} sticky bottom-0 border-t border-line bg-white font-semibold`}>
+              className={`${FOOT_CELL} text-center ${columnClass(hotspots.regions[index])}`}>
               {count}
             </td>
           ))}
-          <td className={`${NUMBER_CELL} sticky bottom-0 border-t border-line bg-white font-semibold`}>
-            {hotspots.totals.total}
-          </td>
+          <td className={`${FOOT_CELL} text-right`}>{grandTotal}</td>
+          <td className={`${FOOT_CELL} pr-3 pl-0`} />
         </tr>
       </tfoot>
     </table>
@@ -82,20 +101,19 @@ function HotspotTable({ hotspots }: { hotspots: Hotspots }) {
 }
 
 // Cores each customer holds or has requested per region (Requested, Reserved and In service, one per core and
-// segment), biggest customer first. The table scrolls inside the card, its header and totals row stay in view.
-export function HotspotsCard({ hotspots, failed }: { hotspots: Hotspots | null; failed: boolean }) {
+// segment), ascending by total, ties by name. Clicking a customer filters the segment ranking; donuts and KPIs stay as they are.
+export function HotspotsCard({ hotspots, failed, focusRegion, customerId, onPick }: {
+  hotspots: Hotspots | null; failed: boolean; focusRegion: string | null; customerId: number | null; onPick: (customerId: number) => void;
+}) {
   let body: React.ReactNode;
   if (failed) {
-    return <Card id="hotspots" title="Customer hotspots" className={`col-span-5 ${CARD_HEIGHT}`}>
-      <p className="empty">Customer hotspots could not be loaded.</p>
-    </Card>;
-  }
-  if (!hotspots) {
+    body = <p className="empty">Customer hotspots could not be loaded.</p>;
+  } else if (!hotspots) {
     body = <p className="empty">Loading customer hotspots...</p>;
   } else if (hotspots.rows.length === 0) {
     body = <p className="empty">No customer holds cores.</p>;
   } else {
-    body = <HotspotTable hotspots={hotspots} />;
+    body = <HotspotTable hotspots={hotspots} focusRegion={focusRegion} customerId={customerId} onPick={onPick} />;
   }
   return (
     <Card id="hotspots" title="Customer hotspots" className={`col-span-5 ${CARD_HEIGHT}`}>

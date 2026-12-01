@@ -1,135 +1,124 @@
-import { useState } from "react";
 import { Card } from "@/components/Card";
-import { CARD_HEIGHT, lossPerKm, statusCount, type CapacityGroup, type CapacitySegment } from "@/lib/capacity";
+import { avgLossPerKm, DONUT_REGIONS, ROUTE_TYPES, segmentsInFocus, sumCells, usedPercent, type CapacityGroup, type CapacitySegment, type Focus, type Totals } from "@/lib/capacity";
 import { DASH_COLOR, DOT_CLASS } from "@/lib/dashStatus";
-import { STATUSES, segmentName, statusLabel } from "@/lib/status";
-import type { CoreStatus } from "@/lib/status";
 
-type UtilisationView = "type" | "segment";
-const VIEW_LABEL: Record<UtilisationView, string> = { type: "Route type", segment: "Segment" };
-
-const DONUT_RADIUS = 52;
-const DONUT_STROKE = 20;
-const DONUT_SIZE = 140;
+const DONUT_RADIUS = 48;
+const DONUT_STROKE = 13;
+const DONUT_SIZE = 124;
+const CENTER = DONUT_SIZE / 2;
 const CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
-// Slice order around the ring, starting at the top; Available is the rest.
-const RING_ORDER: CoreStatus[] = ["In use", "Reserved", "Requested", "Available"];
+const SLICE_GAP = 2;
 
-function ViewSwitch({ view, onView }: { view: UtilisationView; onView: (view: UtilisationView) => void }) {
-  return (
-    <div className="flex gap-1" role="group" aria-label="Utilisation view">
-      {(["type", "segment"] as const).map((each) => (
-        <button key={each} type="button" aria-pressed={view === each}
-          className={`btn btn-sm ${view === each ? "btn-p" : ""}`} onClick={() => onView(each)}>
-          {VIEW_LABEL[each]}
-        </button>
-      ))}
-    </div>
-  );
-}
+const SLICES: { label: string; color: string; pick: (totals: Totals) => number }[] = [
+  { label: "Available", color: DASH_COLOR.Available, pick: (totals) => totals.available },
+  { label: "Requested", color: DASH_COLOR.Requested, pick: (totals) => totals.requested },
+  { label: "Reserved", color: DASH_COLOR.Reserved, pick: (totals) => totals.reserved },
+  { label: "In service", color: DASH_COLOR["In use"], pick: (totals) => totals.in_use },
+];
 
-// A ring split by status with the used share in the middle (Requested + Reserved + In service of verified cores).
-function Donut({ group }: { group: CapacityGroup }) {
-  const total = group.verified_cores;
-  const label = STATUSES.map((status) => `${statusCount(group, status)} ${statusLabel(status)}`).join(", ");
-  const slices = RING_ORDER.map((status, index) => ({
-    status,
-    length: total === 0 ? 0 : (statusCount(group, status) / total) * CIRCUMFERENCE,
-    start: RING_ORDER.slice(0, index).reduce(
-      (sum, earlier) => sum + (total === 0 ? 0 : (statusCount(group, earlier) / total) * CIRCUMFERENCE), 0),
-  }));
+// A ring split by status with the used share in the middle; a dash in the ring when the region has no cores.
+function Donut({ totals }: { totals: Totals }) {
+  const starts = SLICES.map((_, index) => SLICES.slice(0, index).reduce((sum, earlier) => sum + earlier.pick(totals), 0));
   return (
-    <div className="relative mx-auto mb-4" style={{ width: DONUT_SIZE, height: DONUT_SIZE }}>
-      <svg width={DONUT_SIZE} height={DONUT_SIZE} viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`} role="img"
-        aria-label={`${group.key}: ${group.utilisation_pct ?? 0}% used. ${label}`}>
-        <g transform={`rotate(-90 ${DONUT_SIZE / 2} ${DONUT_SIZE / 2})`}>
-          <circle cx={DONUT_SIZE / 2} cy={DONUT_SIZE / 2} r={DONUT_RADIUS} fill="none" stroke="var(--d-fill)"
-            strokeWidth={DONUT_STROKE} />
-          {slices.map(({ status, length, start }) => length === 0 ? null : (
-            <circle key={status} cx={DONUT_SIZE / 2} cy={DONUT_SIZE / 2} r={DONUT_RADIUS} fill="none"
-              stroke={DASH_COLOR[status]} strokeWidth={DONUT_STROKE}
-              strokeDasharray={`${length} ${CIRCUMFERENCE - length}`} strokeDashoffset={-start} />
-          ))}
-        </g>
-      </svg>
-      <span className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
-        <span className="text-xl font-semibold tabular-nums">
-          {group.utilisation_pct == null ? "-" : `${Math.round(group.utilisation_pct)}%`}
-        </span>
-        <span className="text-xs">used</span>
-      </span>
-    </div>
-  );
-}
-
-function RouteTypeColumn({ group }: { group: CapacityGroup }) {
-  const name = group.key ?? "";
-  return (
-    <div>
-      <h3 className="mb-3 text-center text-sm font-semibold">{name}</h3>
-      <Donut group={group} />
-      <ul className="mb-3 space-y-1 text-sm">
-        {STATUSES.map((status) => (
-          <li key={status} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
-              <span className={DOT_CLASS} style={{ backgroundColor: DASH_COLOR[status] }} aria-hidden="true" />
-              {statusLabel(status)}
-            </span>
-            <span className="tabular-nums">{statusCount(group, status)}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="flex flex-wrap items-baseline justify-between gap-x-2 border-t border-rule pt-2 text-sm">
-        <span>Loss per km</span>
-        <span className="font-semibold tabular-nums">{lossPerKm(group)}</span>
-      </p>
-    </div>
-  );
-}
-
-// Verified segments only (utilisation_pct is null otherwise), most used first; a cut segment keeps its Cut chip.
-function SegmentRanking({ segments }: { segments: CapacitySegment[] }) {
-  const ranked = segments
-    .filter((segment) => segment.utilisation_pct != null)
-    .sort((a, b) => (b.utilisation_pct ?? 0) - (a.utilisation_pct ?? 0) || segmentName(a).localeCompare(segmentName(b)));
-  if (ranked.length === 0) {
-    return <p className="empty">No verified segments.</p>;
-  }
-  return (
-    <ul className="divide-y divide-rule">
-      {ranked.map((segment) => {
-        const percent = segment.utilisation_pct ?? 0;
+    <svg width={DONUT_SIZE} height={DONUT_SIZE} viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`} className="mx-auto block" aria-hidden="true">
+      <circle cx={CENTER} cy={CENTER} r={DONUT_RADIUS} fill="none" stroke="var(--d-fill)" strokeWidth={DONUT_STROKE} />
+      {SLICES.map((slice, index) => {
+        const count = slice.pick(totals);
+        if (count === 0 || totals.total === 0) {
+          return null;
+        }
+        const length = (count / totals.total) * CIRCUMFERENCE;
+        const draw = Math.max(length - SLICE_GAP, 1.2);
+        const start = (starts[index] / totals.total) * CIRCUMFERENCE;
         return (
-          <li key={segment.segment_id} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.4fr)_3rem] items-center gap-4 py-2.5">
-            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-              <span className="truncate">{segmentName(segment)}</span>
-              {segment.fiber_cut && <span className="h-red flex-none rounded border px-1.5 text-xs">Cut</span>}
-            </span>
-            <div className="h-2.5 overflow-hidden rounded-sm bg-[var(--d-fill)]" aria-hidden="true">
-              <div className="h-full" style={{ width: `${percent}%`, backgroundColor: DASH_COLOR.Reserved }} />
-            </div>
-            <span className="text-right text-sm font-semibold tabular-nums">{Math.round(percent)}%</span>
-          </li>
+          <circle key={slice.label} cx={CENTER} cy={CENTER} r={DONUT_RADIUS} fill="none" stroke={slice.color}
+            strokeWidth={DONUT_STROKE} strokeDasharray={`${draw} ${CIRCUMFERENCE - draw}`} strokeDashoffset={-start}
+            transform={`rotate(-90 ${CENTER} ${CENTER})`} />
         );
       })}
-    </ul>
+      {totals.total === 0 ? (
+        <text x={CENTER} y="71" textAnchor="middle" fontSize="24" fill="var(--d-muted)">-</text>
+      ) : (
+        <>
+          <text x={CENTER} y="64" textAnchor="middle" fontSize="22" fontWeight="600" fill="var(--d-text)">{usedPercent(totals)}%</text>
+          <text x={CENTER} y="80" textAnchor="middle" fontSize="11" fill="var(--d-muted)">used</text>
+        </>
+      )}
+    </svg>
   );
 }
 
-// Utilisation = (Requested + Reserved + In service) / verified cores. Route type view: one donut per type;
-// Segment view: every verified segment ranked.
-export function UtilisationCard({ routeTypes, segments }: { routeTypes: CapacityGroup[]; segments: CapacitySegment[] }) {
-  const [view, setView] = useState<UtilisationView>("type");
+function RegionDonut({ region, cells, segments, focus, onFocus }: {
+  region: string; cells: CapacityGroup[]; segments: CapacitySegment[]; focus: Focus; onFocus: (focus: Focus) => void;
+}) {
+  const totals = sumCells(cells, { region, route: focus.route });
+  const empty = totals.total === 0;
+  const loss = avgLossPerKm(segmentsInFocus(segments, { region, route: focus.route }));
+  const on = focus.region === region;
+  const value = (count: number) => (empty ? "-" : count);
   return (
-    <Card id="utilisation" title="Utilisation" className={`col-span-7 ${CARD_HEIGHT}`}
-      action={<ViewSwitch view={view} onView={setView} />}>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {view === "type" ? (
-          <div className="grid grid-cols-4 gap-4">
-            {routeTypes.map((group) => <RouteTypeColumn key={group.key} group={group} />)}
-          </div>
-        ) : <SegmentRanking segments={segments} />}
+    <button type="button" disabled={empty} aria-pressed={on}
+      className={`flex flex-col items-center rounded-xl border px-2 pt-3 pb-2.5 text-center enabled:cursor-pointer enabled:hover:bg-[var(--d-fill)] disabled:opacity-60 ${on ? "border-[var(--d-text)] bg-[var(--d-fill)]" : "border-transparent"}`}
+      onClick={() => onFocus({ ...focus, region: on ? null : region })}>
+      <span className="mb-1.5 text-sm font-semibold">{region}</span>
+      <Donut totals={totals} />
+      <table className="mx-auto mt-2.5 w-[170px] border-collapse text-xs">
+        <tbody>
+          {SLICES.map((slice) => (
+            <tr key={slice.label}>
+              <td className="py-0.5 text-left"><span className={`${DOT_CLASS} mr-1.5`} style={{ backgroundColor: slice.color }} aria-hidden="true" />{slice.label}</td>
+              <td className="text-right font-semibold tabular-nums">{value(slice.pick(totals))}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-rule">
+            <td className="pt-1.5 pl-3.5 text-left">Avg loss/km</td>
+            <td className="pt-1.5 text-right font-semibold tabular-nums">{empty || loss == null ? "-" : `${loss} dB`}</td>
+          </tr>
+        </tbody>
+      </table>
+    </button>
+  );
+}
+
+function RouteSwitch({ route, onRoute }: { route: string; onRoute: (route: string) => void }) {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      Route type
+      <div className="flex gap-1" role="group" aria-label="Route type">
+        {["", ...ROUTE_TYPES].map((each) => (
+          <button key={each} type="button" aria-pressed={route === each}
+            className={`btn btn-sm ${route === each ? "btn-p" : ""}`} onClick={() => onRoute(each)}>
+            {each || "All"}
+          </button>
+        ))}
       </div>
+    </div>
+  );
+}
+
+// Utilization: one donut per region for the chosen route type; clicking a region focuses the dashboard on it.
+export function UtilisationCard({ cells, segments, focus, onFocus }: {
+  cells: CapacityGroup[]; segments: CapacitySegment[]; focus: Focus; onFocus: (focus: Focus) => void;
+}) {
+  const label = [focus.region, focus.route].filter(Boolean).join(" · ");
+  return (
+    <Card id="utilisation" title="Utilization" className="col-span-12"
+      action={<RouteSwitch route={focus.route} onRoute={(route) => onFocus({ ...focus, route })} />}>
+      <div className="grid grid-cols-4 gap-2">
+        {DONUT_REGIONS.map((region) => (
+          <RegionDonut key={region} region={region} cells={cells} segments={segments} focus={focus} onFocus={onFocus} />
+        ))}
+      </div>
+      {label && (
+        <p className="mt-2.5 flex items-center gap-2 text-sm">
+          Focused on
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--d-border)] bg-[var(--d-fill)] py-0.5 pr-1 pl-2.5">
+            {label}
+            <button type="button" aria-label="Clear focus" className="cursor-pointer rounded-full px-1.5"
+              onClick={() => onFocus({ region: null, route: "" })}>x</button>
+          </span>
+        </p>
+      )}
     </Card>
   );
 }
