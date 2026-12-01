@@ -11,3 +11,8 @@ Domain terms used in code, docs and reviews. Domain rules live in `CLAUDE.md`; t
   by the API; the web only maps it to a word and a style.
 - **Verified cores**: `segments.survey_cores`, set by core verification. A segment shows one core cell per verified
   core. Lowering the count hides the core rows above it; rows are never deleted.
+- **Span, segment, route (naming map)**: the code and UI keep their names. Code and UI "segment" is one cable from
+  site A to site B, which the owner calls a span. Code and UI "route" is several of them end to end, which the owner
+  calls a segment. A later rename only has to follow this map.
+- **Events view**: `events_v`, a read-only view over `reservation_events` and `data_edits` with one shape (entity
+  type, entity ID, action, actor, time, remark, before, after). The history screens read only from it.

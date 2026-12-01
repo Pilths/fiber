@@ -132,6 +132,12 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 - Why it's used here: Core status (Available, Requested, Reserved, In service) is worked out, never stored by hand.
 - Learn more: PostgreSQL CREATE VIEW
 
+### One history view over two logs (events_v)
+- In simple words: two notebooks, one for reservation actions and one for edits to data. `events_v` is a single index card file that reads both, so a screen asks one place for "what happened to this thing". Nothing is copied; the notebooks stay the truth.
+- Where in our code: `api/alembic/versions/0015_events_view.py`, test `api/tests/test_events_view.py`.
+- Why it's used here: the history screens need one shape (entity, action, who, when, remark, before, after). `before` is empty for reservation events (they store no old value); `after` holds the cores an event covers, or the new customer and planned date of a correction.
+- Learn more: PostgreSQL CREATE VIEW, UNION ALL
+
 ### PostGIS geometry
 - In simple words: a map pin and a line drawn in a database column, plus tools to ask questions about them.
 - Where in our code: `api/app/models.py` (`Geometry`), `api/app/map/service.py` (`ST_AsGeoJSON`), `api/app/ingest/site_master/apply.py` (`ST_MakePoint`).
