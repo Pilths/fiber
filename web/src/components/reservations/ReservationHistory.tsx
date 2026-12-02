@@ -13,13 +13,23 @@ function countChangeText(change: number) {
   return `${-change} assigned`;
 }
 
+// A count; the core numbers too only for one segment and not on the first Requested line.
+function coresText(event: Event) {
+  const count = plural(event.cores.length, "core");
+  const oneSegment = new Set(event.cores.map((core) => core.segment_id)).size === 1;
+  if (event.type === "requested" || !oneSegment) {
+    return count;
+  }
+  return `${count} (${event.cores.map((core) => core.number).join(", ")})`;
+}
+
 function EventLine({ event }: { event: Event }) {
   const nowParts = [event.customer, event.planned_date && `planned ${event.planned_date}`].filter(Boolean);
   return (
     <li className="py-1">
       <span className="font-semibold">{EVENT_WORD[event.type] ?? event.type}</span> by {event.user}
       <span className="text-muted-foreground">, {formatDateTime(event.at)}</span>
-      {event.cores.length > 0 && <span>; cores {event.cores.map((core) => core.number).join(", ")}</span>}
+      {event.cores.length > 0 && <span>; {coresText(event)}</span>}
       {event.unassigned_change != null && <span>; {countChangeText(event.unassigned_change)}</span>}
       {(event.customer || event.planned_date) && <span>; now {nowParts.join(", ")}</span>}
       {event.remarks && <span className="block text-muted-foreground">Remarks: {event.remarks}</span>}

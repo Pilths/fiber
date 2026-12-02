@@ -105,6 +105,9 @@ export function Dialog({ title, children, onClose, wide, cls, backdrop }: { titl
   useEffect(() => {
     back.current = document.activeElement;
     ref.current?.showModal();
+    if (ref.current?.hasAttribute("tabindex")) {
+      ref.current.focus(); // a drawer (tabIndex -1) takes focus itself, not its first button
+    }
     return () => (back.current as HTMLElement | null)?.focus?.();
   }, []);
   const close = (event: React.SyntheticEvent<HTMLDialogElement>) => {
@@ -124,7 +127,7 @@ export function Dialog({ title, children, onClose, wide, cls, backdrop }: { titl
     }
   };
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={close} onClick={outside} className={`rounded-lg border bg-white p-6 backdrop:bg-black/30 ${cls ?? `m-auto ${wide ? "w-[560px]" : "w-[460px]"}`}`}>
+    <dialog ref={ref} aria-labelledby={id} onClose={close} onClick={outside} tabIndex={backdrop ? -1 : undefined} className={`rounded-lg border bg-white p-6 backdrop:bg-black/30 focus:outline-none ${cls ?? `m-auto ${wide ? "w-[560px]" : "w-[460px]"}`}`}>
       <h2 id={id} className="text-base font-semibold">{title}</h2>
       {children}
     </dialog>

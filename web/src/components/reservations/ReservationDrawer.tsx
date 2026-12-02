@@ -12,6 +12,9 @@ import {
 
 type Core = Reservation["cores"][number];
 
+// Open Inventory on a segment and core.
+export type ViewCores = (segmentId: number, coreId: number) => void;
+
 // "3 of 10" with Previous and Next, for an admin stepping through the list that is on screen.
 export type Pager = { position: number; total: number; onPrev: (() => void) | null; onNext: (() => void) | null };
 
@@ -50,14 +53,14 @@ function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
           )}
         </td>
       )}
-      <td className="num">{core.number}</td>
-      <td className="break-all">
+      <td className="num text-left">{core.number}</td>
+      <td className="break-all text-left">
         <span className="block">{core.port_a ?? "-"}</span>
         <span className="block">{core.port_b ?? "-"}</span>
       </td>
-      <td className="num">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
-      <td className="num">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
-      <td>
+      <td className="num text-right">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
+      <td className="num text-right">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
+      <td className="text-left">
         <span className={`pill ${status.cls}`}>{status.label}</span>
         {toggle && (
           <button type="button" className="btn btn-sm mt-1 block px-2 text-xs" disabled={toggle.busy} onClick={toggle.run}>
@@ -71,8 +74,9 @@ function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
 
 // Everything below the title. Its state (open form, ticks, remark) belongs to one reservation, so the parent
 // gives it a key and stepping to another reservation starts clean.
-function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
+function DrawerBody({ reservation, admin, events, error, onChanged, notify, onViewCores }: {
   reservation: Reservation; admin: boolean; events: ReturnType<typeof useReservationEvents>["events"]; error: boolean; onChanged: () => void; notify: (text: string) => void;
+  onViewCores: ViewCores;
 }) {
   const action = useReservationAction(reservation.id, onChanged, (word) => notify(`${reservation.srf_id}: ${word}`));
   const [releasing, setReleasing] = useState(false);
@@ -175,6 +179,7 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
   }
 
   const groups = groupCores(reservation);
+  const first = reservation.cores.find((core) => core.held) ?? reservation.cores[0];
   const columns = 5 + (ticking ? 1 : 0);
   return (
     <>
@@ -186,7 +191,9 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
           </blockquote>
         )}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-          <Fact label="Route" wide>{segmentNames(reservation).map((name) => name.replace(" - ", " → ")).join(", ")}</Fact>
+          <Fact label="Route" wide>
+            {segmentNames(reservation).map((name) => <span key={name} className="block">{name.replace(" - ", " → ")}</span>)}
+          </Fact>
           <Fact label="Cores">{held.length + reservation.remaining_unassigned}</Fact>
           <Fact label="Planned date">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</Fact>
           <Fact label="Planner">{reservation.planner}</Fact>
@@ -198,19 +205,20 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
           <table className="tbl mt-1 [&_td]:px-1 [&_td]:text-xs [&_th]:px-1 [&_th]:text-xs">
             <colgroup>
               {ticking && <col className="w-6" />}
-              <col className="w-9" /><col /><col className="w-[70px]" /><col className="w-[66px]" /><col className="w-[112px]" />
+              <col className="w-9" /><col /><col className="w-[70px]" /><col className="w-[66px]" /><col className={control ? "w-[112px]" : "w-[84px]"} />
             </colgroup>
             <thead>
               <tr>
                 {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
-                <th scope="col">Core</th><th scope="col">Ports</th><th scope="col">Calculated</th>
-                <th scope="col">Measured</th><th scope="col">Status</th>
+                <th scope="col" className="text-left">Core</th><th scope="col" className="text-left">Ports</th>
+                <th scope="col" className="text-right">Calculated</th><th scope="col" className="text-right">Measured</th>
+                <th scope="col" className="text-left">Status</th>
               </tr>
             </thead>
             {groups.map(([segment, cores]) => (
               <tbody key={segment}>
                 {groups.length > 1 && (
-                  <tr><td colSpan={columns} className="font-semibold">{segment}</td></tr>
+                  <tr><td colSpan={columns} className="text-left font-normal text-muted-foreground">{segment}</td></tr>
                 )}
                 {cores.map((core) => (
                   <CoreRow key={core.core_id} reservation={reservation} core={core} ticking={ticking}
@@ -222,6 +230,11 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
           </table>
           {reservation.remaining_unassigned > 0 && (
             <p className="mt-1">{reservation.remaining_unassigned} not assigned</p>
+          )}
+          {reservation.cores.length > 0 && (
+            <button type="button" className="link mt-2 block" onClick={() => onViewCores(first.segment_id, first.core_id)}>
+              View in Core inventory
+            </button>
           )}
         </section>
         <section>
@@ -249,9 +262,9 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
   );
 }
 
-export function ReservationDrawer({ reservation, admin, pager, onClose, onChanged, notify }: {
+export function ReservationDrawer({ reservation, admin, pager, onClose, onChanged, notify, onViewCores }: {
   reservation: Reservation; admin: boolean; pager: Pager | null; onClose: () => void; onChanged: () => void;
-  notify: (text: string) => void;
+  notify: (text: string) => void; onViewCores: ViewCores;
 }) {
   const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
   const title = `${reservation.srf_id} · ${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
@@ -262,7 +275,7 @@ export function ReservationDrawer({ reservation, admin, pager, onClose, onChange
         {pager && <PagerBar pager={pager} />}
       </div>
       <DrawerBody key={reservation.id} reservation={reservation} admin={admin} events={events} error={error}
-        onChanged={onChanged} notify={notify} />
+        onChanged={onChanged} notify={notify} onViewCores={onViewCores} />
     </Dialog>
   );
 }

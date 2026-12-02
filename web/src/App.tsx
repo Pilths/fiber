@@ -98,7 +98,12 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
       {view !== "map" && view !== "upload" && (
         <main className="space-y-4 px-6 pt-6 pb-10">
           {view === "mine" && (
-            <ReservationsPage me={me} onChanged={refreshBell} />
+            <ReservationsPage me={me} onChanged={refreshBell} onViewCores={(segment, core) => {
+              dashboard.setView("map");
+              dashboard.setSub("map");
+              customerMode.clear();
+              inventory.openFromSearch(segment, core);
+            }} />
           )}
           {view === "users" && <Users me={me} />}
         </main>

@@ -3,7 +3,7 @@ import { api } from "@/api/client";
 import { Card } from "@/components/Card";
 import { Toast } from "@/components/Toast";
 import { FilterBar } from "@/components/reservations/FilterBar";
-import { ReservationDrawer } from "@/components/reservations/ReservationDrawer";
+import { ReservationDrawer, type ViewCores } from "@/components/reservations/ReservationDrawer";
 import { ReservationRow, ReservationTable } from "@/components/reservations/ReservationRow";
 import type { Me } from "@/components/reservations/reservation";
 import { useLoad } from "@/lib/useLoad";
@@ -62,7 +62,9 @@ function useDrawerId() {
 
 // Reservations: one list loaded once. The server decides the scope (a planner gets only their own, an admin gets
 // every planner's); an admin's My reservations tab is that list narrowed to their own on the client.
-export function ReservationsPage({ me, onChanged }: { me: Me; onChanged: () => void }) {
+export function ReservationsPage({ me, onChanged, onViewCores }: {
+  me: Me; onChanged: () => void; onViewCores: ViewCores;
+}) {
   const admin = me.role === "admin";
   const [scope, setScope] = useState<Scope>("all");
   const drawer = useDrawerId();
@@ -86,7 +88,7 @@ export function ReservationsPage({ me, onChanged }: { me: Me; onChanged: () => v
     const target = filter.shown[position + offset];
     return target ? () => drawer.swap(target.id) : null;
   };
-  const pager = admin && position >= 0
+  const pager = admin && position >= 0 && filter.shown.length > 1
     ? { position: position + 1, total: filter.shown.length, onPrev: stepTo(-1), onNext: stepTo(1) }
     : null;
   return (
@@ -122,7 +124,7 @@ export function ReservationsPage({ me, onChanged }: { me: Me; onChanged: () => v
       </Card>
       {opened && (
         <ReservationDrawer reservation={opened} admin={admin} pager={pager} onClose={drawer.close}
-          onChanged={reloadAll} notify={setToast} />
+          onChanged={reloadAll} notify={setToast} onViewCores={onViewCores} />
       )}
       {toast && <Toast text={toast} onGone={() => setToast(null)} />}
     </>
