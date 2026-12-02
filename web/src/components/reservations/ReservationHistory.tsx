@@ -1,38 +1,24 @@
 import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { formatDateTime, plural } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { EVENT_WORD } from "@/lib/status";
 
 export type Event = components["schemas"]["EventOut"];
 
-function countChangeText(change: number) {
-  if (change > 0) {
-    return `${plural(change, "core")} by count`;
-  }
-  return `${-change} assigned`;
-}
-
-// A count; the core numbers too only for one segment and not on the first Requested line.
-function coresText(event: Event) {
-  const count = plural(event.cores.length, "core");
-  const oneSegment = new Set(event.cores.map((core) => core.segment_id)).size === 1;
-  if (event.type === "requested" || !oneSegment) {
-    return count;
-  }
-  return `${count} (${event.cores.map((core) => core.number).join(", ")})`;
-}
-
 function EventLine({ event }: { event: Event }) {
   const nowParts = [event.customer, event.planned_date && `planned ${event.planned_date}`].filter(Boolean);
   return (
-    <li className="py-1">
-      <span className="font-semibold">{EVENT_WORD[event.type] ?? event.type}</span> by {event.user}
-      <span className="text-muted-foreground">, {formatDateTime(event.at)}</span>
-      {event.cores.length > 0 && <span>; {coresText(event)}</span>}
-      {event.unassigned_change != null && <span>; {countChangeText(event.unassigned_change)}</span>}
-      {(event.customer || event.planned_date) && <span>; now {nowParts.join(", ")}</span>}
-      {event.remarks && <span className="block text-muted-foreground">Remarks: {event.remarks}</span>}
+    <li className="relative pb-4 last:pb-0">
+      <span aria-hidden className="absolute top-1.5 -left-[21px] h-2 w-2 rounded-full bg-muted-foreground" />
+      <span className="font-medium">{EVENT_WORD[event.type] ?? event.type}</span>{" "}
+      <span className="ml-1 text-xs text-muted-foreground">
+        by {event.user} · {formatDateTime(event.at)}
+        {(event.customer || event.planned_date) && ` · now ${nowParts.join(", ")}`}
+      </span>
+      {event.remarks && (
+        <blockquote className="mt-1 border-l-2 border-border pl-2 text-muted-foreground">{event.remarks}</blockquote>
+      )}
     </li>
   );
 }
@@ -45,7 +31,7 @@ export function HistoryBody({ events, error }: { events: Event[] | null; error: 
     return <p className="mt-2 text-muted-foreground">Loading…</p>;
   }
   return (
-    <ol className="mt-2 border-l-2 border-rule pl-3">
+    <ol className="mt-3 ml-1 border-l-2 border-rule pl-4">
       {events.map((event) => <EventLine key={event.id} event={event} />)}
     </ol>
   );

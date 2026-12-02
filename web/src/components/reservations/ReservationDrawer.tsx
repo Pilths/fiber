@@ -21,8 +21,8 @@ export type Pager = { position: number; total: number; onPrev: (() => void) | nu
 function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "col-span-2" : ""}>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-semibold">{children}</dd>
+      <dt className="lbl">{label}</dt>
+      <dd className="mt-1 text-body font-medium">{children}</dd>
     </div>
   );
 }
@@ -46,15 +46,19 @@ function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
   const status = coreStatus(reservation, core);
   return (
     <tr>
-      {ticking && (
-        <td>
-          {core.held && !core.in_service && (
-            <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Core ${core.number}`} />
+      <td className="num text-left">
+        <span className="flex items-center gap-2">
+          {ticking && (
+            <span className="inline-block w-4">
+              {core.held && !core.in_service && (
+                <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Core ${core.number}`} />
+              )}
+            </span>
           )}
-        </td>
-      )}
-      <td className="num text-left">{core.number}</td>
-      <td className="break-all text-left">
+          {core.number}
+        </span>
+      </td>
+      <td className="break-all text-left text-xs text-muted-foreground">
         <span className="block">{core.port_a ?? "-"}</span>
         <span className="block">{core.port_b ?? "-"}</span>
       </td>
@@ -180,36 +184,38 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
 
   const groups = groupCores(reservation);
   const first = reservation.cores.find((core) => core.held) ?? reservation.cores[0];
-  const columns = 5 + (ticking ? 1 : 0);
+  const columns = 5;
+  // Status is 110px, Calculated and Measured 90px; with the per-core toggle button the loss columns give some width to Status. The Core column is wider beside a tick box.
+  const statusWidth = control ? "w-[132px]" : "w-[110px]";
   return (
     <>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 text-body">
+      <div className="-mr-6 min-h-0 flex-1 space-y-6 overflow-x-hidden overflow-y-auto py-6 pr-6 text-body">
         {decidingRelease && releaseRemark && (
           <blockquote className="border-l-4 border-blue bg-subtle px-3 py-2">
             <b>{releaseRemark}</b>
             <small className="block text-muted-foreground">Planner remark</small>
           </blockquote>
         )}
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        <dl className="grid grid-cols-2 gap-x-8 gap-y-5">
+          <Fact label="SRF">{reservation.srf_id ?? "-"}</Fact>
+          <Fact label="Opportunity ID">{reservation.opportunity_id ?? "-"}</Fact>
           <Fact label="Route" wide>
             {segmentNames(reservation).map((name) => <span key={name} className="block">{name.replace(" - ", " → ")}</span>)}
           </Fact>
           <Fact label="Cores">{held.length + reservation.remaining_unassigned}</Fact>
           <Fact label="Planned date">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</Fact>
           <Fact label="Planner">{reservation.planner}</Fact>
-          <Fact label="Opportunity ID">{reservation.opportunity_id ?? "-"}</Fact>
           <Fact label="Requested on">{formatDateTime(reservation.created_at)}</Fact>
         </dl>
         <section>
           <h3 className="font-semibold">Cores</h3>
-          <table className="tbl mt-1 [&_td]:px-1 [&_td]:text-xs [&_th]:px-1 [&_th]:text-xs">
+          <table className="tbl mt-2 [&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-3">
             <colgroup>
-              {ticking && <col className="w-6" />}
-              <col className="w-9" /><col /><col className="w-[70px]" /><col className="w-[66px]" /><col className={control ? "w-[112px]" : "w-[84px]"} />
+              <col className={ticking ? "w-[72px]" : "w-14"} /><col /><col className={control ? "w-[86px]" : "w-[90px]"} /><col className={control ? "w-[86px]" : "w-[90px]"} />
+              <col className={statusWidth} />
             </colgroup>
             <thead>
               <tr>
-                {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
                 <th scope="col" className="text-left">Core</th><th scope="col" className="text-left">Ports</th>
                 <th scope="col" className="text-right">Calculated</th><th scope="col" className="text-right">Measured</th>
                 <th scope="col" className="text-left">Status</th>
@@ -242,9 +248,9 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
           <HistoryBody events={events} error={error} />
         </section>
       </div>
-      <div className="space-y-2 border-t border-border pt-3">
+      <div className="-mx-6 -mb-6 space-y-3 border-t border-border px-6 py-4">
         {(remarkLabel !== "" || requesting) && !confirmingWithdraw && (
-          <textarea className={`${inputCls} block h-auto w-full py-2`} rows={2} aria-label="Remark"
+          <textarea className={`${inputCls} block h-auto w-full py-2`} rows={3} aria-label="Remark"
             placeholder={requesting ? "Remark (optional)" : remarkLabel} value={action.remarks}
             onChange={(event) => action.setRemarks(event.target.value)} />
         )}
@@ -269,8 +275,8 @@ export function ReservationDrawer({ reservation, admin, pager, onClose, onChange
   const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
   const title = `${reservation.srf_id} · ${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
   return (
-    <Dialog title={title} onClose={onClose} cls={`${DRAWER_CLASS} flex flex-col`} backdrop>
-      <div className="mt-2 flex items-center justify-between">
+    <Dialog title={title} onClose={onClose} cls={`${DRAWER_CLASS.replace("w-[460px]", "w-[560px]")} flex flex-col`} backdrop>
+      <div className="mt-3 flex items-center justify-between gap-3">
         <StatusBadge reservation={reservation} />
         {pager && <PagerBar pager={pager} />}
       </div>
