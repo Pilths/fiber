@@ -36,12 +36,11 @@ function Row({ row, open, onToggle, onEdit, onChanged }: RowProps) {
       </td>
       <th scope="row" className="font-normal">{name}</th>
       <td>{row.route_type}</td>
-      <td>{cell(row.route)}</td>
-      <td>{cell(row.section)}</td>
-      <td className="num">{row.distance_km == null ? "-" : formatKm(Number(row.distance_km))}</td>
+      <td>{row.route ? (row.section ? `${row.route} · ${row.section}` : row.route) : "None"}</td>
+      <td className="num">{row.distance_km == null ? "Not set" : formatKm(Number(row.distance_km))}</td>
       <td className="num">{cell(row.survey_cores)}</td>
       <td className="num">{row.cable_size}</td>
-      <td className="num">{row.kmz_route_count === 0 ? "-" : row.kmz_route_count}</td>
+      <td className="num">{row.kmz_route_count === 0 ? "None" : row.kmz_route_count}</td>
       <td>
         <button type="button" className="btn btn-sm" aria-label={`Edit segment ${name}`} onClick={() => onEdit(row.id)}>
           Edit
@@ -50,7 +49,7 @@ function Row({ row, open, onToggle, onEdit, onChanged }: RowProps) {
     </tr>
     {open && (
       <tr>
-        <td colSpan={10} className="bg-subtle">
+        <td colSpan={9} className="bg-subtle">
           <KmzRoutesCard row={row} onChanged={onChanged} />
         </td>
       </tr>
@@ -82,13 +81,13 @@ export function SegmentsTab({ list, sites, onAdd, onEdit }: Props) {
             <option value="">All sites</option>
             {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
           </select>
-          {filters.siteId != null && <button type="button" className="btn" onClick={onAdd}>Add segment</button>}
           <select className="field w-[140px]" aria-label="Route" value={filters.route}
             onChange={(event) => change({ route: event.target.value })}>
             <option value="">All routes</option>
             {list.routes.map((route) => <option key={route}>{route}</option>)}
           </select>
         </div>
+        <button type="button" className="btn" onClick={onAdd}>Add segment</button>
         <span className="h-6 w-px bg-border" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <button type="button" className="chip" aria-pressed={filters.noRoute}
@@ -101,14 +100,14 @@ export function SegmentsTab({ list, sites, onAdd, onEdit }: Props) {
       {list.error && <p role="alert" className="px-4 pb-3 text-body font-semibold text-red">{list.error}</p>}
       <table className="tbl border-t" aria-label="Segments">
         <colgroup>
-          <col className="w-[48px]" /><col /><col className="w-[110px]" /><col className="w-[90px]" /><col className="w-[110px]" />
-          <col className="w-[110px]" /><col className="w-[150px]" /><col className="w-[120px]" />
+          <col className="w-[48px]" /><col /><col className="w-[110px]" /><col className="w-[110px]" />
+          <col className="w-[120px]" /><col className="w-[150px]" /><col className="w-[120px]" />
           <col className="w-[120px]" /><col className="w-[90px]" />
         </colgroup>
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Open</span></th>
-            <th scope="col">Segment</th><th scope="col">Type</th><th scope="col">Route</th><th scope="col">Section</th>
+            <th scope="col">Segment</th><th scope="col">Type</th><th scope="col">Route</th>
             <th scope="col">Distance (km)</th><th scope="col">Registered cores</th><th scope="col">Total cores</th>
             <th scope="col">KMZ routes</th><th scope="col"><span className="sr-only">Edit</span></th>
           </tr>
