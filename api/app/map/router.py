@@ -1,9 +1,9 @@
 import io
 import zipfile
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
 from app.auth.deps import DB, get_current_user
@@ -33,6 +33,14 @@ def _zip_kml(kml: str) -> bytes:
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("doc.kml", kml)
     return buffer.getvalue()
+
+
+@router.get("/route/kmz", response_class=Response)
+def route_kmz(db: DB, segment_ids: Annotated[list[int], Query(min_length=1, max_length=200)]) -> Response:
+    found = service.route_kml(db, segment_ids)
+    if found is None:
+        raise HTTPException(404, "Route has no coordinates")
+    return kmz_response(*found)
 
 
 @router.get("/segments/{segment_id}/kmz", response_class=Response)

@@ -75,7 +75,7 @@ export function SegmentsTab({ list, sites, onAdd, onEdit }: Props) {
     <div className="overflow-hidden rounded-lg border bg-white">
       <div className="flex items-center gap-6 px-4 py-3">
         <div className="flex items-center gap-2">
-          <input className="field w-[280px]" type="search" placeholder="Search segment, site or route"
+          <input className="field w-[280px]" type="search" placeholder="Search by segment, site or route"
             aria-label="Search segments" value={filters.search} onChange={(event) => change({ search: event.target.value })} />
           <select className="field w-[200px]" aria-label="Site" value={filters.siteId ?? ""}
             onChange={(event) => change({ siteId: event.target.value === "" ? null : Number(event.target.value) })}>

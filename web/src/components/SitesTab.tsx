@@ -38,7 +38,7 @@ export function SitesTab({ list, onEdit, onSegments }: Props) {
     <div className="overflow-hidden rounded-lg border bg-white">
       <div className="flex items-center gap-6 px-4 py-3">
         <div className="flex items-center gap-2">
-          <input className="field w-[280px]" type="search" placeholder="Search sites" aria-label="Search sites"
+          <input className="field w-[280px]" type="search" placeholder="Search by site name" aria-label="Search sites"
             value={list.search} onChange={(event) => list.setSearch(event.target.value)} />
           <select className="field w-[160px]" aria-label="Type" value={list.kind}
             onChange={(event) => list.setKind(event.target.value)}>

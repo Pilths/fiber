@@ -96,19 +96,21 @@ export function SegmentDiagram({ segments, found, detail, selectedId, onPick, on
             </div>
           ))}
         </dl>
-        <KmzLink segment={detail} />
+        <KmzLink segment={detail} ids={onRoute ? rows.map((row) => row.id) : undefined} route={route} />
       </div>
     </section>
   );
 }
 
-// The selected segment's line as drawn on the map, as a KMZ for Google Earth.
+// The whole route's line (or the one selected segment's) as drawn on the map, as a KMZ for Google Earth.
 // A plain link: the login cookie goes with it.
-function KmzLink({ segment }: { segment: Detail }) {
+function KmzLink({ segment, ids, route }: { segment: Detail; ids?: number[]; route?: string }) {
   const name = segmentName(segment);
+  const href = ids
+    ? `/api/map/route/kmz?${ids.map((id) => `segment_ids=${id}`).join("&")}`
+    : `/api/map/segments/${segment.id}/kmz`;
   return (
-    <a className="btn" href={`/api/map/segments/${segment.id}/kmz`} download={`${name}.kmz`}
-      aria-label={`Download KMZ of segment ${name}`}>
+    <a className="btn" href={href} download aria-label={`Download KMZ of ${route ?? `segment ${name}`}`}>
       Download KMZ
     </a>
   );
@@ -159,6 +161,8 @@ function useSelectedInView(selectedId: number | null, legCount: number) {
 export function Chain({ legs, selectedId, onPick, onUnpick, badge, describe, route, onSite }: ChainProps) {
   const fresh = useRef<number | null>(null); // the segment the first click of a double-click selected: not unselected
   const list = useSelectedInView(selectedId, legs.length);
+  // End names are centred on their nodes: pad each side by half the name so it stays inside the card.
+  const edge = (name: string | undefined) => `max(64px, ${((name?.length ?? 0) + 1) / 2}ch)`;
   const columns = `repeat(${legs.length}, minmax(${MIN_W}px, 1fr))`;
   const clickLeg = (id: number, selected: boolean, event: MouseEvent) => {
     // keyboard: Enter/Space toggles off
@@ -181,7 +185,8 @@ export function Chain({ legs, selectedId, onPick, onUnpick, badge, describe, rou
   }
   return (
     <ol ref={list} aria-label="Segments on the route" aria-description={route}
-      className="relative grid overflow-x-auto px-16 pb-2" style={{ gridTemplateColumns: columns }}>
+      className="relative grid overflow-x-auto pb-2"
+      style={{ gridTemplateColumns: columns, paddingLeft: edge(legs[0]?.a), paddingRight: edge(legs[legs.length - 1]?.b) }}>
       {legs.map((leg, i) => (
         <ChainLeg key={leg.id} leg={leg} last={i === legs.length - 1} selected={leg.id === selectedId}
           onClick={clickLeg} onDoubleClick={doubleClickLeg} badge={badge} describe={describe} onSite={onSite} />

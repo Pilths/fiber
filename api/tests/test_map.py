@@ -197,3 +197,31 @@ def test_kmz_elements(client, db):
     point_props = features[point]["properties"]
     assert point_props["target"] == "site"
     assert features[point]["geometry"] == {"type": "Point", "coordinates": [101.5, 3.0]}
+
+
+def test_route_kmz_merges_segments(client, db):
+    import io
+    import zipfile
+
+    mkuser(db)
+    a = site(db, "EJH1", xy=(101.60, 3.10))
+    b = site(db, "RINI", xy=(101.70, 3.20))
+    c = site(db, "KLCC", xy=(101.80, 3.30))
+    ids = [segment(db, a, b, 4), segment(db, b, c, 4)]
+    response = client.get(f"/api/map/route/kmz?segment_ids={ids[0]}&segment_ids={ids[1]}", headers=H())
+    assert response.status_code == 200
+    assert 'filename="EJH1 - KLCC.kmz"' in response.headers["content-disposition"]
+    kml = zipfile.ZipFile(io.BytesIO(response.content)).read("doc.kml").decode()
+    assert "101.6,3.1,0 101.7,3.2,0" in kml
+    assert "101.7,3.2,0 101.8,3.3,0" in kml
+    assert client.get("/api/map/route/kmz?segment_ids=999999", headers=H()).status_code == 404
+
+
+def test_route_kmz_name_follows_route_not_stored_order(client, db):
+    mkuser(db)
+    a = site(db, "BUTT", xy=(100.0, 5.0))
+    b = site(db, "PENA", xy=(100.1, 5.1))
+    c = site(db, "KLDC", xy=(101.0, 3.0))
+    ids = [segment(db, b, a, 4), segment(db, b, c, 4)]  # first stored PENA-BUTT, route runs BUTT to KLDC
+    response = client.get(f"/api/map/route/kmz?segment_ids={ids[0]}&segment_ids={ids[1]}", headers=H())
+    assert 'filename="BUTT - KLDC.kmz"' in response.headers["content-disposition"]

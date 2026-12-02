@@ -161,7 +161,7 @@ export function GlobalSearch({ onPick }: { onPick: (result: Result) => void }) {
         aria-controls={`${id}-list`}
         aria-activedescendant={activeId}
         aria-autocomplete="list"
-        placeholder={SEARCH_LABEL}
+        placeholder="Search by segment, site, customer or core"
         className="field pl-9"
         value={search.query}
         onChange={(event) => search.type(event.target.value)}

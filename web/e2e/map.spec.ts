@@ -79,7 +79,7 @@ test("map loads with no request leaving the app origin; chips, sites, layers and
   await expect(map(page).getByRole("button", { name: /DEV Penang Tower/ }).first()).toBeVisible();
   await expect(chip(page, FAR)).toHaveText(/^(\d+|–)$/); // the free-core number only, no icon
   await expect(chips(page).locator("svg")).toHaveCount(0);
-  await expect(page.getByTestId("map-not-drawn")).toContainText("2 segments not on the map (no coordinates)");
+  await expect(page.getByTestId("map-not-drawn")).toHaveCount(0);
   // Region, Layers and the key live at the foot of the Site A to B panel, not on the map.
   await expect(map(page).getByRole("button", { name: "Layers" })).toHaveCount(0);
   await expect(map(page).getByLabel("Region")).toHaveCount(0);

@@ -3,21 +3,6 @@ import { api } from "@/api/client";
 import { fitView, MALAYSIA, type Camera, type Size } from "@/lib/mapGeometry";
 import type { KmzElements } from "@/lib/kmzLayers";
 import type { MapData, SegmentFeature, SiteFeature } from "@/lib/mapLayers";
-import { ignoreFailure } from "@/lib/utils";
-
-export function useFullscreen(box: React.RefObject<HTMLDivElement | null>) {
-  const [full, setFull] = useState(false);
-  useEffect(() => {
-    const onChange = () => setFull(document.fullscreenElement === box.current);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, [box]);
-  const toggleFull = () => {
-    const request = full ? document.exitFullscreen() : box.current!.requestFullscreen();
-    request.catch(ignoreFailure);
-  };
-  return { full, toggleFull };
-}
 
 export function useMapData(version: number) {
   const [segments, setSegments] = useState<MapData<SegmentFeature> | null>(null);

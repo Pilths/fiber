@@ -248,7 +248,6 @@ export function EditSiteDialog({ siteId, onClose, onSaved }: {
           <EditHistory rows={site.history} />
         </form>
       )}
-      {site && <MapElements owner={{ kind: "site", id: siteId, name: site.name }} onError={edit.setError} />}
     </Dialog>
   );
 }

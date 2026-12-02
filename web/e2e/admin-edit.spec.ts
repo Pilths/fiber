@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { buildPortLabel, parsePortLabel, portLines, type PortKind } from "../src/lib/portLabel";
-import { openCore, pickSegment, signIn } from "./helpers";
+import { editSegment, openCore, pickSegment, signIn } from "./helpers";
 
 // Session 8: core detail drawer, admin edits (TEST-011) and reservation history (TEST-021).
 // Every edit here is reversed in the same test; nothing is deleted, so the history rows stay.
@@ -14,7 +14,6 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const pick = (page: Page, name: RegExp) => pickSegment(page, name);
 const drawer = (page: Page) => page.getByRole("dialog", { name: /^Core \d+ on / });
 const coreBtn = (page: Page, n: number) => page.getByRole("button", { name: `Core ${n} details`, exact: true });
-const editSegment = (page: Page) => page.getByTestId("segment-actions").getByRole("button", { name: "Edit segment" });
 const coresTable = (page: Page) => page.getByRole("table", { name: /^Cores of / });
 
 test("core drawer: opens from a taken core with history, no Keep while not stale, Esc returns focus", async ({ page }) => {
@@ -50,7 +49,7 @@ test("planner sees no Keep on others' cores and no edit buttons", async ({ page 
   await expect(d.getByRole("button", { name: "Keep" })).toHaveCount(0);
   await expect(d.getByRole("button", { name: /Request release/ })).toHaveCount(0);
   await d.getByRole("button", { name: "Close core detail" }).click();
-  await expect(page.getByRole("button", { name: "Edit segment" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Edit segment/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Edit site/ })).toHaveCount(0);
 });
 
@@ -79,7 +78,7 @@ test("admin edits segment distance with remarks; the diagram follows; then rever
   await expect(km).toContainText("18.2 km");
 
   const edit = async (value: string) => {
-    await editSegment(page).click();
+    await editSegment(page, CJBJ);
     const dlg = page.getByRole("dialog", { name: /^Edit segment/ });
     await dlg.getByLabel("Distance (km)").fill(value);
     return dlg;
@@ -89,27 +88,29 @@ test("admin edits segment distance with remarks; the diagram follows; then rever
   await page.screenshot({ path: "e2e/screenshots/edit-segment.png" });
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
+  await pick(page, CJBJ);
   await expect(km).toContainText("18.3 km");
 
   dlg = await edit("18.2");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
+  await pick(page, CJBJ);
   await expect(km).toContainText("18.2 km");
-  await editSegment(page).click();
+  await editSegment(page, CJBJ);
   await page.getByRole("dialog", { name: /^Edit segment/ }).getByText(/^History/).click();
   await expect(page.getByTestId("edit-history").getByRole("listitem").first()).toContainText("Distance (km): 18.3");
 });
 
 test("lowering the verified core count below taken cores is refused in plain words", async ({ page }) => {
   await signIn(page, "admin1");
-  await pick(page, KLCJ);
-  await editSegment(page).click();
+  await editSegment(page, KLCJ);
   const dlg = page.getByRole("dialog", { name: /^Edit segment/ });
   await dlg.getByLabel("Registered cores").fill("1");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg.getByRole("alert"))
     .toContainText(/^Cores 2, .* are allocated or have history and cannot be removed/);
   await dlg.getByRole("button", { name: "Cancel" }).click();
+  await pick(page, KLCJ);
   const n = await coresTable(page).getByTestId("core-group").evaluateAll((groups) => {
     const statusGroups = groups.filter((group) => group.getAttribute("data-status") !== "Unassigned");
     const counts = statusGroups.map((group) => {
@@ -167,7 +168,7 @@ async function setFirstPort(page: Page, n: number, value: string): Promise<strin
 const PASTE_BOX = "DEV Kuala Lumpur DC end";
 
 async function openPastePorts(page: Page): Promise<Locator> {
-  await editSegment(page).click();
+  await editSegment(page, KLBJ);
   const edit = page.getByRole("dialog", { name: /^Edit segment/ });
   await edit.getByRole("button", { name: "Paste ports" }).click();
   return page.getByRole("dialog", { name: /^Paste ports/ });
@@ -219,6 +220,7 @@ test("paste ports: preview shows New rows, apply writes the ports, then the old 
   await paste.getByRole("button", { name: "Apply 2 cores" }).click();
   await expect(paste).toBeHidden();
   await expect(page.getByRole("dialog", { name: /^Edit segment/ })).toBeHidden();
+  await pick(page, KLBJ);
   await openCore(page, 20);
   await expect(drawer(page)).toContainText("ODF901-P20 to");
   await drawer(page).getByRole("button", { name: "Close core detail" }).click();
@@ -356,17 +358,16 @@ test("one Unassigned row per reservation; admin assign dialog limits the choice"
   expect((posted as { cores: number[] }).cores).toHaveLength(remaining);
 });
 
-test("Upload > Sites lists State and City", async ({ page }) => {
+test("Upload > Sites lists Location", async ({ page }) => {
   await signIn(page, "admin1");
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Upload" }).click();
   await page.getByRole("tab", { name: /^Sites/ }).click();
   const table = page.getByRole("table", { name: "Sites" });
-  for (const column of ["Name", "Type", "State", "City", "Lat", "Long", "Segments"]) {
+  for (const column of ["Name", "Type", "Location", "Lat", "Long", "Segments"]) {
     await expect(table.getByRole("columnheader", { name: column })).toBeVisible();
   }
   const row = table.getByRole("row").filter({ hasText: "DEV Cyberjaya DC" }).first();
-  await expect(row).toContainText("Selangor");
-  await expect(row).toContainText("Cyberjaya");
+  await expect(row).toContainText("Cyberjaya, Selangor");
 });
 
 test("a port change on a held core asks for remarks; an Available core does not", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { pickSegment, signIn } from "./helpers";
+import { editSegment, pickSegment, signIn } from "./helpers";
 import { zip } from "./xlsx";
 
 // Edit segment "Map elements". Each run adds a new folder with a fresh name and leaves it hidden, so repeated runs
@@ -20,8 +20,7 @@ const POLE = "<Placemark><name>Pole 1</name><Point><coordinates>101.687,3.141,0<
 
 test("Edit segment: add a folder from KMZ, hide and show it", async ({ page }) => {
   await signIn(page, "admin1");
-  await pickSegment(page, KLCJ);
-  await page.getByTestId("segment-actions").getByRole("button", { name: "Edit segment" }).click();
+  await editSegment(page, KLCJ);
   const dialog = page.getByRole("dialog", { name: /^Edit segment/ });
 
   await dialog.getByRole("button", { name: "Add from KMZ" }).click();

@@ -108,3 +108,16 @@ export async function openCore(page: Page, number: number) {
   const one = table.getByRole("button", { name: `Core ${number} details`, exact: true });
   await one.click();
 }
+
+// Admin: open the Edit segment box from the Upload tab's Segments list (the only place it lives).
+export async function editSegment(page: Page, name: RegExp | string) {
+  const response = await page.request.get("/api/segments");
+  const segments: { site_a: string; site_b: string }[] = await response.json();
+  const pattern = typeof name === "string" ? new RegExp(name) : name;
+  const full = segments.map((segment) => `${segment.site_a} - ${segment.site_b}`).find((each) => pattern.test(each));
+  expect(full, `segment ${name}`).toBeTruthy();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Upload", exact: true }).click();
+  await page.getByRole("tab", { name: "Segments" }).click();
+  await page.getByLabel("Search segments").fill(full!);
+  await page.getByRole("button", { name: `Edit segment ${full}`, exact: true }).click();
+}

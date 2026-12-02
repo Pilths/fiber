@@ -60,9 +60,6 @@ function SegmentActions({ inventory, detail, admin }: Omit<SegmentPanelProps, "m
           Restore
         </button>
       )}
-      {admin && (
-        <button type="button" className="btn" onClick={() => admin.onEditSegment()}>Edit segment</button>
-      )}
     </div>
   );
 }

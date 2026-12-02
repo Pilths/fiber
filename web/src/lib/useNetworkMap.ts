@@ -10,7 +10,7 @@ import {
   type Point,
 } from "@/lib/mapGeometry";
 import { addKmzLayers, showKmzElements, type KmzTip } from "@/lib/kmzLayers";
-import { useFullscreen, useMapData, useMapSize } from "@/lib/mapHooks";
+import { useMapData, useMapSize } from "@/lib/mapHooks";
 import {
   ALL_ROUTES,
   ALL_SITES,
@@ -64,7 +64,6 @@ export function useNetworkMap(options: NetworkMapOptions) {
   const [siteLayers, setSiteLayers] = useState<SiteLayers>(ALL_SITES);
   const [kmzOn, setKmzOn] = useState(true);
   const [kmzTip, setKmzTip] = useState<KmzTip | null>(null);
-  const fullscreen = useFullscreen(box);
   const data = useMapData(version);
   const size = useMapSize(box, setCamera, enabled);
 
@@ -276,7 +275,6 @@ export function useNetworkMap(options: NetworkMapOptions) {
     kmzOn,
     setKmzOn,
     kmzTip,
-    ...fullscreen,
     zoomBy,
     zoomAt,
     fitSelection,

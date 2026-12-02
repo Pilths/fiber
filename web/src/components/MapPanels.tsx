@@ -1,9 +1,8 @@
 import type { ReactNode } from "react";
-import { plural } from "@/lib/format";
 import { ROUTE_LAYERS, SITE_LAYERS, trunkRoutesOf } from "@/lib/mapLayers";
 import type { NetworkMapState } from "@/lib/useNetworkMap";
 
-// The network map's toolbar and not-drawn list, and the map filters shown at the foot of the Site A to B panel.
+// The network map's toolbar, and the map filters shown at the foot of the Site A to B panel.
 
 // Compact on purpose: at 1280x720 the route options above still get room for one row.
 const FILTERS_CLASS =
@@ -104,8 +103,6 @@ export function MapFilterPanel({ state, region }: { state: NetworkMapState; regi
 }
 
 export function MapControls({ state, tools }: { state: NetworkMapState; tools?: ReactNode }) {
-  const full = state.full;
-  const fullIcon = full ? "M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" : "M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4";
   // The toolbar spans the map's width so the controls wrap onto a second row instead of running past the right
   // edge; the gaps between them let clicks through to the map.
   return (
@@ -113,36 +110,12 @@ export function MapControls({ state, tools }: { state: NetworkMapState; tools?: 
       *:pointer-events-auto">
       <div className="flex" role="group" aria-label="Zoom">
         <button type="button" className="mbtn w-[34px] justify-center rounded-r-none! px-0! text-base"
-          aria-label="Zoom in" onClick={() => state.zoomBy(1)}>+</button>
-        <button type="button" className="mbtn -ml-px w-[34px] justify-center rounded-l-none! px-0! text-base"
           aria-label="Zoom out" onClick={() => state.zoomBy(-1)}>&minus;</button>
+        <button type="button" className="mbtn -ml-px w-[34px] justify-center rounded-l-none! px-0! text-base"
+          aria-label="Zoom in" onClick={() => state.zoomBy(1)}>+</button>
       </div>
       <button type="button" className="mbtn" onClick={state.fitSelection}>Fit selection</button>
-      {document.fullscreenEnabled && (
-        <button type="button" className="mbtn" aria-pressed={full} onClick={state.toggleFull}>
-          <svg className="ni" viewBox="0 0 16 16" aria-hidden="true"><path d={fullIcon} /></svg>
-          {full ? "Exit full screen" : "Full screen"}
-        </button>
-      )}
       {tools}
     </div>
-  );
-}
-
-export function NotDrawn({ items }: { items: { name: string; reason: string }[] }) {
-  if (items.length === 0) {
-    return null;
-  }
-  return (
-    <details className="mt-2 text-xs text-muted-foreground" data-testid="map-not-drawn">
-      <summary className="cursor-pointer">
-        {plural(items.length, "segment")} not on the map (no coordinates)
-      </summary>
-      <ul className="mt-1 list-disc pl-5">
-        {items.map((item) => (
-          <li key={item.name}><b className="font-semibold text-foreground">{item.name}</b>: {item.reason}</li>
-        ))}
-      </ul>
-    </details>
   );
 }

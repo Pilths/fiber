@@ -4,7 +4,7 @@ import type { SegmentProps } from "@/lib/mapLayers";
 import { siteLayout } from "@/lib/siteLayout";
 import type { Basemap, NetworkMapState } from "@/lib/useNetworkMap";
 import { MapLines, SegmentChip, type ChipUsage } from "@/components/MapOverlay";
-import { MapControls, NotDrawn } from "@/components/MapPanels";
+import { MapControls } from "@/components/MapPanels";
 import { SiteMarkers } from "@/components/MapSites";
 import { requestName, type CustomerHighlight } from "@/lib/useCustomerHighlight";
 
@@ -108,7 +108,7 @@ export function NetworkMap(props: NetworkMapProps) {
         Chips show free to reserve. Tab to a chip and press Enter to select; Esc clears the selection.
       </p>
       <div ref={box} data-testid="network-map" data-mode={mapMode(state.base)}
-        className={`relative flex-1 overflow-hidden bg-map select-none ${state.full ? "" : FRAMED_CLASS}`}
+        className={`relative flex-1 overflow-hidden bg-map select-none ${FRAMED_CLASS}`}
         onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} {...emptyClick}>
         {/* inline style: MapLibre's CSS sets position: relative */}
@@ -135,7 +135,6 @@ export function NetworkMap(props: NetworkMapProps) {
         <MapControls state={state} tools={tools} />
         {note && <p role="status" data-testid="map-note" className={NOTE_CLASS}>{note}</p>}
       </div>
-      {state.data.segments && <NotDrawn items={state.data.segments.not_drawn} />}
     </div>
   );
 }

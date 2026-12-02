@@ -25,7 +25,7 @@ test("KMZ routes card: upload one route, Remove with Undo, Remove and wait", asy
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Upload" }).click();
   await page.getByLabel("Search segments").fill("Klang Hut");
   const row = page.getByRole("row", { name: new RegExp(SEGMENT) });
-  const count = row.getByRole("cell").nth(7);
+  const count = row.getByRole("cell").nth(6);
   await row.getByRole("button", { name: /Open or close/ }).click();
 
   const card = page.getByTestId("kmz-routes-card");
@@ -59,5 +59,5 @@ test("KMZ routes card: upload one route, Remove with Undo, Remove and wait", asy
   await stored.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(stored).toContainText("removed");
   await expect(stored).toHaveCount(0, { timeout: 8000 });
-  await expect(count).toHaveText("-");
+  await expect(count).toHaveText("None");
 });

@@ -301,3 +301,28 @@ def segment_kml(db: Session, segment_id: int) -> tuple[str, str] | None:
         + "</Document></kml>"
     )
     return name, kml
+
+
+def _route_ends(parts: list[tuple[str, str]]) -> str:
+    """'START - END' of a chain of segments, following the chain, not each segment's stored A/B order."""
+    pairs = [name.split(" - ") for name, _ in parts]
+    start = next((site for site in pairs[0] if site not in pairs[1]), pairs[0][0])
+    here = start
+    for pair in pairs:
+        here = pair[1] if pair[0] == here else pair[0]
+    return f"{start} - {here}"
+
+
+def route_kml(db: Session, segment_ids: list[int]) -> tuple[str, str] | None:
+    """(file name, KML text) of a whole route: each segment's KML merged in order; None when none can be drawn."""
+    parts = [found for found in (segment_kml(db, sid) for sid in segment_ids) if found is not None]
+    if not parts:
+        return None
+    name = parts[0][0] if len(parts) == 1 else _route_ends(parts)
+    body = ""
+    for _, kml in parts:
+        # drop the per-segment header and footer; keep styles and placemarks (style ids repeat harmlessly)
+        body += kml.split("</name>", 1)[1].rsplit("</Document>", 1)[0]
+    merged = ('<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
+              f"<name>{escape(name)}</name>{body}</Document></kml>")
+    return name, merged

@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { pickSegment, signIn } from "./helpers";
+import { editSegment, pickSegment, signIn } from "./helpers";
 
 // Fiber cut (a segment state) on the segment diagram. Responses are mocked, so dev data never changes.
 const KLBJ = /^DEV Kuala Lumpur DC - DEV Bukit Jalil TOC/;
@@ -82,8 +82,7 @@ test("Edit segment: ticking Fiber cut sends fiber_cut true with the remarks", as
     return route.fulfill({ json: {} });
   });
   await signIn(page, "admin1");
-  await pick(page);
-  await actions(page).getByRole("button", { name: "Edit segment" }).click();
+  await editSegment(page, KLBJ);
   const dlg = page.getByRole("dialog", { name: /^Edit segment/ });
   const box = dlg.getByRole("checkbox", { name: /Fiber cut/ });
   await expect(box).not.toBeChecked();
