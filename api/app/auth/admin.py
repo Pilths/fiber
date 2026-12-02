@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.errors import NotFound, Conflict, Invalid
 from app.auth.deps import DB, Admin, CurrentUser, require_admin
-from app.auth.router import ph, temp_password
+from app.auth.router import MIN_PASSWORD, ph, temp_password
 from app.auth.users import UsernameTaken, create_user_account, log_user_edit
 
 router = APIRouter(prefix="/api/admin/users", dependencies=[Depends(require_admin)])
@@ -27,6 +27,7 @@ class UserOut(BaseModel):
 class UserCreate(BaseModel):
     username: str
     role: Literal["planner", "admin"]
+    password: str
     display_name: str | None = None
     remarks: str = ""
 
@@ -66,19 +67,20 @@ def list_users(db: DB) -> list[UserOut]:
 
 
 @router.post("", status_code=201)
-def create_user(db: DB, admin: Admin, body: UserCreate) -> UserWithPassword:
+def create_user(db: DB, admin: Admin, body: UserCreate) -> UserOut:
     username = body.username.strip()
     if not username:
         raise Invalid("Username is required")
-    password = temp_password()
+    if len(body.password) < MIN_PASSWORD:
+        raise Invalid(f"Password must be at least {MIN_PASSWORD} characters")
     display_name = (body.display_name or username).strip()
     try:
-        user_id = create_user_account(db, username, display_name, body.role, password, must_change_password=True)
+        user_id = create_user_account(db, username, display_name, body.role, body.password, must_change_password=False)
     except UsernameTaken as error:
         raise Conflict("Username already exists") from error
     _log(db, admin, user_id, "account", None, f"created as {body.role}", body.remarks)
     db.commit()
-    return UserWithPassword(**_get(db, user_id), temporary_password=password)
+    return UserOut(**_get(db, user_id))
 
 
 @router.post("/{user_id}/reset-password")

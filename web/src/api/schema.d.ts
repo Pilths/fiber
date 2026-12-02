@@ -3124,6 +3124,8 @@ export interface components {
              * @enum {string}
              */
             role: "planner" | "admin";
+            /** Password */
+            password: string;
             /** Display Name */
             display_name?: string | null;
             /**
@@ -3593,7 +3595,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserWithPassword"];
+                    "application/json": components["schemas"]["UserOut"];
                 };
             };
             /** @description Validation Error */

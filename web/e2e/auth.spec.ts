@@ -50,16 +50,18 @@ test("new user: temporary password, forced change, deactivate blocks, activate r
   await admin.getByRole("button", { name: "Add user" }).click();
   const form = admin.getByRole("form", { name: "Add user" });
   await form.getByLabel("Username").fill("admin1");
+  await form.getByLabel("Password").fill(`${DEV_PASSWORD}-first`);
   await form.getByRole("button", { name: "Create" }).click();
   await expect(form.getByRole("alert")).toContainText("Username already exists");
   await form.getByLabel("Username").fill(name);
   await form.getByLabel("Display name").fill("E2E Planner");
   await form.getByLabel("Remarks (optional)").fill("e2e test");
+  await form.getByLabel("Password").fill(`${DEV_PASSWORD}-first`);
   await form.getByRole("button", { name: "Create" }).click();
+  await userRow(admin, name).getByRole("button", { name: /^Reset password/ }).click();
   const box = admin.getByRole("region", { name: "Temporary password" });
   await expect(box).toContainText("Shown once. Give it to the user; they must change it at first sign-in.");
   const temp = (await box.getByTestId("temp-password").textContent())!.trim();
-  await expect(userRow(admin, name)).toContainText("Must change password");
   await shot(admin, "users");
 
   // The new user is forced to change the password and cannot reach the app first.

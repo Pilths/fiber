@@ -105,17 +105,19 @@ def admin(client, db):
     return aid
 
 
-def test_admin_creates_user_with_one_time_password(client, db, admin):
-    r = client.post("/api/admin/users", json={"username": "kim", "role": "planner"})
+def test_admin_creates_user_with_chosen_password(client, db, admin):
+    r = client.post("/api/admin/users", json={"username": "kim", "role": "planner", "password": "kim-pass-1"})
     assert r.status_code == 201
     u = r.json()
-    assert u["must_change_password"] is True and u["temporary_password"]
+    assert u["must_change_password"] is False and "password" not in u
     assert "temporary_password" not in client.get("/api/admin/users").text
-    assert client.post("/api/admin/users", json={"username": "kim", "role": "planner"}).status_code == 409
+    dup = {"username": "kim", "role": "planner", "password": "kim-pass-1"}
+    assert client.post("/api/admin/users", json=dup).status_code == 409
+    assert client.post("/api/admin/users", json={**dup, "username": "lee", "password": "short"}).status_code == 422
     assert db.execute(text("SELECT user_id FROM data_edits WHERE entity = 'user' AND entity_id = :i"),
                       {"i": u["id"]}).scalar_one() == admin
     client.cookies.clear()
-    assert login(client, "kim", u["temporary_password"]).json()["must_change_password"] is True
+    assert login(client, "kim", "kim-pass-1").json()["must_change_password"] is False
 
 
 def test_reset_password_and_deactivate_delete_sessions(client, db, admin):
