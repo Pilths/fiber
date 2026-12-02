@@ -9,16 +9,14 @@ export type KmzGroup = components["schemas"]["KmzGroupOut"];
 export type Target = KmzGroup["default_target"];
 export type ColourMode = "theme" | "kmz";
 export type Named = { id: number; name: string };
-export type TargetLists = { segment: Named[]; site: Named[]; cluster: Named[] };
+export type TargetLists = { segment: Named[]; site: Named[] };
 
-// What the admin chose for one folder. `pick` is the typed segment, site or cluster name; a cluster name that is
-// not in the list is a new cluster.
+// What the admin chose for one folder. `pick` is the typed segment or site name.
 export type GroupChoice = {
   included: boolean;
   target: Target;
   pick: string;
   colourMode: ColourMode;
-  members: number[];
 };
 
 type MapSites = { features: { properties: { site_id: number; name: string } }[] };
@@ -36,11 +34,7 @@ export function pickedId(choice: GroupChoice, lists: TargetLists | null): number
   return found?.id ?? null;
 }
 
-export function isNewCluster(choice: GroupChoice, lists: TargetLists | null): boolean {
-  return choice.target === "cluster" && choice.pick.trim() !== "" && pickedId(choice, lists) == null;
-}
-
-// A ticked row needs a target: a segment or site from the list, or any cluster name.
+// A ticked row needs a target: a segment or site from the list.
 export function needsTarget(choice: GroupChoice, lists: TargetLists | null): boolean {
   if (!choice.included) {
     return false;
@@ -48,13 +42,10 @@ export function needsTarget(choice: GroupChoice, lists: TargetLists | null): boo
   if (choice.target === "skip") {
     return true;
   }
-  if (choice.target === "cluster") {
-    return choice.pick.trim() === "";
-  }
   return pickedId(choice, lists) == null;
 }
 
-// The default: the backend's target (a site or cluster with the folder's name), ticked unless it is Skip.
+// The default: the backend's target (a site with the folder's name), ticked unless it is Skip.
 function defaultChoice(group: KmzGroup): GroupChoice {
   let pick = "";
   if (group.default_target !== "skip") {
@@ -65,30 +56,19 @@ function defaultChoice(group: KmzGroup): GroupChoice {
     target: group.default_target,
     pick,
     colourMode: "theme",
-    members: group.member_site_ids,
   };
 }
 
-// Text in the picker after switching target: a new cluster starts with the folder name.
-export function pickFor(target: Target, group: KmzGroup): string {
-  if (target === "cluster") {
-    return group.name;
-  }
-  return "";
-}
-
 export async function loadTargetLists(): Promise<TargetLists> {
-  const [segments, sites, clusters] = await Promise.all([
+  const [segments, sites] = await Promise.all([
     api.get("/api/segments"),
     api.get("/api/map/sites"),
-    api.get("/api/admin/kmz/clusters"),
   ]);
   // ponytail: /api/map/sites leaves out sites with no point; a site picker over every site needs its own list.
   const siteFeatures = (sites as unknown as MapSites).features;
   return {
     segment: segments.map((segment) => ({ id: segment.id, name: segmentName(segment) })),
     site: siteFeatures.map((feature) => ({ id: feature.properties.site_id, name: feature.properties.name })),
-    cluster: clusters,
   };
 }
 
@@ -164,13 +144,13 @@ export type FixedTarget = { kind: "segment" | "site"; id: number; name: string }
 
 // The only list entry is the fixed target, so each ticked folder resolves to it by name.
 function fixedLists(fixed: FixedTarget): TargetLists {
-  const lists: TargetLists = { segment: [], site: [], cluster: [] };
+  const lists: TargetLists = { segment: [], site: [] };
   lists[fixed.kind] = [{ id: fixed.id, name: fixed.name }];
   return lists;
 }
 
 function fixedChoice(fixed: FixedTarget): GroupChoice {
-  return { included: true, target: fixed.kind, pick: fixed.name, colourMode: "theme", members: [] };
+  return { included: true, target: fixed.kind, pick: fixed.name, colourMode: "theme" };
 }
 
 // Pick file -> folder tree -> preview -> apply. State and actions live here so the screen parts stay plain.
@@ -283,22 +263,11 @@ export function useKmzUpload(fixed?: FixedTarget) {
     route_segment_ids: [...routeIds],
     groups: chosenGroups.map(([key, choice]) => {
       const targetId = pickedId(choice, lists);
-      const newCluster = isNewCluster(choice, lists);
-      let members: number[] = [];
-      if (newCluster) {
-        members = choice.members;
-      }
-      let newClusterName = null;
-      if (newCluster) {
-        newClusterName = choice.pick.trim();
-      }
       return {
         key,
         target: choice.target,
         target_id: targetId,
-        new_cluster_name: newClusterName,
         colour_mode: choice.colourMode,
-        member_site_ids: members,
       };
     }),
   });

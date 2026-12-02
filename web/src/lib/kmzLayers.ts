@@ -1,4 +1,4 @@
-import type { FeatureCollection, Geometry, Point } from "geojson";
+import type { FeatureCollection, Geometry } from "geojson";
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap } from "maplibre-gl";
 
 // Saved KMZ elements (GET /api/map/kmz-elements) as MapLibre layers. They sit on the GL map, so the SVG overlay
@@ -23,17 +23,13 @@ export type KmzElementProps = {
   group_name: string;
   colour_mode: "theme" | "kmz";
   kmz_style: KmzStyle;
-  target: "segment" | "site" | "cluster";
-  cluster_name: string | null;
-  label_point: [number, number] | null;
+  target: "segment" | "site";
 };
 export type KmzElements = FeatureCollection<Geometry, KmzElementProps>;
 export type KmzTip = { x: number; y: number; name: string; group: string };
 
 const SOURCE = "kmz";
-const LABEL_SOURCE = "kmz-labels";
 const HOVER_LAYERS = ["kmz-fill", "kmz-solid", "kmz-dashed", "kmz-points"];
-const ALL_LAYERS = [...HOVER_LAYERS, "kmz-labels"];
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 // Theme look: a quiet grey that does not compete with the route-type colours.
@@ -87,26 +83,12 @@ function drawnData(elements: KmzElements): FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
-// One label per cluster area, at a point inside it (label_point from the API).
-function labelData(elements: KmzElements): FeatureCollection<Point> {
-  const features = [];
-  for (const feature of elements.features) {
-    const { label_point, cluster_name } = feature.properties;
-    if (label_point && cluster_name) {
-      const geometry: Point = { type: "Point", coordinates: label_point };
-      features.push({ type: "Feature" as const, geometry, properties: { cluster_name } });
-    }
-  }
-  return { type: "FeatureCollection", features };
-}
-
 const isKind = (kind: string): ExpressionSpecification => ["==", ["get", "kind"], kind];
 const isMode = (mode: string): ExpressionSpecification => ["==", ["get", "colour_mode"], mode];
 
-// Adds the (empty) sources and layers once the style has loaded; glyphs: the label fonts are installed.
-export function addKmzLayers(map: MlMap, glyphs: boolean, onHover: (tip: KmzTip | null) => void) {
+// Adds the (empty) source and layers once the style has loaded.
+export function addKmzLayers(map: MlMap, onHover: (tip: KmzTip | null) => void) {
   map.addSource(SOURCE, { type: "geojson", data: EMPTY });
-  map.addSource(LABEL_SOURCE, { type: "geojson", data: EMPTY });
   map.addLayer({
     id: "kmz-fill", type: "fill", source: SOURCE, filter: isKind("area"),
     paint: { "fill-color": ["get", "fill_colour"], "fill-opacity": ["get", "fill_opacity"] },
@@ -140,13 +122,6 @@ export function addKmzLayers(map: MlMap, glyphs: boolean, onHover: (tip: KmzTip 
       "circle-stroke-width": 1.5,
     },
   });
-  if (glyphs) {
-    map.addLayer({
-      id: "kmz-labels", type: "symbol", source: LABEL_SOURCE,
-      layout: { "text-field": ["get", "cluster_name"], "text-font": ["Noto Sans Regular"], "text-size": 12 },
-      paint: { "text-color": "#3d4046", "text-halo-color": "#fff", "text-halo-width": 1.4 },
-    });
-  }
   map.on("mousemove", HOVER_LAYERS, (event) => {
     const props = event.features?.[0]?.properties as KmzElementProps | undefined;
     if (!props) {
@@ -162,16 +137,14 @@ export function addKmzLayers(map: MlMap, glyphs: boolean, onHover: (tip: KmzTip 
 // Fills the layers added by addKmzLayers and shows or hides them; does nothing before they exist.
 export function showKmzElements(map: MlMap, elements: KmzElements | null, on: boolean) {
   const source = map.getSource<GeoJSONSource>(SOURCE);
-  const labels = map.getSource<GeoJSONSource>(LABEL_SOURCE);
-  if (!source || !labels) {
+  if (!source) {
     return;
   }
   const empty: KmzElements = { type: "FeatureCollection", features: [] };
   const shown = elements ?? empty;
   source.setData(drawnData(shown));
-  labels.setData(labelData(shown));
   const visibility = on ? "visible" : "none";
-  for (const id of ALL_LAYERS) {
+  for (const id of HOVER_LAYERS) {
     if (map.getLayer(id)) {
       map.setLayoutProperty(id, "visibility", visibility);
     }

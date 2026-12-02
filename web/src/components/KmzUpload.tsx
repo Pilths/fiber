@@ -139,7 +139,6 @@ function Result({ upload }: { upload: Upload }) {
     <Note tone="green" title="KMZ applied">
       <p>{plural(result.shaped, "segment line")} drawn on the map.</p>
       {result.groups_saved > 0 && <p>{plural(result.groups_saved, "folder")} saved.</p>}
-      {result.clusters_created > 0 && <p>{plural(result.clusters_created, "cluster")} created.</p>}
     </Note>
   );
 }

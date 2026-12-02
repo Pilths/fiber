@@ -758,7 +758,7 @@ def apply_upload(
     route_line_choices: list[dict] | None = None,
 ) -> dict:
     """Save the previewed route lines (all, or only `route_segment_ids`) and the groups the admin chose.
-    Returns {"shaped": n, "groups_saved": n, "clusters_created": n}."""
+    Returns {"shaped": n, "groups_saved": n, "route_lines_saved": n}."""
     upload = lock_staged_upload(db, upload_id, "kmz", "Already applied or discarded")
     summary = upload["summary"]
     choices = group_choices or []
@@ -780,9 +780,8 @@ def apply_upload(
             continue
         save_shape_logged(db, admin_id, upload_id, segment, item["coords"])
         saved += 1
-    groups_saved, clusters_created = kmz_groups.save_groups(db, admin_id, upload_id, chosen_groups)
+    groups_saved = kmz_groups.save_groups(db, admin_id, upload_id, chosen_groups)
     lines_saved = kmz_route_lines.save_route_lines(db, admin_id, upload_id, chosen_lines)
     finish_upload(db, upload_id)
     db.commit()
-    return {"shaped": saved, "groups_saved": groups_saved, "clusters_created": clusters_created,
-            "route_lines_saved": lines_saved}
+    return {"shaped": saved, "groups_saved": groups_saved, "route_lines_saved": lines_saved}

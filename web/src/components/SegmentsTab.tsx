@@ -108,7 +108,7 @@ export function SegmentsTab({ list, sites, onAdd, onEdit }: Props) {
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">Open</span></th>
-            <th scope="col">Segment</th><th scope="col">Type</th><th scope="col">Route</th><th scope="col">Cluster</th>
+            <th scope="col">Segment</th><th scope="col">Type</th><th scope="col">Route</th><th scope="col">Section</th>
             <th scope="col">Distance (km)</th><th scope="col">Registered cores</th><th scope="col">Total cores</th>
             <th scope="col">KMZ routes</th><th scope="col"><span className="sr-only">Edit</span></th>
           </tr>

@@ -6,9 +6,9 @@ import { useMapGroups, type GroupPatch, type MapGroup } from "@/lib/useKmzEdit";
 import { loadTargetLists, type FixedTarget, type TargetLists } from "@/lib/useKmzUpload";
 
 type MoveKind = keyof TargetLists;
-const MOVE_KINDS: [MoveKind, string][] = [["segment", "Segment"], ["site", "Site"], ["cluster", "Cluster"]];
+const MOVE_KINDS: [MoveKind, string][] = [["segment", "Segment"], ["site", "Site"]];
 
-// Move a group to another segment, site or cluster, picked by name from the list.
+// Move a group to another segment or site, picked by name from the list.
 function MoveRow({ group, onMove, onError }: {
   group: MapGroup; onMove: (body: GroupPatch) => void; onError: (message: string | null) => void;
 }) {

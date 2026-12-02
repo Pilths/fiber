@@ -81,6 +81,27 @@ test("Customer hotspots lists customers by region with totals", async ({ page })
   await expect(card.locator("tfoot td").nth(-2)).toHaveText(String(sum));
 });
 
+test("Hotspots: header, rows and Total row share column edges; numbers are centred", async ({ page }) => {
+  await openDashboard(page);
+  const card = page.getByRole("region", { name: "Customer hotspots" });
+  await card.locator("tbody tr").first().waitFor();
+  const edges = (selector: string) => card.locator(selector).evaluateAll((cells) => cells.map((cell) => {
+    const box = cell.getBoundingClientRect();
+    return [Math.round(box.left), Math.round(box.width)];
+  }));
+  const head = await edges("thead th");
+  expect(await edges("tbody tr:first-child > *")).toEqual(head);
+  expect(await edges("tfoot tr > *")).toEqual(head);
+  const numbers = head.slice(1);
+  expect(new Set(numbers.map(([, width]) => width)).size).toBe(1);
+  expect(head[0][1]).toBeGreaterThanOrEqual(160);
+  for (const selector of ["thead th", "tfoot tr > *"]) {
+    for (const align of await card.locator(selector).evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).textAlign))) {
+      expect(["left", "start", "center"]).toContain(align);
+    }
+  }
+});
+
 test("Hotspot cells are plum, darker for bigger counts, and every number reads at 4.5:1", async ({ page }) => {
   await openDashboard(page);
   const card = page.getByRole("region", { name: "Customer hotspots" });

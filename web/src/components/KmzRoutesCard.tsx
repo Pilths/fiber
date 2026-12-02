@@ -7,15 +7,6 @@ type Routes = ReturnType<typeof useSegmentRoutes>;
 
 function Actions({ route, routes }: { route: StoredRoute; routes: Routes }) {
   const state = routes.states[route.id] ?? "active";
-  if (state === "removing") {
-    return (
-      <span className="flex items-center justify-center gap-3">
-        <span>Remove route?</span>
-        <button type="button" className="btn btn-sm" onClick={() => routes.remove(route.id)}>Remove</button>
-        <button type="button" className="link" onClick={() => routes.cancel(route.id)}>Cancel</button>
-      </span>
-    );
-  }
   if (state === "removed") {
     return (
       <span className="flex items-center justify-center gap-3">
@@ -29,9 +20,24 @@ function Actions({ route, routes }: { route: StoredRoute; routes: Routes }) {
       <a className="link" href={`/api/admin/kmz/groups/${route.id}/kmz`} download aria-label={`Export ${route.name}`}>
         Export
       </a>
-      <button type="button" className="link" aria-label={`Remove ${route.name}`} onClick={() => routes.ask(route.id)}>
-        Remove
-      </button>
+      <span className="relative">
+        <button type="button" className="link" aria-label={`Remove ${route.name}`} onClick={() => routes.ask(route.id)}>
+          Remove
+        </button>
+        {state === "removing" && (
+          <span
+            role="alertdialog"
+            aria-label="Remove route?"
+            className="absolute bottom-full right-0 z-10 mb-2 grid w-max gap-2 rounded-md border bg-white p-3 text-left shadow-lg"
+          >
+            <span className="font-semibold text-amber">Remove route?</span>
+            <span className="flex items-center gap-3">
+              <button type="button" className="btn btn-sm" onClick={() => routes.remove(route.id)}>Remove</button>
+              <button type="button" className="link" onClick={() => routes.cancel(route.id)}>Cancel</button>
+            </span>
+          </span>
+        )}
+      </span>
     </span>
   );
 }

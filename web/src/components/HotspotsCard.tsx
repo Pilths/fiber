@@ -4,19 +4,19 @@ import { CARD_HEIGHT, type Hotspots } from "@/lib/capacity";
 import { heatCell } from "@/lib/heat";
 import { NO_REGION } from "@/lib/status";
 
-const HEAD_CELL = "sticky top-0 z-10 bg-white h-10 text-xs font-medium whitespace-nowrap text-[var(--d-muted)]";
-const NUMBER_CELL = "pr-3 pl-1 py-2 text-right text-sm tabular-nums";
+const HEAD_CELL = "sticky top-0 z-10 bg-white h-10 text-xs font-medium leading-4 text-[var(--d-muted)]";
+const NUMBER_CELL = "px-0 py-2 text-center text-sm tabular-nums";
 const FOOT_HEIGHT = "h-10"; // the sticky Total row; opaque and above the body, nothing is padded below it
 const FOOT_CELL = `sticky bottom-0 z-10 ${FOOT_HEIGHT} border-t border-line bg-white text-sm font-semibold tabular-nums`;
 const MIN_SHADE = 0.12;
-// Region columns are equal: a quarter of what the Customer column (26%) and the two number columns leave, but never
-// narrower than "East Coast" on one line. The Customer column takes the rest. A <col> width cannot hold a max() or
-// calc(), so the table's width is measured and the widths are set in pixels. Total and Share are 72px each; on a
-// narrow card (a 1280px screen) they give up 16px each so the Customer column keeps room for a name.
-const MIN_REGION_WIDTH = 64;
-const WIDE_TABLE = 560;
-const numberWidth = (tableWidth: number) => (tableWidth >= WIDE_TABLE ? 72 : 56);
-const regionWidth = (tableWidth: number) => Math.max(MIN_REGION_WIDTH, (tableWidth * 0.74 - 2 * numberWidth(tableWidth)) / 4);
+// One <col> set shared by header, body and Total row (table-fixed). The four regions, Total and Share are six equal
+// columns; the Customer column takes the rest and keeps at least MIN_CUSTOMER_WIDTH. A <col> width cannot hold a
+// max() or calc(), so the table's width is measured and the width is set in pixels.
+const MIN_CUSTOMER_WIDTH = 160;
+const MIN_COLUMN_WIDTH = 48; // below ~64px a header such as "East Coast" wraps to two lines
+const MAX_COLUMN_WIDTH = 72;
+const columnWidth = (tableWidth: number) =>
+  Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.floor((tableWidth - MIN_CUSTOMER_WIDTH) / 6)));
 
 // t = 0.12 + 0.88 * sqrt(count / biggest): the square root spreads small counts into visibly different steps.
 const shade = (count: number, biggest: number) => MIN_SHADE + (1 - MIN_SHADE) * Math.sqrt(count / biggest);
@@ -53,10 +53,8 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
   return (
     <table ref={table} className="w-full table-fixed border-separate border-spacing-0">
       <colgroup>
-        <col />
-        {hotspots.regions.map((region) => <col key={region ?? NO_REGION} style={{ width: regionWidth(width) }} />)}
-        <col style={{ width: numberWidth(width) }} />
-        <col style={{ width: numberWidth(width) }} />
+        <col style={{ minWidth: MIN_CUSTOMER_WIDTH }} />
+        {[...hotspots.regions, "total", "share"].map((key) => <col key={key ?? NO_REGION} style={{ width: columnWidth(width) }} />)}
       </colgroup>
       <thead>
         <tr>
@@ -64,8 +62,8 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
           {hotspots.regions.map((region) => (
             <th key={region ?? NO_REGION} scope="col" className={`${HEAD_CELL} px-0 text-center ${columnClass(region)}`}>{region ?? NO_REGION}</th>
           ))}
-          <th scope="col" className={`${HEAD_CELL} pr-3 pl-1 text-right`}>Total</th>
-          <th scope="col" className={`${HEAD_CELL} pr-3 pl-1 text-right`}>Share</th>
+          <th scope="col" className={`${HEAD_CELL} px-0 text-center`}>Total</th>
+          <th scope="col" className={`${HEAD_CELL} px-0 text-center`}>Share</th>
         </tr>
       </thead>
       <tbody>
@@ -74,7 +72,7 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
           return (
             <tr key={row.customer_id} className={customerId != null && !picked ? "opacity-40" : ""}>
               <th scope="row" className="truncate p-0 text-left text-sm" title={row.name}>
-                <button type="button" aria-pressed={picked}
+                <button type="button" aria-pressed={picked} title={row.name}
                   className={`w-full cursor-pointer truncate px-2 py-2 text-left hover:underline ${picked ? "font-semibold" : "font-medium"}`}
                   onClick={() => onPick(row.customer_id)}>
                   {row.name}
@@ -87,9 +85,9 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
                 }
                 const cell = heatCell(shade(count, biggest), ramp.low, ramp.middle, ramp.high, ramp.ink);
                 return (
-                  <td key={region ?? NO_REGION} className={`px-0 py-1.5 ${columnClass(region)}`}>
+                  <td key={region ?? NO_REGION} className={`px-1 py-1.5 ${columnClass(region)}`}>
                     <div data-heat
-                      className={`mx-auto flex h-10 w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums ${picked ? "ring-2 ring-[var(--d-text)]" : ""}`}
+                      className={`mx-auto flex h-10 w-full max-w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums ${picked ? "ring-2 ring-[var(--d-text)]" : ""}`}
                       style={{ backgroundColor: cell.background, color: cell.color }}>
                       {count}
                     </div>
@@ -111,8 +109,8 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
               {count}
             </td>
           ))}
-          <td className={`${FOOT_CELL} pr-3 pl-1 text-right`}>{grandTotal}</td>
-          <td className={`${FOOT_CELL} pr-3 pl-1`} />
+          <td className={`${FOOT_CELL} px-0 text-center`}>{grandTotal}</td>
+          <td className={`${FOOT_CELL} px-0`} />
         </tr>
       </tfoot>
     </table>

@@ -814,77 +814,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/kmz/clusters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Clusters
-         * @description Cluster picker for the KMZ preview, with each cluster's active sites.
-         */
-        get: operations["clusters_api_admin_kmz_clusters_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/kmz/clusters/{cluster_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Rename Cluster */
-        patch: operations["rename_cluster_api_admin_kmz_clusters__cluster_id__patch"];
-        trace?: never;
-    };
-    "/api/admin/kmz/clusters/{cluster_id}/sites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add Cluster Site */
-        post: operations["add_cluster_site_api_admin_kmz_clusters__cluster_id__sites_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/kmz/clusters/{cluster_id}/sites/{site_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove Cluster Site */
-        delete: operations["remove_cluster_site_api_admin_kmz_clusters__cluster_id__sites__site_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/kmz/groups": {
         parameters: {
             query?: never;
@@ -2011,22 +1940,15 @@ export interface components {
              * Target
              * @enum {string}
              */
-            target: "segment" | "site" | "cluster" | "skip";
+            target: "segment" | "site" | "skip";
             /** Target Id */
             target_id?: number | null;
-            /** New Cluster Name */
-            new_cluster_name?: string | null;
             /**
              * Colour Mode
              * @default theme
              * @enum {string}
              */
             colour_mode: "theme" | "kmz";
-            /**
-             * Member Site Ids
-             * @default []
-             */
-            member_site_ids: number[];
         };
         /** KmzApplyIn */
         KmzApplyIn: {
@@ -2052,11 +1974,6 @@ export interface components {
              */
             groups_saved: number;
             /**
-             * Clusters Created
-             * @default 0
-             */
-            clusters_created: number;
-            /**
              * Route Lines Saved
              * @default 0
              */
@@ -2068,42 +1985,6 @@ export interface components {
             key: string;
             /** Segment Id */
             segment_id: number;
-        };
-        /** KmzCluster */
-        KmzCluster: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Sites */
-            sites: components["schemas"]["KmzClusterSite"][];
-        };
-        /** KmzClusterPatch */
-        KmzClusterPatch: {
-            /** Name */
-            name: string;
-            /**
-             * Remarks
-             * @default
-             */
-            remarks: string;
-        };
-        /** KmzClusterSite */
-        KmzClusterSite: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-        };
-        /** KmzClusterSiteIn */
-        KmzClusterSiteIn: {
-            /** Site Id */
-            site_id: number;
-            /**
-             * Remarks
-             * @default
-             */
-            remarks: string;
         };
         /** KmzElementOut */
         KmzElementOut: {
@@ -2179,7 +2060,7 @@ export interface components {
              * Default Target
              * @enum {string}
              */
-            default_target: "segment" | "site" | "cluster" | "skip";
+            default_target: "segment" | "site" | "skip";
             /** Default Target Id */
             default_target_id: number | null;
             /**
@@ -2189,8 +2070,6 @@ export interface components {
             status: "Ready" | "Needs review";
             /** Reason */
             reason: string | null;
-            /** Member Site Ids */
-            member_site_ids: number[];
         };
         /** KmzGroupPatch */
         KmzGroupPatch: {
@@ -2279,7 +2158,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "segment" | "site" | "cluster";
+            kind: "segment" | "site";
             /** Id */
             id: number;
         };
@@ -5307,159 +5186,11 @@ export interface operations {
             };
         };
     };
-    clusters_api_admin_kmz_clusters_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KmzCluster"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    rename_cluster_api_admin_kmz_clusters__cluster_id__patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                cluster_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KmzClusterPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KmzCluster"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_cluster_site_api_admin_kmz_clusters__cluster_id__sites_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                cluster_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KmzClusterSiteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KmzCluster"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_cluster_site_api_admin_kmz_clusters__cluster_id__sites__site_id__delete: {
-        parameters: {
-            query?: {
-                remarks?: string;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                cluster_id: number;
-                site_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_groups_api_admin_kmz_groups_get: {
         parameters: {
             query?: {
                 segment_id?: number | null;
                 site_id?: number | null;
-                cluster_id?: number | null;
             };
             header?: {
                 "x-dev-user"?: string | null;
@@ -5857,7 +5588,7 @@ export interface operations {
     get_history_api_admin_history_get: {
         parameters: {
             query: {
-                entity: "core" | "segment" | "site" | "kmz_group" | "cluster";
+                entity: "core" | "segment" | "site" | "kmz_group";
                 id: number;
             };
             header?: {

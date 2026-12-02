@@ -17,7 +17,7 @@ const REGIONS = ["Central", "East Coast", "North", "South"];
 const FIELD: Record<string, string> = {
   distance_km: "Distance (km)", route_type: "Route type", region: "Region", site_a_id: "Site A (id)",
   site_b_id: "Site B (id)", survey_cores: "Registered cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
-  route: "Route", section: "Cluster", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
+  route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
 const lbl = "lbl mb-1 block text-body! text-foreground!";
 
@@ -165,7 +165,7 @@ export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: Segmen
               <input className="field" value={form.route} onChange={setField("route")} />
             </label>
             <label>
-              <span className={lbl}>Cluster</span>
+              <span className={lbl}>Section</span>
               <input className="field" value={form.section} onChange={setField("section")} />
             </label>
             <label className="col-span-2 flex items-start gap-2 text-body">

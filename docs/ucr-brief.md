@@ -130,13 +130,12 @@ and that every new reservation after go-live is made in the dashboard.
 - Calculated loss and Measured loss per core with warning levels
 - Upload tab (admin): Sites (Excel), Segments (Excel), KMZ, Reservations (Excel), Close reservation import
 - KMZ route lines: the Import KMZ box assigns each line in a KMZ file to a segment, and the map draws it
-- KMZ map elements: folders of points, lines and areas attached to a segment, site or cluster; shown,
+- KMZ map elements: folders of points, lines and areas attached to a segment or site; shown,
   hidden, recoloured and moved from Edit segment and Edit site, with Add from KMZ
 - Download KMZ of the selected segment
 
 **Out of scope** (future work):
 
-- Renaming a cluster and changing its member sites (exists behind the screens, no screen)
 - Correction of customer or planned date on an approved reservation (exists behind the screens, no screen)
 - Measured loss coverage figure (exists behind the screens, no screen)
 - Email to admins on new requests
@@ -339,13 +338,12 @@ and that every new reservation after go-live is made in the dashboard.
 - FR-081 MUST: A KMZ upload never creates or deletes a segment, and never changes its distance, cores or
   route type.
 - FR-082 MUST: Other folders become map elements (points, lines and areas). Each folder is suggested a
-  target from its name: a segment, a site or a cluster. A folder whose name matches none is Needs review
+  target from its name: a segment or a site. A folder whose name matches none is Needs review
   and is skipped unless the admin picks a target.
-- FR-083 MUST: Attaching a folder to a new cluster name creates the cluster. Its members are the active
-  sites inside the folder's areas.
+- FR-083: removed (clusters dropped, owner decision, 2 Dec 2026).
 - FR-084 MUST: Edit segment and Edit site list the map elements attached to that record. The admin can
   show or hide a folder, switch its colours between the theme and the KMZ file's own, move it to another
-  segment, site or cluster, and add folders from a KMZ file (Add from KMZ). Changes save at once.
+  segment or site, and add folders from a KMZ file (Add from KMZ). Changes save at once.
 - FR-085 MUST: Map elements are never deleted, only hidden. Every change is kept as history.
 - FR-086 MUST: Any user can download the selected segment as a KMZ file for Google Earth: its line as
   drawn on the map and its two sites.
@@ -420,7 +418,6 @@ Future work: everything under Out of scope in section 5.
 | --- | --- | --- |
 | Should an admin be blocked from approving their own request when other admins exist? | Business owner | TBC |
 | Is email (new request alerts, daily stale digest) required for go-live? Is SMTP access available? | Business owner, IT | TBC |
-| Is a screen needed to rename clusters and change their member sites? | Business owner | TBC |
 | Is a correction screen (customer, planned date) needed? | Business owner | TBC |
 | Is a Measured loss coverage screen needed to track the 80% target? | Business owner | TBC |
 | Do real reservation rows have blank or short core assignments? | Data owner | TBC |
@@ -463,7 +460,6 @@ upload log. Nothing is deleted.
 | Excel stays in use alongside the dashboard; reservations may still be made in Excel. | Close the reservation import after the first load so new reservations go only through the dashboard. |
 | Uncleaned source data (typos, merged cells, bad coordinates). | Upload preview with Needs review and Rejected rows; admin fixes in the dashboard or in Excel. |
 | KMZ line and folder titles may not match the site names in the dashboard, so few lines get a suggested segment. | Use the location suggestion in the Import KMZ box; check the real KMZ files before go-live; agree a title format (two site names) with the team that draws them. |
-| Clusters can be created from a KMZ upload but cannot be renamed or have their members changed on screen. | Decide if a screen is needed (open question). Until then, attach folders to the right cluster name at upload. |
 | Correction has no screen. A wrong customer or date on an approved reservation cannot be fixed by users. | Decide if a screen is needed (open question). |
 | Handover: one developer built the system. | Use this brief, the PRD, the design document and the decisions log in CLAUDE.md as the starting point. |
 

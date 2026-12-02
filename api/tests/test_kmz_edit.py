@@ -1,4 +1,4 @@
-"""KMZ edits: PATCH/list of groups, cluster members and names. Nothing is deleted."""
+"""KMZ edits: PATCH/list of groups. Nothing is deleted."""
 from sqlalchemy import text
 from test_auth import login, mkuser
 from test_kmz_elements import apply, group_rows, preview, sites  # noqa: F401 (fixtures)
@@ -56,7 +56,7 @@ def test_colour_rename_retarget_and_no_change(client, db, admin, segments, sites
     body = client.patch(f"{URL}/groups/{group_id}", json={"target": {"kind": "site", "id": sites["inside"]}}).json()
     assert body["target"] == {"kind": "site", "id": sites["inside"]}
     row = group_rows(db)[0]
-    assert (row["segment_id"], row["site_id"], row["cluster_id"]) == (None, sites["inside"], None)
+    assert (row["segment_id"], row["site_id"]) == (None, sites["inside"])
     target_edit = edits(db, "kmz_group", group_id, "target")[0]
     assert (target_edit.old_value, target_edit.new_value) == (f"segment {segments[0]}", f"site {sites['inside']}")
     before = len(edits(db, "kmz_group", group_id))
@@ -87,49 +87,6 @@ def test_list_groups(client, db, admin, segments, sites):
     assert site_group["hidden"] is False
     assert client.get(f"{URL}/groups").status_code == 422
     assert client.get(f"{URL}/groups", params={"site_id": 1, "segment_id": 2}).status_code == 422
-
-
-def new_cluster(db, name):
-    return one(db, "INSERT INTO clusters (name, created_by) VALUES (:n, (SELECT id FROM users LIMIT 1)) RETURNING id",
-               n=name)
-
-
-def test_cluster_sites_add_remove_readd(client, db, admin, sites):
-    cluster_id = new_cluster(db, "Alpha")
-    assert client.get(f"{URL}/clusters").json() == [{"id": cluster_id, "name": "Alpha", "sites": []}]
-    url = f"{URL}/clusters/{cluster_id}/sites"
-    site_id = sites["inside"]
-    body = client.post(url, json={"site_id": site_id}).json()
-    assert body["sites"] == [{"id": site_id, "name": "INSIDE"}]
-    assert [row.new_value for row in edits(db, "cluster", cluster_id, "site_added")] == [str(site_id)]
-    assert client.post(url, json={"site_id": site_id}).status_code == 409
-    assert client.post(url, json={"site_id": 999999}).status_code == 422
-    assert client.post(f"{URL}/clusters/999999/sites", json={"site_id": site_id}).status_code == 404
-    assert client.delete(f"{url}/{site_id}").status_code == 204
-    removed = db.execute(text("SELECT removed_at, removed_by FROM cluster_sites WHERE cluster_id = :c"),
-                         {"c": cluster_id}).one()
-    assert removed.removed_at is not None
-    assert removed.removed_by is not None
-    assert [row.old_value for row in edits(db, "cluster", cluster_id, "site_removed")] == [str(site_id)]
-    assert client.get(f"{URL}/clusters").json()[0]["sites"] == []
-    assert client.delete(f"{url}/{site_id}").status_code == 404
-    assert client.post(url, json={"site_id": site_id}).status_code == 201
-    assert one(db, "SELECT count(*) FROM cluster_sites") == 1
-    assert one(db, "SELECT removed_at FROM cluster_sites") is None
-    assert client.delete(f"{url}/{sites['outside']}").status_code == 404
-
-
-def test_cluster_rename(client, db, admin):
-    cluster_id = new_cluster(db, "Alpha")
-    other_id = new_cluster(db, "Beta")
-    url = f"{URL}/clusters/{cluster_id}"
-    assert client.patch(url, json={"name": " alpha "}).status_code == 200  # case-only change of itself
-    assert client.patch(url, json={"name": "alpha"}).status_code == 200  # unchanged
-    assert [row.new_value for row in edits(db, "cluster", cluster_id, "name")] == ["alpha"]
-    assert client.patch(url, json={"name": "BETA"}).status_code == 409
-    assert client.patch(url, json={"name": " "}).status_code == 422
-    assert client.patch(f"{URL}/clusters/999999", json={"name": "x"}).status_code == 404
-    assert other_id != cluster_id
 
 
 def test_non_admin_is_403(client, db, admin, segments, sites):

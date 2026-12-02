@@ -52,11 +52,10 @@ class KmzGroupOut(BaseModel):
     folder_path: str
     counts: KmzGroupCounts
     elements: list[KmzElementOut]
-    default_target: Literal["segment", "site", "cluster", "skip"]
+    default_target: Literal["segment", "site", "skip"]
     default_target_id: int | None
     status: Literal["Ready", "Needs review"]
     reason: str | None
-    member_site_ids: list[int]  # active sites inside the group's areas, the members of a new cluster
 
 
 class KmzRouteLineOut(BaseModel):
@@ -99,19 +98,8 @@ class KmzFoldersOut(BaseModel):
     loose_lines: int
 
 
-class KmzClusterSite(BaseModel):
-    id: int
-    name: str
-
-
-class KmzCluster(BaseModel):
-    id: int
-    name: str
-    sites: list[KmzClusterSite]
-
-
 class KmzTarget(BaseModel):
-    kind: Literal["segment", "site", "cluster"]
+    kind: Literal["segment", "site"]
     id: int
 
 
@@ -161,23 +149,11 @@ class SegmentLineStatusOut(BaseModel):
     stored: list[list[list[float]]]  # each stored route as [lon, lat] points, for the map
 
 
-class KmzClusterSiteIn(BaseModel):
-    site_id: int
-    remarks: Remarks = ""
-
-
-class KmzClusterPatch(BaseModel):
-    name: str
-    remarks: Remarks = ""
-
-
 class KmzApplyGroup(BaseModel):
     key: str
-    target: Literal["segment", "site", "cluster", "skip"]
+    target: Literal["segment", "site", "skip"]
     target_id: int | None = None
-    new_cluster_name: str | None = None  # cluster target only, instead of target_id
     colour_mode: Literal["theme", "kmz"] = "theme"
-    member_site_ids: list[int] = []  # cluster target only
 
 
 class KmzApplyRouteLine(BaseModel):
@@ -195,7 +171,6 @@ class KmzApplyOut(BaseModel):
     upload_id: int
     shaped: int
     groups_saved: int = 0
-    clusters_created: int = 0
     route_lines_saved: int = 0
 
 
@@ -275,43 +250,13 @@ def apply(db: DB, admin: Admin, upload_id: int, body: KmzApplyIn | None = None) 
         return KmzApplyOut(upload_id=upload_id, **result)
 
 
-@router.get("/clusters")
-def clusters(db: DB) -> list[KmzCluster]:
-    """Cluster picker for the KMZ preview, with each cluster's active sites."""
-    return [KmzCluster(**cluster) for cluster in kmz_edit.all_clusters(db)]
-
-
-@router.patch("/clusters/{cluster_id}")
-def rename_cluster(db: DB, admin: Admin, cluster_id: int, body: KmzClusterPatch) -> KmzCluster:
-    cluster = kmz_edit.rename_cluster(db, admin.id, cluster_id, body.name, body.remarks)
-    db.commit()
-    return KmzCluster(**cluster)
-
-
-@router.post("/clusters/{cluster_id}/sites", status_code=201)
-def add_cluster_site(db: DB, admin: Admin, cluster_id: int, body: KmzClusterSiteIn) -> KmzCluster:
-    cluster = kmz_edit.add_site(db, admin.id, cluster_id, body.site_id, body.remarks)
-    db.commit()
-    return KmzCluster(**cluster)
-
-
-@router.delete("/clusters/{cluster_id}/sites/{site_id}", status_code=204)
-def remove_cluster_site(
-    db: DB, admin: Admin, cluster_id: int, site_id: int, remarks: Annotated[Remarks, Query()] = ""
-) -> Response:
-    kmz_edit.remove_site(db, admin.id, cluster_id, site_id, remarks)
-    db.commit()
-    return Response(status_code=204)
-
-
 @router.get("/groups")
 def list_groups(
     db: DB,
     segment_id: Annotated[int | None, Query()] = None,
     site_id: Annotated[int | None, Query()] = None,
-    cluster_id: Annotated[int | None, Query()] = None,
 ) -> list[KmzGroupListed]:
-    return [KmzGroupListed(**group) for group in kmz_edit.groups_for(db, segment_id, site_id, cluster_id)]
+    return [KmzGroupListed(**group) for group in kmz_edit.groups_for(db, segment_id, site_id)]
 
 
 @router.patch("/groups/{group_id}")

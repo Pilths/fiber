@@ -176,10 +176,8 @@ def test_kmz_elements(client, db):
     mkuser(db)
     assert client.get("/api/map/kmz-elements").status_code == 401
     site_id = site(db, "Hut", xy=(101.5, 3.0))
-    cluster_id = one(db, "INSERT INTO clusters (name, created_by) VALUES ('Alpha', "
-                         "(SELECT id FROM users WHERE username = 'planner1')) RETURNING id")
-    cluster_group = kmz_group(db, "Boundary", "cluster", cluster_id, colour_mode="kmz")
-    area = kmz_element(db, cluster_group, "Area", "area", "POLYGON((101 3, 101.2 3, 101.2 3.2, 101 3.2, 101 3))",
+    area_group = kmz_group(db, "Boundary", "site", site_id, colour_mode="kmz")
+    area = kmz_element(db, area_group, "Area", "area", "POLYGON((101 3, 101.2 3, 101.2 3.2, 101 3.2, 101 3))",
                        '{"fill_colour": "#ff0000", "fill_opacity": 0.3}')
     site_group = kmz_group(db, "Compound", "site", site_id)
     point = kmz_element(db, site_group, "Gate", "point", "POINT(101.5 3.0)")
@@ -191,16 +189,11 @@ def test_kmz_elements(client, db):
     features = {feature["properties"]["element_id"]: feature for feature in body["features"]}
     assert set(features) == {area, point}
     area_props = features[area]["properties"]
-    assert area_props["target"] == "cluster"
-    assert area_props["cluster_name"] == "Alpha"
+    assert area_props["target"] == "site"
     assert area_props["colour_mode"] == "kmz"
     assert area_props["kmz_style"] == {"fill_colour": "#ff0000", "fill_opacity": 0.3}
     assert area_props["group_name"] == "Boundary"
     assert features[area]["geometry"]["type"] == "Polygon"
-    label_x, label_y = area_props["label_point"]
-    assert 101 <= label_x <= 101.2 and 3 <= label_y <= 3.2
     point_props = features[point]["properties"]
     assert point_props["target"] == "site"
-    assert point_props["cluster_name"] is None
-    assert point_props["label_point"] is None
     assert features[point]["geometry"] == {"type": "Point", "coordinates": [101.5, 3.0]}

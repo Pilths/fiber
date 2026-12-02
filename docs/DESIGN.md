@@ -151,6 +151,7 @@ gets its own detail view (Overview, Racks, 3D).
   dashed "Not verified". The green 10+ and amber 1 to 9 bands are gone. Visible status text is short words, never
   sentences (screen-reader labels may be phrases).
 - 22 Nov 2026: clusters removed (owner): no cluster sectors, labels, tints or Clusters search group; site master cluster column no longer read.
+- 2 Dec 2026: clusters removed everywhere (owner): no cluster target in KMZ upload or Edit, no cluster tables, no area labels on the map. KMZ folders attach to a segment or a site only.
 - 1 Nov 2026: a bottom-sheet segment drawer was considered and rejected (mobile pattern, hides the map).
 - 1 Nov 2026: rejected layouts: one page with no map, full-screen map with floating panels, reserve inside the
   Inventory card with a shrunk map, a separate Reserve tab. Agreed: section 3.

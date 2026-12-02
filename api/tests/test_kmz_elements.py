@@ -174,18 +174,12 @@ def preview(client):
 
 
 def test_preview_defaults(client, db, admin, segments, sites):
-    cluster_id = one(db, "INSERT INTO clusters (name, created_by) VALUES ('Blocks', (SELECT id FROM users LIMIT 1)) "
-                         "RETURNING id")
     _, groups = preview(client)
     assert set(groups) == {"Blocks", "INSIDE", "Unknown", "Far"}  # Routes: its only line is a route line
-    assert groups["Blocks"]["default_target"] == "cluster"
-    assert groups["Blocks"]["default_target_id"] == cluster_id
-    assert groups["Blocks"]["status"] == "Ready"
+    assert groups["Blocks"]["default_target"] == "skip"
+    assert groups["Blocks"]["status"] == "Needs review"
     assert groups["Blocks"]["folder_path"] == "Routes / Blocks"
     assert groups["Blocks"]["counts"] == {"lines": 0, "areas": 1, "points": 0}
-    members = groups["Blocks"]["member_site_ids"]
-    assert sites["inside"] in members
-    assert sites["outside"] not in members
     assert "geometry" not in groups["Blocks"]["elements"][0]
     assert groups["INSIDE"]["default_target"] == "site"
     assert groups["INSIDE"]["default_target_id"] == sites["inside"]
@@ -201,7 +195,7 @@ def apply(client, upload_id, **body):
 
 
 def group_rows(db):
-    sql = "SELECT name, segment_id, site_id, cluster_id, colour_mode FROM kmz_groups ORDER BY id"
+    sql = "SELECT name, segment_id, site_id, colour_mode FROM kmz_groups ORDER BY id"
     return [dict(row) for row in db.execute(text(sql)).mappings()]
 
 
@@ -213,7 +207,7 @@ def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
         {"key": "2", "target": "skip"},
     ])
     assert response.status_code == 200
-    assert response.json() == {"upload_id": upload_id, "shaped": 0, "groups_saved": 2, "clusters_created": 0,
+    assert response.json() == {"upload_id": upload_id, "shaped": 0, "groups_saved": 2,
         "route_lines_saved": 0}
     rows = group_rows(db)
     assert [row["name"] for row in rows] == ["Blocks", "INSIDE"]
@@ -229,50 +223,11 @@ def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
     assert one(db, "SELECT count(*) FROM routes WHERE geom IS NOT NULL") == 0  # route_segment_ids=[]
 
 
-def test_apply_new_cluster_with_members_and_existing_cluster(client, db, admin, segments, sites):
-    upload_id, groups = preview(client)
-    members = [sites["inside"]]
-    response = apply(client, upload_id, groups=[
-        {"key": "0/0", "target": "cluster", "new_cluster_name": " Alpha ", "member_site_ids": members},
-        {"key": "1", "target": "cluster", "new_cluster_name": "alpha"},
-    ])
-    assert response.status_code == 200
-    assert response.json()["clusters_created"] == 1
-    assert response.json()["shaped"] == 1  # no body list: every route line, as before
-    cluster_id = one(db, "SELECT id FROM clusters WHERE name = 'Alpha'")
-    assert one(db, "SELECT count(*) FROM kmz_groups WHERE cluster_id = :c", c=cluster_id) == 2
-    assert one(db, "SELECT site_id FROM cluster_sites WHERE cluster_id = :c", c=cluster_id) == sites["inside"]
-    sql = "SELECT entity, field FROM data_edits WHERE entity = 'cluster' AND upload_id = :u ORDER BY id"
-    fields = db.execute(text(sql), {"u": upload_id}).all()
-    assert [tuple(row) for row in fields] == [("cluster", "created"), ("cluster", "site_added")]
-
-    second_id, _ = preview(client)
-    existing = apply(client, second_id, route_segment_ids=[], groups=[
-        {"key": "0/0", "target": "cluster", "target_id": cluster_id, "member_site_ids": members}])
-    assert existing.status_code == 200
-    assert existing.json()["clusters_created"] == 0
-    assert one(db, "SELECT count(*) FROM cluster_sites") == 1  # already a member: no duplicate, no second edit
-    assert one(db, "SELECT count(*) FROM data_edits WHERE field = 'site_added'") == 1
-
-
-def test_duplicate_cluster_name_is_409_and_nothing_saved(client, db, admin, segments, sites):
-    one(db, "INSERT INTO clusters (name, created_by) VALUES ('Taken', (SELECT id FROM users LIMIT 1)) RETURNING id")
-    upload_id, _ = preview(client)
-    response = apply(client, upload_id, groups=[
-        {"key": "1", "target": "site", "target_id": sites["inside"]},
-        {"key": "0/0", "target": "cluster", "new_cluster_name": "TAKEN"},
-    ])
-    assert response.status_code == 409
-    assert one(db, "SELECT count(*) FROM kmz_groups") == 0
-    assert one(db, "SELECT count(*) FROM routes WHERE geom IS NOT NULL") == 0
-
-
 @pytest.mark.parametrize("choice", [
     {"key": "9", "target": "site", "target_id": 1},
     {"key": "1", "target": "site"},
     {"key": "1", "target": "site", "target_id": 99999},
-    {"key": "1", "target": "cluster"},
-    {"key": "1", "target": "cluster", "target_id": 1, "new_cluster_name": "x"},
+    {"key": "1", "target": "cluster", "target_id": 1},
     {"key": "1", "target": "other"},
     {"key": "1", "target": "skip", "colour_mode": "blue"},
     {"key": "3", "target": "site", "target_id": 1},  # outside Malaysia
@@ -303,10 +258,3 @@ def test_route_lines_stay_out_of_groups_and_replacing_is_logged(client, db, admi
 def test_nothing_chosen_is_409(client, db, admin, segments, sites):
     upload_id, _ = preview(client)
     assert apply(client, upload_id, route_segment_ids=[], groups=[{"key": "2", "target": "skip"}]).status_code == 409
-
-
-def test_cluster_list(client, db, admin):
-    assert client.get(f"{URL}/clusters").json() == []
-    one(db, "INSERT INTO clusters (name, created_by) VALUES ('Beta', (SELECT id FROM users LIMIT 1)) RETURNING id")
-    one(db, "INSERT INTO clusters (name, created_by) VALUES ('Alpha', (SELECT id FROM users LIMIT 1)) RETURNING id")
-    assert [cluster["name"] for cluster in client.get(f"{URL}/clusters").json()] == ["Alpha", "Beta"]
