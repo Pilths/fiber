@@ -2,7 +2,12 @@ import { Icon } from "@/components/Icon";
 import { groupCores, type Reservation } from "@/components/reservations/reservation";
 
 function coreNumbers(cores: Reservation["cores"]) {
-  return cores.map((core) => (core.held ? core.number : `${core.number} (released)`)).join(", ");
+  return cores.map((core) => {
+    if (!core.held) {
+      return `${core.number} (released)`;
+    }
+    return core.in_service ? `${core.number} (in service)` : core.number;
+  }).join(", ");
 }
 
 function releaseRequestedText(reservation: Reservation) {

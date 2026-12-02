@@ -33,7 +33,7 @@ SELECT r.id, COALESCE(cc.customer_id, r.customer_id) AS customer_id, cu.name AS 
   (SELECT a.name || ' - ' || b.name FROM segments s
    JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
    WHERE s.id = r.unassigned_segment_id) AS unassigned_segment,
-  r.is_new_customer, r.imported
+  r.is_new_customer, r.imported, r.srf_id
 FROM reservations r
 JOIN reservation_state_v st ON st.reservation_id = r.id
 JOIN users pu ON pu.id = r.planner_id
@@ -49,7 +49,7 @@ LEFT JOIN reservation_unassigned_v un ON un.reservation_id = r.id
 
 CORES_SQL = """
 SELECT rc.reservation_id, c.id AS core_id, c.number, c.segment_id, a.name || ' - ' || b.name AS segment,
-  (h.core_id IS NOT NULL) AS held
+  (h.core_id IS NOT NULL) AS held, (h.core_id IS NOT NULL AND c.in_use) AS in_service
 FROM reservation_cores rc
 JOIN cores c ON c.id = rc.core_id
 JOIN segments s ON s.id = c.segment_id
@@ -144,6 +144,10 @@ HOLDS_OF_SQL = (
 )
 ANY_HOLD_SQL = "SELECT 1 FROM core_holds WHERE reservation_id = :reservation_id"
 INSERT_RELEASE_CORE_SQL = "INSERT INTO release_cores (event_id, core_id) VALUES (:event_id, :core_id)"
+INSERT_SERVICE_CORE_SQL = "INSERT INTO service_cores (event_id, core_id) VALUES (:event_id, :core_id)"
+SET_IN_USE_SQL = "UPDATE cores SET in_use = :flag WHERE id = ANY(CAST(:ids AS bigint[]))"
+CORE_STATUSES_SQL = "SELECT core_id FROM core_status_v WHERE core_id = ANY(CAST(:ids AS bigint[])) AND status = :status"
+IN_SERVICE_SQL = "SELECT id FROM cores WHERE in_use AND id = ANY(CAST(:ids AS bigint[]))"
 INSERT_ASSIGN_CORE_SQL = "INSERT INTO assign_cores (event_id, core_id) VALUES (:event_id, :core_id)"
 
 
@@ -406,12 +410,20 @@ def _cores_to_free(db: Session, reservation_id: int, core_ids: list[int]) -> lis
     return []
 
 
+def _refuse_in_service(db: Session, ids: list[int]) -> None:
+    in_service = _ids(db, IN_SERVICE_SQL, ids=ids)
+    if in_service:
+        raise conflict("Cores in service cannot be released. An admin sets them back to Reserved first.",
+                       in_service_core_ids=in_service)
+
+
 def request_release(
     db: Session, user: CurrentUser, reservation_id: int, core_ids: list[int], remarks: str | None = None
 ) -> ReservationOut:
     row = _lock(db, reservation_id)
     _allow(row, user, "request-release")
     ids = _cores_to_free(db, reservation_id, core_ids)
+    _refuse_in_service(db, ids)
     event_id = _event(db, reservation_id, "release_requested", user, (remarks or "").strip() or None)
     _record_cores(db, INSERT_RELEASE_CORE_SQL, event_id, ids)
     db.commit()
@@ -442,11 +454,47 @@ def release(db: Session, user: CurrentUser, reservation_id: int, core_ids: list[
     row = _lock(db, reservation_id)
     _allow(row, user, "release")
     ids = _cores_to_free(db, reservation_id, core_ids)
+    _refuse_in_service(db, ids)
     event_id = _event(db, reservation_id, "released", user)
     _record_cores(db, INSERT_RELEASE_CORE_SQL, event_id, ids)
     db.execute(text(DELETE_SOME_HOLDS_SQL), {"reservation_id": reservation_id, "ids": ids})
     db.commit()
     return get(db, user, reservation_id)
+
+
+def _set_service(db: Session, user: CurrentUser, reservation_id: int, core_ids: list[int], remarks: str | None,
+                 action: str) -> ReservationOut:
+    """mark-in-service: held cores that are Reserved become In use. undo-in-service: the reverse."""
+    marking = action == "mark-in-service"
+    row = _lock(db, reservation_id)
+    _allow(row, user, action)
+    if not core_ids:
+        raise Invalid("Name the cores")
+    ids = _held(db, reservation_id, core_ids)
+    wanted = "Reserved" if marking else "In use"
+    right = _ids(db, CORE_STATUSES_SQL, ids=ids, status=wanted)
+    if len(right) != len(ids):
+        wrong = sorted(set(ids) - set(right))
+        message = "Only Reserved cores can be marked In service."
+        if not marking:
+            message = "Only In service cores can be set back."
+        raise conflict(message, wrong_core_ids=wrong)
+    event_type = "in_service" if marking else "service_undone"
+    event_id = _event(db, reservation_id, event_type, user, (remarks or "").strip() or None)
+    _record_cores(db, INSERT_SERVICE_CORE_SQL, event_id, ids)
+    db.execute(text(SET_IN_USE_SQL), {"flag": marking, "ids": ids})
+    db.commit()
+    return get(db, user, reservation_id)
+
+
+def mark_in_service(db: Session, user: CurrentUser, reservation_id: int, core_ids: list[int],
+                    remarks: str | None = None) -> ReservationOut:
+    return _set_service(db, user, reservation_id, core_ids, remarks, "mark-in-service")
+
+
+def undo_in_service(db: Session, user: CurrentUser, reservation_id: int, core_ids: list[int],
+                    remarks: str | None = None) -> ReservationOut:
+    return _set_service(db, user, reservation_id, core_ids, remarks, "undo-in-service")
 
 
 def decline_release(db: Session, user: CurrentUser, reservation_id: int, remarks: str) -> ReservationOut:

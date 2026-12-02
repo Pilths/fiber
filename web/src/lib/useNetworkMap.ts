@@ -117,7 +117,7 @@ export function useNetworkMap(options: NetworkMapOptions) {
           });
         });
         created.once("load", () => {
-          addKmzLayers(created, installed.glyphs, setKmzTip);
+          addKmzLayers(created, setKmzTip);
           showKmzElements(created, kmzRef.current.elements, kmzRef.current.on);
         });
         created.on("error", (event) => {

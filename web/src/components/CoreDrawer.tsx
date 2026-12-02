@@ -203,12 +203,17 @@ function ReservationActions({ core, drawer }: { core: Core; drawer: Drawer }) {
     return null;
   }
   const allows = (name: string) => holder.actions.includes(name);
-  if (!allows("keep") && !allows("request-release") && !allows("release")) {
+  const markable = allows("mark-in-service") && core.status === "Reserved";
+  const undoable = allows("undo-in-service") && core.status === "In use";
+  if (!allows("keep") && !allows("request-release") && !allows("release") && !markable && !undoable) {
     return null;
   }
   const reservationId = holder.reservation_id;
   const keep = () => drawer.act(() => resAction(reservationId, "keep"));
   const requestRelease = () => drawer.act(() => resAction(reservationId, "request-release", { cores: [core.id] }));
+  const setService = (action: "mark-in-service" | "undo-in-service") => {
+    drawer.act(() => resAction(reservationId, action, { cores: [core.id] }));
+  };
   const openRelease = () => {
     drawer.setError(null);
     api.get("/api/reservations/{rid}", { path: { rid: reservationId } })
@@ -218,13 +223,23 @@ function ReservationActions({ core, drawer }: { core: Core; drawer: Drawer }) {
   return (
     <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
       {allows("keep") && <button type="button" className="btn" disabled={drawer.busy} onClick={keep}>Keep</button>}
-      {allows("request-release") && (
+      {allows("request-release") && core.status !== "In use" && (
         <button type="button" className="btn" disabled={drawer.busy} onClick={requestRelease}>
           Request release of core {core.number}
         </button>
       )}
-      {allows("release") && (
+      {allows("release") && core.status !== "In use" && (
         <button type="button" className="btn btn-p" disabled={drawer.busy} onClick={openRelease}>Release</button>
+      )}
+      {markable && (
+        <button type="button" className="btn" disabled={drawer.busy} onClick={() => setService("mark-in-service")}>
+          Mark In service
+        </button>
+      )}
+      {undoable && (
+        <button type="button" className="btn" disabled={drawer.busy} onClick={() => setService("undo-in-service")}>
+          Set back to Reserved
+        </button>
       )}
       {releasing && (
         <ReleaseBox reservation={releasing} onClose={() => setReleasing(null)} onChanged={drawer.changedAndReload} />

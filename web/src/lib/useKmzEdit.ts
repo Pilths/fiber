@@ -4,19 +4,16 @@ import type { components } from "@/api/schema";
 
 export type MapGroup = components["schemas"]["KmzGroupListed"];
 export type GroupPatch = Omit<components["schemas"]["KmzGroupPatch"], "remarks">;
-export type GroupOwner = { kind: "segment" | "site" | "cluster"; id: number };
+export type GroupOwner = { kind: "segment" | "site"; id: number };
 
 function ownerQuery(owner: GroupOwner) {
   if (owner.kind === "segment") {
     return { segment_id: owner.id };
   }
-  if (owner.kind === "site") {
-    return { site_id: owner.id };
-  }
-  return { cluster_id: owner.id };
+  return { site_id: owner.id };
 }
 
-// The KMZ groups attached to one segment, site or cluster (hidden ones included). Each change is saved at once
+// The KMZ groups attached to one segment or site (hidden ones included). Each change is saved at once
 // and the list loads again; a failure goes to onError.
 export function useMapGroups(owner: GroupOwner, onError: (message: string | null) => void) {
   const [groups, setGroups] = useState<MapGroup[] | null>(null);

@@ -4,14 +4,25 @@ import { CARD_HEIGHT, type Hotspots } from "@/lib/capacity";
 import { heatCell } from "@/lib/heat";
 import { NO_REGION } from "@/lib/status";
 
-const HEAD_CELL = "sticky top-0 z-10 bg-white h-10 px-2 text-xs font-medium text-[var(--d-muted)]";
-const NUMBER_CELL = "px-2 py-2 text-right text-sm tabular-nums";
-const FOOT_CELL = "sticky bottom-0 border-t border-line bg-white px-2 py-2 text-sm font-semibold tabular-nums";
-const REGIONS_WIDTH = 56; // four regions at 14% each
-const MIN_SHADE = 0.15;
+const HEAD_CELL = "sticky top-0 z-10 bg-white h-10 text-xs font-medium leading-4 text-[var(--d-muted)]";
+const NUMBER_CELL = "px-0 py-2 text-center text-sm tabular-nums";
+const FOOT_HEIGHT = "h-10"; // the sticky Total row; opaque and above the body, nothing is padded below it
+const FOOT_CELL = `sticky bottom-0 z-10 ${FOOT_HEIGHT} border-t border-line bg-white text-sm font-semibold tabular-nums`;
+const MIN_SHADE = 0.12;
+// One <col> set shared by header, body and Total row (table-fixed). The four regions, Total and Share are six equal
+// columns; the Customer column takes the rest and keeps at least MIN_CUSTOMER_WIDTH. A <col> width cannot hold a
+// max() or calc(), so the table's width is measured and the width is set in pixels.
+const MIN_CUSTOMER_WIDTH = 160;
+const MIN_COLUMN_WIDTH = 48; // below ~64px a header such as "East Coast" wraps to two lines
+const MAX_COLUMN_WIDTH = 72;
+const columnWidth = (tableWidth: number) =>
+  Math.min(MAX_COLUMN_WIDTH, Math.max(MIN_COLUMN_WIDTH, Math.floor((tableWidth - MIN_CUSTOMER_WIDTH) / 6)));
 
-// Heat ramp endpoints and ink come from CSS variables (light and dark values live in index.css).
-// They are defined on the .dash wrapper, so read them from an element inside it, not from <html>.
+// t = 0.12 + 0.88 * sqrt(count / biggest): the square root spreads small counts into visibly different steps.
+const shade = (count: number, biggest: number) => MIN_SHADE + (1 - MIN_SHADE) * Math.sqrt(count / biggest);
+
+// Heat ramp endpoints and ink come from CSS variables defined on the .dash wrapper, so read them from an
+// element inside it, not from <html>.
 function readRamp(element: Element) {
   const style = getComputedStyle(element);
   const read = (name: string) => style.getPropertyValue(name).trim();
@@ -23,31 +34,36 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
 }) {
   const table = useRef<HTMLTableElement>(null);
   const [ramp, setRamp] = useState<ReturnType<typeof readRamp> | null>(null);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
-    if (table.current) {
-      setRamp(readRamp(table.current));
+    const element = table.current;
+    if (!element) {
+      return undefined;
     }
+    setRamp(readRamp(element));
+    setWidth(element.clientWidth);
+    const watch = new ResizeObserver(() => setWidth(element.clientWidth));
+    watch.observe(element);
+    return () => watch.disconnect();
   }, []);
   const biggest = Math.max(0, ...hotspots.rows.flatMap((row) => row.counts));
   const grandTotal = hotspots.totals.total;
   // Region focus only fades the other columns.
   const columnClass = (region: string | null) => (focusRegion == null || focusRegion === region ? "" : "opacity-30");
   return (
-    <table ref={table} className="w-full table-fixed border-collapse">
+    <table ref={table} className="w-full table-fixed border-separate border-spacing-0">
       <colgroup>
-        <col style={{ width: "28%" }} />
-        {hotspots.regions.map((region) => <col key={region ?? NO_REGION} style={{ width: `${REGIONS_WIDTH / hotspots.regions.length}%` }} />)}
-        <col style={{ width: "8%" }} />
-        <col style={{ width: "8%" }} />
+        <col style={{ minWidth: MIN_CUSTOMER_WIDTH }} />
+        {[...hotspots.regions, "total", "share"].map((key) => <col key={key ?? NO_REGION} style={{ width: columnWidth(width) }} />)}
       </colgroup>
       <thead>
         <tr>
-          <th scope="col" className={`${HEAD_CELL} text-left`}>Customer</th>
+          <th scope="col" className={`${HEAD_CELL} px-2 text-left`}>Customer</th>
           {hotspots.regions.map((region) => (
-            <th key={region ?? NO_REGION} scope="col" className={`${HEAD_CELL} text-center ${columnClass(region)}`}>{region ?? NO_REGION}</th>
+            <th key={region ?? NO_REGION} scope="col" className={`${HEAD_CELL} px-0 text-center ${columnClass(region)}`}>{region ?? NO_REGION}</th>
           ))}
-          <th scope="col" className={`${HEAD_CELL} text-right`}>Total</th>
-          <th scope="col" className={`${HEAD_CELL} pr-3 pl-0 text-right`}>Share</th>
+          <th scope="col" className={`${HEAD_CELL} px-0 text-center`}>Total</th>
+          <th scope="col" className={`${HEAD_CELL} px-0 text-center`}>Share</th>
         </tr>
       </thead>
       <tbody>
@@ -56,7 +72,7 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
           return (
             <tr key={row.customer_id} className={customerId != null && !picked ? "opacity-40" : ""}>
               <th scope="row" className="truncate p-0 text-left text-sm" title={row.name}>
-                <button type="button" aria-pressed={picked}
+                <button type="button" aria-pressed={picked} title={row.name}
                   className={`w-full cursor-pointer truncate px-2 py-2 text-left hover:underline ${picked ? "font-semibold" : "font-medium"}`}
                   onClick={() => onPick(row.customer_id)}>
                   {row.name}
@@ -67,10 +83,11 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
                 if (count === 0 || !ramp) {
                   return <td key={region ?? NO_REGION} className={`px-0 py-1.5 text-center text-sm text-[var(--d-muted)] ${columnClass(region)}`}>·</td>;
                 }
-                const cell = heatCell(MIN_SHADE + (1 - MIN_SHADE) * (count / biggest), ramp.low, ramp.middle, ramp.high, ramp.ink);
+                const cell = heatCell(shade(count, biggest), ramp.low, ramp.middle, ramp.high, ramp.ink);
                 return (
-                  <td key={region ?? NO_REGION} className={`px-0 py-1.5 ${columnClass(region)}`}>
-                    <div className={`mx-auto flex h-10 w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums ${picked ? "ring-2 ring-[var(--d-text)]" : ""}`}
+                  <td key={region ?? NO_REGION} className={`px-1 py-1.5 ${columnClass(region)}`}>
+                    <div data-heat
+                      className={`mx-auto flex h-10 w-full max-w-14 items-center justify-center rounded-md text-sm font-semibold tabular-nums ${picked ? "ring-2 ring-[var(--d-text)]" : ""}`}
                       style={{ backgroundColor: cell.background, color: cell.color }}>
                       {count}
                     </div>
@@ -78,22 +95,22 @@ function HotspotTable({ hotspots, focusRegion, customerId, onPick }: {
                 );
               })}
               <td className={`${NUMBER_CELL} font-semibold`}>{row.total}</td>
-              <td className={`${NUMBER_CELL} pr-3 pl-0`}>{grandTotal === 0 ? "-" : `${Math.round((row.total / grandTotal) * 100)}%`}</td>
+              <td className={NUMBER_CELL}>{grandTotal === 0 ? "-" : `${Math.round((row.total / grandTotal) * 100)}%`}</td>
             </tr>
           );
         })}
       </tbody>
       <tfoot>
         <tr>
-          <th scope="row" className="sticky bottom-0 border-t border-line bg-white px-2 py-2 text-left text-sm font-semibold">Total</th>
+          <th scope="row" className={`${FOOT_CELL} px-2 text-left`}>Total</th>
           {hotspots.totals.counts.map((count, index) => (
             <td key={hotspots.regions[index] ?? NO_REGION}
-              className={`${FOOT_CELL} text-center ${columnClass(hotspots.regions[index])}`}>
+              className={`${FOOT_CELL} px-0 text-center ${columnClass(hotspots.regions[index])}`}>
               {count}
             </td>
           ))}
-          <td className={`${FOOT_CELL} text-right`}>{grandTotal}</td>
-          <td className={`${FOOT_CELL} pr-3 pl-0`} />
+          <td className={`${FOOT_CELL} px-0 text-center`}>{grandTotal}</td>
+          <td className={`${FOOT_CELL} px-0`} />
         </tr>
       </tfoot>
     </table>

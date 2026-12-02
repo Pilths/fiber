@@ -43,6 +43,7 @@ class ResCore(BaseModel):
     segment_id: int
     segment: str
     held: bool  # False once released
+    in_service: bool  # held and marked In service by an admin
 
 
 class ReservationOut(BaseModel):
@@ -65,6 +66,7 @@ class ReservationOut(BaseModel):
     unassigned_segment_id: int | None
     is_new_customer: bool
     imported: bool
+    srf_id: str | None
     cores: list[ResCore]
     release_requested_cores: list[int]
     release_request_remarks: str | None  # remarks of the waiting release request

@@ -15,7 +15,7 @@ SHEETS = {  # kind: (required header keys, expected-headers text, entity, own he
         ("sitename", "latitudeindecimal", "longitudeindecimal"),
         "site_name, latitude_in_decimal, longitude_in_decimal",
         "site",
-        {"sitename", "latitudeindecimal", "longitudeindecimal", "region", "type"},
+        {"sitename", "latitudeindecimal", "longitudeindecimal", "region", "type", "state", "city"},
     ),
 }
 # Type column of the Sites sheet; blank or Trunk means a trunk site ('site')
@@ -85,6 +85,8 @@ class DbSite:
     lon: float | None
     details: dict[str, Any]
     lrd_id: int | None  # old DC List rows have one; kept as stored, never written by an upload
+    state: str | None = None
+    city: str | None = None
 
     @property
     def cls(self) -> str:

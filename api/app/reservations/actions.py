@@ -108,6 +108,15 @@ def _assign(row: Row, user: CurrentUser) -> Refusal:
     return _first(lambda: _admin_only(user), lambda: _wrong_status(row, "approved"), something_remains)
 
 
+def _service(row: Row, user: CurrentUser) -> Refusal:
+    def no_release_waiting() -> Refusal:
+        if _release_waiting(row):
+            return Conflict({"message": "A release is waiting; decide it first."})
+        return None
+
+    return _first(lambda: _admin_only(user), lambda: _wrong_status(row, "approved"), no_release_waiting)
+
+
 RULES: dict[str, Callable[[Row, CurrentUser], Refusal]] = {
     "withdraw": _withdraw,
     "keep": _keep,
@@ -118,6 +127,8 @@ RULES: dict[str, Callable[[Row, CurrentUser], Refusal]] = {
     "decline-release": _decline_release,
     "correct": _approved_admin,
     "assign": _assign,
+    "mark-in-service": _service,
+    "undo-in-service": _service,
 }
 
 

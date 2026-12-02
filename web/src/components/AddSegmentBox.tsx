@@ -69,7 +69,7 @@ export function AddSegmentBox({ sites, siteAId, onClose, onSaved }: {
               onChange={(event) => set("route")(event.target.value)} />
           </label>
           <label>
-            <span className={LBL}>Cluster</span>
+            <span className={LBL}>Section</span>
             <input className="field" value={form.section} onChange={(event) => set("section")(event.target.value)} />
           </label>
         </div>

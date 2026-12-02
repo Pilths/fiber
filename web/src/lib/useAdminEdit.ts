@@ -179,6 +179,8 @@ function siteForm(site: SiteEdit) {
     lat: optionalText(site.lat),
     lon: optionalText(site.lon),
     region: site.region ?? "",
+    state: site.state ?? "",
+    city: site.city ?? "",
     kind: site.kind,
     active: site.active,
     remarks: "",
@@ -206,6 +208,12 @@ function siteChanges(site: SiteEdit, form: SiteForm) {
   if (form.kind !== site.kind) {
     body.kind = form.kind;
   }
+  if (form.state.trim() !== (site.state ?? "")) {
+    body.state = form.state;
+  }
+  if (form.city.trim() !== (site.city ?? "")) {
+    body.city = form.city;
+  }
   if (form.active !== site.active) {
     body.active = form.active;
   }
@@ -214,7 +222,9 @@ function siteChanges(site: SiteEdit, form: SiteForm) {
 
 export function useEditSite(siteId: number, onClose: () => void, onSaved: () => void) {
   const [site, setSite] = useState<SiteEdit | null>(null);
-  const [form, setForm] = useState({ name: "", lat: "", lon: "", region: "", kind: "site", active: true, remarks: "" });
+  const [form, setForm] = useState({
+    name: "", lat: "", lon: "", region: "", state: "", city: "", kind: "site", active: true, remarks: "",
+  });
   const { error, setError, busy, save } = useSave(onClose, onSaved);
 
   useEffect(() => {
@@ -237,7 +247,7 @@ export function useEditSite(siteId: number, onClose: () => void, onSaved: () => 
     };
   }, [siteId, setError]);
 
-  const setField = (key: "name" | "lat" | "lon" | "region" | "kind") => (event: InputEvent) => {
+  const setField = (key: "name" | "lat" | "lon" | "region" | "state" | "city" | "kind") => (event: InputEvent) => {
     setForm((old) => ({ ...old, [key]: event.target.value }));
   };
   const setActive = (active: boolean) => {

@@ -21,9 +21,8 @@ const MODES: { mode: Mode; label: string }[] = [
 ];
 
 // Verified segments in the focus (and of the picked customer), worst first, top six.
-export function SegmentRankingCard({ segments, focus, customerId, customerName, onClearCustomer, onClearFocus }: {
+export function SegmentRankingCard({ segments, focus, customerId, customerName, onClearCustomer }: {
   segments: CapacitySegment[]; focus: Focus; customerId: number | null; customerName: string; onClearCustomer: () => void;
-  onClearFocus: () => void;
 }) {
   const [mode, setMode] = useState<Mode>("spare");
   const ranked = selectSegments(segments, { ...focus, customer: customerId })
@@ -37,12 +36,6 @@ export function SegmentRankingCard({ segments, focus, customerId, customerName, 
   const focusLabel = [focus.region, focus.route].filter(Boolean).join(" · ");
   const filtered = focusLabel !== "" || customerId != null;
   const chipClass = "inline-flex items-center gap-1.5 rounded-full border border-[var(--d-border)] bg-[var(--d-fill)] py-0.5 pr-1 pl-2.5 text-sm";
-  const focusChip = focusLabel !== "" && (
-    <span className={chipClass}>
-      {focusLabel}
-      <button type="button" aria-label="Clear filter" className="cursor-pointer rounded-full px-1.5" onClick={onClearFocus}>x</button>
-    </span>
-  );
   const chip = customerId != null && (
     <span className={chipClass}>
       {customerName}
@@ -50,7 +43,7 @@ export function SegmentRankingCard({ segments, focus, customerId, customerName, 
     </span>
   );
   return (
-    <Card id="ranking" title="Segment ranking" className={`col-span-7 ${CARD_HEIGHT}`} titleExtra={<>{focusChip}{chip}</>}
+    <Card id="ranking" title="Segment ranking" className={`col-span-7 ${CARD_HEIGHT}`} titleExtra={chip}
       action={
         <div className="flex gap-1" role="group" aria-label="Rank by">
           {MODES.map((each) => (

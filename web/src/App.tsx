@@ -99,7 +99,12 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
           {view === "mine" && (
             <MyReservations me={me} onChanged={refreshBell} />
           )}
-          {view === "approvals" && <Approvals me={me} onChanged={refreshBell} />}
+          {view === "approvals" && <Approvals me={me} onChanged={refreshBell} onViewCores={(segment, core) => {
+            dashboard.setView("map");
+            dashboard.setSub("map");
+            customerMode.clear();
+            inventory.openFromSearch(segment, core);
+          }} />}
           {view === "users" && <Users me={me} />}
         </main>
       )}

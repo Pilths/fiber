@@ -1,10 +1,11 @@
+import { useEffect } from "react";
 import { Card } from "@/components/Card";
 import { avgLossPerKm, DONUT_REGIONS, ROUTE_TYPES, segmentsInFocus, sumCells, usedPercent, type CapacityGroup, type CapacitySegment, type Focus, type Totals } from "@/lib/capacity";
 import { DASH_COLOR, DOT_CLASS } from "@/lib/dashStatus";
 
-const DONUT_RADIUS = 48;
-const DONUT_STROKE = 13;
-const DONUT_SIZE = 124;
+const DONUT_RADIUS = 60;
+const DONUT_STROKE = 18;
+const DONUT_SIZE = 150;
 const CENTER = DONUT_SIZE / 2;
 const CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 const SLICE_GAP = 2;
@@ -37,11 +38,11 @@ function Donut({ totals }: { totals: Totals }) {
         );
       })}
       {totals.total === 0 ? (
-        <text x={CENTER} y="71" textAnchor="middle" fontSize="24" fill="var(--d-muted)">-</text>
+        <text x={CENTER} y="83" textAnchor="middle" fontSize="24" fill="var(--d-muted)">-</text>
       ) : (
         <>
-          <text x={CENTER} y="64" textAnchor="middle" fontSize="22" fontWeight="600" fill="var(--d-text)">{usedPercent(totals)}%</text>
-          <text x={CENTER} y="80" textAnchor="middle" fontSize="11" fill="var(--d-muted)">used</text>
+          <text x={CENTER} y="73" textAnchor="middle" fontSize="26" fontWeight="600" fill="var(--d-text)">{usedPercent(totals)}%</text>
+          <text x={CENTER} y="91" textAnchor="middle" fontSize="12" fill="var(--d-muted)">used</text>
         </>
       )}
     </svg>
@@ -58,11 +59,11 @@ function RegionDonut({ region, cells, segments, focus, onFocus }: {
   const value = (count: number) => (empty ? "-" : count);
   return (
     <button type="button" disabled={empty} aria-pressed={on}
-      className={`flex flex-col items-center rounded-xl border px-2 pt-3 pb-2.5 text-center enabled:cursor-pointer enabled:hover:bg-[var(--d-fill)] disabled:opacity-60 ${on ? "border-[var(--d-text)] bg-[var(--d-fill)]" : "border-transparent"}`}
+      className={`flex flex-col items-center w-full rounded-xl border px-6 pt-3 pb-2.5 text-center enabled:cursor-pointer enabled:hover:bg-[var(--d-fill)] disabled:opacity-60 ${on ? "border-[var(--d-text)] bg-[var(--d-fill)]" : "border-transparent"}`}
       onClick={() => onFocus({ ...focus, region: on ? null : region })}>
       <span className="mb-1.5 text-sm font-semibold">{region}</span>
       <Donut totals={totals} />
-      <table className="mx-auto mt-2.5 w-[170px] border-collapse text-xs">
+      <table className="mt-4 w-full border-collapse text-sm">
         <tbody>
           {SLICES.map((slice) => (
             <tr key={slice.label}>
@@ -96,29 +97,28 @@ function RouteSwitch({ route, onRoute }: { route: string; onRoute: (route: strin
   );
 }
 
-// Utilization: one donut per region for the chosen route type; clicking a region focuses the dashboard on it.
+// Utilization: one donut per region for the chosen route type; clicking a region focuses the dashboard on it, clicking it again or pressing Escape clears it.
 export function UtilisationCard({ cells, segments, focus, onFocus }: {
   cells: CapacityGroup[]; segments: CapacitySegment[]; focus: Focus; onFocus: (focus: Focus) => void;
 }) {
-  const label = [focus.region, focus.route].filter(Boolean).join(" · ");
+  // Escape clears the region focus.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onFocus({ ...focus, region: null });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focus, onFocus]);
   return (
     <Card id="utilisation" title="Utilization" className="col-span-12"
       action={<RouteSwitch route={focus.route} onRoute={(route) => onFocus({ ...focus, route })} />}>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-4 gap-4">
         {DONUT_REGIONS.map((region) => (
           <RegionDonut key={region} region={region} cells={cells} segments={segments} focus={focus} onFocus={onFocus} />
         ))}
       </div>
-      {label && (
-        <p className="mt-2.5 flex items-center gap-2 text-sm">
-          Focused on
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--d-border)] bg-[var(--d-fill)] py-0.5 pr-1 pl-2.5">
-            {label}
-            <button type="button" aria-label="Clear focus" className="cursor-pointer rounded-full px-1.5"
-              onClick={() => onFocus({ region: null, route: "" })}>x</button>
-          </span>
-        </p>
-      )}
     </Card>
   );
 }

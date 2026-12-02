@@ -20,16 +20,19 @@ const CONFIRM_WORD: Record<Exclude<Mode, null>, string> = {
   reject: "rejection",
   "decline-release": "decline",
   "request-release": "release request",
+  "mark-in-service": "In service",
+  "undo-in-service": "set back to Reserved",
 };
 
 type Action = ReturnType<typeof useReservationAction>;
 
-function ReleasePicker({ reservation, held, pick, onToggle }: {
-  reservation: Reservation; held: Reservation["cores"]; pick: Set<number>; onToggle: (coreId: number) => void;
+export function CorePicker({ reservation, held, pick, legend, onToggle }: {
+  reservation: Reservation; held: Reservation["cores"]; pick: Set<number>; legend: string;
+  onToggle: (coreId: number) => void;
 }) {
   return (
     <fieldset className="text-sm">
-      <legend className="font-medium">Cores to free</legend>
+      <legend className="font-medium">{legend}</legend>
       {held.length === 0 && <p>{reservation.remaining_unassigned} not assigned</p>}
       {held.map((core) => (
         <label key={core.core_id} className="mr-3 inline-flex items-center gap-1">
@@ -42,12 +45,12 @@ function ReleasePicker({ reservation, held, pick, onToggle }: {
 }
 
 // Confirm and Cancel of the open form, or the actions the API allows this user on the reservation.
-function CardButtons({ reservation, action, held, onRelease }: {
+export function CardButtons({ reservation, action, held, onRelease }: {
   reservation: Reservation; action: Action; held: Reservation["cores"]; onRelease: () => void;
 }) {
   const { mode, busy, run } = action;
   if (mode) {
-    const asksCores = mode === "request-release";
+    const asksCores = mode === "request-release" || mode === "mark-in-service" || mode === "undo-in-service";
     const nothingPicked = asksCores && held.length > 0 && action.pick.size === 0;
     const confirm = () => {
       const remarks = action.remarks.trim();
@@ -81,8 +84,32 @@ function CardButtons({ reservation, action, held, onRelease }: {
         </button>
       )}
       {allows("release") && <button type="button" className="btn btn-sm" onClick={onRelease}>Release</button>}
+      {allows("mark-in-service") && held.some((core) => !core.in_service) && (
+        <button type="button" className="btn btn-sm" onClick={() => action.setMode("mark-in-service")}>
+          Mark In service
+        </button>
+      )}
+      {allows("undo-in-service") && held.some((core) => core.in_service) && (
+        <button type="button" className="btn btn-sm" onClick={() => action.setMode("undo-in-service")}>
+          Set back to Reserved
+        </button>
+      )}
     </>
   );
+}
+
+// The cores a core-picking form offers: a core in service cannot be released, only set back first.
+export function pickerFor(mode: Mode, held: Reservation["cores"]) {
+  if (mode === "request-release") {
+    return { legend: "Cores to free", cores: held.filter((core) => !core.in_service) };
+  }
+  if (mode === "mark-in-service") {
+    return { legend: "Cores to mark In service", cores: held.filter((core) => !core.in_service) };
+  }
+  if (mode === "undo-in-service") {
+    return { legend: "Cores to set back to Reserved", cores: held.filter((core) => core.in_service) };
+  }
+  return null;
 }
 
 // "Planner X · Planned 2026-12-01 · Imported · Last Approved · 12 d"
@@ -100,6 +127,7 @@ export function ReservationCard({ reservation, onChanged }: { reservation: Reser
   const [releasing, setReleasing] = useState(false);
   const { mode, remarks, setRemarks, message } = action;
   const held = reservation.cores.filter((core) => core.held);
+  const pickable = pickerFor(mode, held);
   const toggle = (coreId: number) => {
     action.setPick((old) => {
       const next = new Set(old);
@@ -127,8 +155,9 @@ export function ReservationCard({ reservation, onChanged }: { reservation: Reser
       )}
       <ReservationSummary reservation={reservation} variant="card" />
 
-      {mode === "request-release" && (
-        <ReleasePicker reservation={reservation} held={held} pick={action.pick} onToggle={toggle} />
+      {pickable && (
+        <CorePicker reservation={reservation} held={pickable.cores} pick={action.pick} legend={pickable.legend}
+          onToggle={toggle} />
       )}
       {mode && (
         <label className="block text-sm font-medium">Remarks (optional)

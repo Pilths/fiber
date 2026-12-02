@@ -6,8 +6,8 @@ import { EVENT_WORD } from "@/lib/status";
 export type Reservation = components["schemas"]["ReservationOut"];
 export type Me = components["schemas"]["CurrentUser"];
 
-// The open form of one reservation: reject or decline-release ask for remarks, request-release for cores.
-export type Mode = "reject" | "decline-release" | "request-release" | null;
+// The open form of one reservation: reject or decline-release ask for remarks; the other three ask for cores.
+export type Mode = "reject" | "decline-release" | "request-release" | "mark-in-service" | "undo-in-service" | null;
 
 // The reservation's named cores grouped by segment, in order of first appearance.
 export function groupCores(reservation: Reservation) {

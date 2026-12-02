@@ -66,4 +66,6 @@ export const EVENT_WORD: Record<string, string> = {
   release_declined: "Release declined",
   corrected: "Corrected",
   assigned: "Cores assigned",
+  in_service: "Marked In service",
+  service_undone: "Set back to Reserved",
 };

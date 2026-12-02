@@ -103,7 +103,7 @@
   .card-h h2, .card-title { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; }
   /* Dashboard-only look (v7 palette). display: contents keeps the cards in the page grid. */
   .dash { display: contents; --s-free: #1f9a6f; --s-req: #2f6fdc; --s-res: #b98a0c; --s-use: #6b7684; --s-cut: #d63a3a;
-    --heat-lo: #f6e9f4; --heat-mid: #c58bbd; --heat-hi: #7a2a70; --heat-ink: #0a0a0a; --d-border: #d9dfe7; --d-fill: #eef1f5; --d-text: #1a2029; --d-muted: #667282; color: var(--d-text); }
+    --heat-lo: #f6e9f4; --heat-mid: #c58bbd; --heat-hi: #5e1a56; --heat-ink: #0a0a0a; --d-border: #d9dfe7; --d-fill: #eef1f5; --d-text: #1a2029; --d-muted: #667282; color: var(--d-text); }
   .dash .card { border-color: var(--d-border); border-radius: 12px; box-shadow: 0 1px 2px rgba(24, 32, 43, .06), 0 4px 14px rgba(24, 32, 43, .04); }
   .dash .card-h { border-bottom-color: var(--d-border); }
   .dash .h-red { color: var(--s-cut); border-color: var(--s-cut); }

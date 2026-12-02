@@ -2,12 +2,12 @@ import { Fragment, useId, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { elementCounts } from "@/lib/format";
 import {
-  isNewCluster, needsTarget, pickFor,
+  needsTarget,
   type ColourMode, type GroupChoice, type KmzGroup, type Target, type TargetLists,
 } from "@/lib/useKmzUpload";
 
-const TARGETS: [Target, string][] = [["segment", "Segment"], ["site", "Site"], ["cluster", "Cluster"], ["skip", "-"]];
-const PICK_LABEL: Record<Target, string> = { segment: "Segment", site: "Site", cluster: "Cluster", skip: "" };
+const TARGETS: [Target, string][] = [["segment", "Segment"], ["site", "Site"], ["skip", "-"]];
+const PICK_LABEL: Record<Target, string> = { segment: "Segment", site: "Site", skip: "" };
 
 type RowProps = {
   group: KmzGroup;
@@ -43,7 +43,7 @@ function Status({ group, choice, lists }: Omit<RowProps, "onChange">) {
   return <span className="inline-flex items-center gap-1.5"><Icon name="ch" />Ready</span>;
 }
 
-// Type-ahead on the native <datalist>; the name must match one in the list (a cluster name may be new).
+// Type-ahead on the native <datalist>; the name must match one in the list.
 function Picker({ group, choice, lists, onChange }: RowProps) {
   const id = useId();
   if (choice.target === "skip") {
@@ -53,10 +53,6 @@ function Picker({ group, choice, lists, onChange }: RowProps) {
   if (lists) {
     options = lists[choice.target];
   }
-  let marker = null;
-  if (isNewCluster(choice, lists)) {
-    marker = <span className="pill h-blue">New</span>;
-  }
   return (
     <span className="flex items-center gap-2">
       <input className="field" list={id} value={choice.pick} autoComplete="off"
@@ -64,38 +60,7 @@ function Picker({ group, choice, lists, onChange }: RowProps) {
         aria-invalid={needsTarget(choice, lists)}
         onChange={(event) => onChange({ pick: event.target.value })} />
       <datalist id={id}>{options.map((option) => <option key={option.id} value={option.name} />)}</datalist>
-      {marker}
     </span>
-  );
-}
-
-function Members({ group, choice, lists, onChange }: RowProps) {
-  const names = new Map((lists?.site ?? []).map((site) => [site.id, site.name]));
-  const toggle = (siteId: number, checked: boolean) => {
-    let members = choice.members.filter((member) => member !== siteId);
-    if (checked) {
-      members = [...members, siteId];
-    }
-    onChange({ members });
-  };
-  if (group.member_site_ids.length === 0) {
-    return <p className="text-body text-muted-foreground">No site inside this area.</p>;
-  }
-  return (
-    <fieldset>
-      <legend className="lbl">Sites in the new cluster</legend>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1">
-        {group.member_site_ids.map((siteId) => (
-          <li key={siteId}>
-            <label className="flex items-center gap-2 text-body">
-              <input type="checkbox" checked={choice.members.includes(siteId)}
-                onChange={(event) => toggle(siteId, event.target.checked)} />
-              {names.get(siteId) ?? `Site ${siteId}`}
-            </label>
-          </li>
-        ))}
-      </ul>
-    </fieldset>
   );
 }
 
@@ -115,9 +80,8 @@ function Elements({ group }: { group: KmzGroup }) {
 function GroupRow({ group, choice, lists, onChange, fixed }: RowProps) {
   const [open, setOpen] = useState(false);
   const changeTarget = (target: Target) => {
-    onChange({ target, included: target !== "skip", pick: pickFor(target, group) });
+    onChange({ target, included: target !== "skip", pick: "" });
   };
-  const newCluster = isNewCluster(choice, lists) && choice.included;
   let toggleLabel = "Show elements";
   if (open) {
     toggleLabel = "Hide elements";
@@ -159,12 +123,11 @@ function GroupRow({ group, choice, lists, onChange, fixed }: RowProps) {
           </select>
         </td>
       </tr>
-      {(open || newCluster) && (
+      {open && (
         <tr>
           <td />
           <td colSpan={fixed ? 4 : 6} className="h-auto! space-y-2 py-2! text-left!">
-            {open && <Elements group={group} />}
-            {newCluster && <Members group={group} choice={choice} lists={lists} onChange={onChange} />}
+            <Elements group={group} />
           </td>
         </tr>
       )}
