@@ -106,7 +106,7 @@ export function PastePortsDialog({ segmentId, siteA, siteB, cores, onClose, onAp
 }) {
   const paste = usePastePorts(segmentId, onApplied);
   const applyWord = paste.ready === 1 ? "core" : "cores";
-  const applyOff = paste.ready === 0 || paste.busy;
+  const applyOff = paste.ready === 0 || paste.busy || paste.remarksMissing;
   const title = `Paste ports · ${siteA} – ${siteB} · ${cores} cores`;
   return (
     <Dialog title={title} onClose={onClose} cls="m-auto w-[760px]">
@@ -122,6 +122,12 @@ export function PastePortsDialog({ segmentId, siteA, siteB, cores, onClose, onAp
       </div>
       {paste.result && <PreviewTable result={paste.result} siteA={siteA} siteB={siteB} />}
       {paste.result && <p className="mt-2 text-body" role="status">{countsText(paste.result)}</p>}
+      {paste.needsRemarks && (
+        <label className="mt-3 block">
+          <span className="block text-body font-semibold">Remarks (required)</span>
+          <input className="field" value={paste.remarks} onChange={(event) => paste.setRemarks(event.target.value)} />
+        </label>
+      )}
       <div className="mt-5 flex justify-end gap-2">
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <button type="button" className="btn btn-p" disabled={applyOff} onClick={paste.apply}>

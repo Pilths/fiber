@@ -30,6 +30,7 @@ JOIN sites a ON a.id = s.site_a_id
 JOIN sites b ON b.id = s.site_b_id
 WHERE p.id = :port_row_id AND c.id = :core_id
 """
+CORE_HELD_SQL = "SELECT 1 FROM core_holds WHERE core_id = :core_id"
 LOCK_SEGMENT_SQL = "SELECT id FROM segments WHERE id = :segment_id FOR UPDATE"
 PORT_LABEL_SQL = "SELECT port_id FROM ports WHERE id = :port_row_id"
 PASTE_SEGMENT_SQL = """
@@ -38,7 +39,8 @@ FROM segments s JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site
 WHERE s.id = :segment_id
 """
 PASTE_CORES_SQL = """
-SELECT c.id, c.number, pa.port_id AS port_a, pb.port_id AS port_b
+SELECT c.id, c.number, pa.port_id AS port_a, pb.port_id AS port_b,
+       EXISTS (SELECT 1 FROM core_holds h WHERE h.core_id = c.id) AS held
 FROM cores c
 LEFT JOIN ports pa ON pa.id = c.port_a_id
 LEFT JOIN ports pb ON pb.id = c.port_b_id
@@ -62,6 +64,7 @@ SET_CORE_PORT_SQL = {
 # ---------- core ports (typed by hand; the reservation upload does not import ports) ----------
 
 PORT_ENDS = ("port_a", "port_b")
+HELD_REMARKS_TEXT = "Remarks are required to change the ports of a held core."
 
 class CorePortsBody(BaseModel):
     # Label at the segment's first site; null or empty clears it; not sent = untouched.
@@ -140,6 +143,8 @@ def _write_core_ports(
             _refuse_port_outside_segment(db, port_row_id, label, core_id, site_id)
             new_port_ids[field_name] = port_row_id
         edits.append((field_name, old, label))
+    if edits and not remarks.strip() and db.execute(text(CORE_HELD_SQL), {"core_id": core_id}).first():
+        raise Invalid(HELD_REMARKS_TEXT)
     for field_name, port_row_id in new_port_ids.items():
         db.execute(text(SET_CORE_PORT_SQL[field_name]), {"port_row_id": port_row_id, "core_id": core_id})
     if edits:
@@ -173,6 +178,7 @@ class PastePortsBody(BaseModel):
     port_a: list[str] | None = Field(None, max_length=MAX_PASTED_LINES)  # null leaves end A untouched
     port_b: list[str] | None = Field(None, max_length=MAX_PASTED_LINES)
     apply: bool = False  # false = preview only, nothing is written
+    remarks: Remarks = ""  # required on apply when a changed core is held
 
     @model_validator(mode="after")
     def need_one_list(self) -> "PastePortsBody":
@@ -189,6 +195,7 @@ class PastePortRow(BaseModel):
     port_b_new: str | None
     status: Literal["new", "replaces", "unchanged", "problem"]
     problem: str | None = None
+    held: bool = False  # a held core needs remarks to change its ports
 
 
 class PastePortCounts(BaseModel):
@@ -300,7 +307,7 @@ def _paste_row(
         core_number=number,
         port_a_old=old["port_a"], port_a_new=new["port_a"],
         port_b_old=old["port_b"], port_b_new=new["port_b"],
-        status=status, problem=problem,
+        status=status, problem=problem, held=bool(core and core["held"]),
     )
 
 
@@ -327,7 +334,9 @@ def _paste_preview(
     return PastePortsResult(rows=rows, counts=counts, applied=False), core_ids
 
 
-def _apply_paste(db: Session, admin: Admin, result: PastePortsResult, core_ids: dict[int, int]) -> None:
+def _apply_paste(
+    db: Session, admin: Admin, result: PastePortsResult, core_ids: dict[int, int], remarks: str
+) -> None:
     for row in result.rows:
         if row.status not in ("new", "replaces"):
             continue
@@ -336,7 +345,7 @@ def _apply_paste(db: Session, admin: Admin, result: PastePortsResult, core_ids: 
             wanted["port_a"] = row.port_a_new
         if row.port_b_new != row.port_b_old:
             wanted["port_b"] = row.port_b_new
-        _write_core_ports(db, admin, core_ids[row.core_number], wanted, "", check_owners=False)
+        _write_core_ports(db, admin, core_ids[row.core_number], wanted, remarks, check_owners=False)
 
 
 @router.post("/segments/{segment_id}/ports")
@@ -346,7 +355,7 @@ def paste_segment_ports(db: DB, admin: Admin, segment_id: int, body: PastePortsB
     result, core_ids = _paste_preview(db, segment_id, body)
     if not body.apply:
         return result
-    _apply_paste(db, admin, result, core_ids)
+    _apply_paste(db, admin, result, core_ids, body.remarks)
     db.commit()
     result.applied = True
     return result
