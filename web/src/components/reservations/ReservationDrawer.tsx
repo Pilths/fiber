@@ -209,14 +209,14 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
         </dl>
         <section>
           <h3 className="font-semibold">Cores</h3>
-          <table className="tbl mt-2 [&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-3">
+          <table className="tbl mt-2 [&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
             <colgroup>
               <col className={ticking ? "w-[72px]" : "w-14"} /><col /><col className={control ? "w-[86px]" : "w-[90px]"} /><col className={control ? "w-[86px]" : "w-[90px]"} />
               <col className={statusWidth} />
             </colgroup>
             <thead>
               <tr>
-                <th scope="col" className="text-left">Core</th><th scope="col" className="text-left">Ports</th>
+                <th scope="col" className={ticking ? "!pl-6 text-left" : "text-left"}>Core</th><th scope="col" className="text-left">Ports</th>
                 <th scope="col" className="text-right">Calculated</th><th scope="col" className="text-right">Measured</th>
                 <th scope="col" className="text-left">Status</th>
               </tr>
@@ -273,7 +273,7 @@ export function ReservationDrawer({ reservation, admin, pager, onClose, onChange
   notify: (text: string) => void; onViewCores: ViewCores;
 }) {
   const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
-  const title = `${reservation.srf_id} · ${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
+  const title = `${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
   return (
     <Dialog title={title} onClose={onClose} cls={`${DRAWER_CLASS.replace("w-[460px]", "w-[560px]")} flex flex-col`} backdrop>
       <div className="mt-3 flex items-center justify-between gap-3">
