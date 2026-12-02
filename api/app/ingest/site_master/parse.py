@@ -66,6 +66,8 @@ def _parse_row(kind: str, headers: list[str], values: tuple[Any, ...]) -> Item:
     reasons: list[str] = []
 
     key = _cell_text(fields.get("sitename"))
+    if key:
+        key = " ".join(key.split())  # one space between words; digits and letters untouched
     lat, lat_error = _num(fields.get("latitudeindecimal"))
     lon, lon_error = _num(fields.get("longitudeindecimal"))
     coordinate_problem = _coordinate_problem(lat, lon, lat_error, lon_error)
