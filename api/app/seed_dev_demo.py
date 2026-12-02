@@ -22,7 +22,7 @@ from app.loss.service import calculated_loss_db
 PREFIX = "DEMO-"
 FIELD_TEAM = "DEMO"
 APPEND_ONLY_TABLES = ("reservations", "reservation_events", "reservation_cores", "release_cores", "service_cores",
-                      "measurements")
+                      "assign_cores", "measurements")
 
 
 @dataclass
@@ -97,6 +97,7 @@ OWN_EVENTS = f"SELECT id FROM reservation_events WHERE reservation_id = {IDS}"
 DELETE_STEPS = (
     f"DELETE FROM release_cores WHERE event_id IN ({OWN_EVENTS})",
     f"DELETE FROM service_cores WHERE event_id IN ({OWN_EVENTS})",
+    f"DELETE FROM assign_cores WHERE event_id IN ({OWN_EVENTS})",
     f"DELETE FROM core_holds WHERE reservation_id = {IDS}",
     f"DELETE FROM reservation_events WHERE reservation_id = {IDS}",
     f"DELETE FROM reservation_cores WHERE reservation_id = {IDS}",
@@ -249,10 +250,11 @@ def remove_all() -> None:
 def main() -> None:
     require_development("seed_dev_demo")
     require_local_dev_database()
-    if "--remove" in sys.argv[1:]:
+    flags = sys.argv[1:]
+    if "--remove" in flags or "--reset" in flags:
         remove_all()
-        return
-    add_all()
+    if "--remove" not in flags:
+        add_all()
 
 
 if __name__ == "__main__":
