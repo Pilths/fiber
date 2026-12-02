@@ -44,7 +44,7 @@ FIELDS = ("distance_km", "route", "section", "survey_cores", "cable_size")  # se
 DEFAULT_CABLE_SIZE = 144  # segments.cable_size default, used for a new segment with no Total cores
 MAX_DISTANCE = Decimal("9999999.999")  # numeric(10,3)
 
-SELECT_SITES_BY_NAME = "SELECT id, name, active FROM sites WHERE name = ANY(:names)"
+SELECT_SITES_BY_NAME = "SELECT id, name, active FROM sites WHERE lower(name) = ANY(:names)"
 # n_cores: same idea as the Reservation upload, the core rows that count as verified now.
 SELECT_SEGMENTS = """
     SELECT id, site_a_id, site_b_id, distance_km, route, section, survey_cores, cable_size,
@@ -137,9 +137,9 @@ def _parse_row(headers: list[str], values: tuple[Any, ...]) -> Item:
     if link is None:
         reasons.append("Link is blank")
     else:
-        pair = None if re.search(r"\s", str(fields["link"]).strip()) else split_nodes(link)
+        pair = split_nodes(link)
         if pair is None:
-            reasons.append("Link must be two different site names joined by a dash, like AAAA-BBBB, with no spaces")
+            reasons.append("Link must be two different site names joined by a dash, like AAAA-BBBB")
         else:
             site_a = pair[0]
             site_b = pair[1]
@@ -210,7 +210,9 @@ def _pair_key(item: Item) -> frozenset:
     return frozenset((item.parsed["a"], item.parsed["b"]))
 
 
-def _problems(item: Item, pairs: Counter, items: list[Item], sites: dict[str, Any]) -> list[str]:
+def _problems(
+    item: Item, pairs: Counter, items: list[Item], sites: dict[str, Any], folded: dict[str, Any]
+) -> list[str]:
     parsed = item.parsed
     reasons = list(parsed["reasons"])
     if not parsed["a"]:
@@ -221,7 +223,9 @@ def _problems(item: Item, pairs: Counter, items: list[Item], sites: dict[str, An
         reasons.append(f"duplicate link in file (rows {', '.join(map(str, same_link))})")
     for name in (parsed["a"], parsed["b"]):
         if name not in sites:
-            reasons.append(f"site {name} is not in the dashboard")
+            near = folded.get(name.casefold())
+            hint = f" (the dashboard has {near.name}; letter case must match)" if near else ""
+            reasons.append(f"site {name} is not in the dashboard{hint}")
         elif not sites[name].active:
             reasons.append(f"site {name} is not active in the dashboard")
     return reasons
@@ -275,14 +279,16 @@ def _too_many_verified(item: Item, row: Any) -> str | None:
 
 def evaluate(db: Session, parsed: Parsed) -> list[Item]:
     """Set status, reason, group, changes and db_id on every item."""
-    names = {name for item in parsed.items for name in (item.parsed["a"], item.parsed["b"]) if name}
-    sites = {row.name: row for row in db.execute(text(SELECT_SITES_BY_NAME), {"names": sorted(names)})}
+    names = {name.casefold() for item in parsed.items for name in (item.parsed["a"], item.parsed["b"]) if name}
+    found = list(db.execute(text(SELECT_SITES_BY_NAME), {"names": sorted(names)}))
+    sites = {row.name: row for row in found}
+    folded = {row.name.casefold(): row for row in found}
     segment_rows = db.execute(text(SELECT_SEGMENTS)).mappings()
     segments = {frozenset((row["site_a_id"], row["site_b_id"])): row for row in segment_rows}
     protected = load_protected(db, "segment")
     pairs = Counter(_pair_key(item) for item in parsed.items if item.parsed["a"])
     for item in parsed.items:
-        reasons = _problems(item, pairs, parsed.items, sites)
+        reasons = _problems(item, pairs, parsed.items, sites, folded)
         item.reason = "; ".join(reasons) or None
         item.status = "needs_review" if reasons else "ready"
         if reasons:

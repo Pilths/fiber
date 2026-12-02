@@ -132,7 +132,8 @@ def diff_fields(parsed: dict[str, Any], row: DbSite,
 
 
 def _duplicate_reason(items: list[Item], key: str) -> str:
-    rows = ", ".join(str(item.row_number) for item in items if item.parsed["key"] == key)
+    same = [item for item in items if item.parsed["key"] and item.parsed["key"].casefold() == key.casefold()]
+    rows = ", ".join(str(item.row_number) for item in same)
     return f"duplicate site_name '{key}' in file (rows {rows})"
 
 
@@ -179,12 +180,17 @@ def _eval_sheet(
         result.hard = True
         return result
     key_counts = Counter(item.parsed["key"] for item in parsed_sheet.items if item.parsed["key"])
+    folded_counts = Counter(name.casefold() for name in key_counts.elements())
+    folded_names = {name.casefold(): name for name in snapshot}
     for item in parsed_sheet.items:
         reasons = list(item.parsed["reasons"])
         key = item.parsed["key"]
-        if key and key_counts[key] > 1:
+        if key and folded_counts[key.casefold()] > 1:
             reasons.append(_duplicate_reason(parsed_sheet.items, key))
         row = snapshot.get(key) if key else None
+        if key and row is None and key.casefold() in folded_names:
+            near = folded_names[key.casefold()]
+            reasons.append(f"site name differs only by letter case from '{near}' in the dashboard")
         if row and row.cls != kind:
             reasons.append(f"name already used by a {row.kind} in the database")
         _set_group(item, row, reasons, protected)

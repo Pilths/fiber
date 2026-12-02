@@ -31,3 +31,25 @@ def test_dashboard_rename_with_dash_is_422(client, db):
     sid = one(db, "SELECT id FROM sites WHERE name = 'AAAA'")
     r = client.post(f"/api/admin/sites/{sid}", json={"name": "A-B"}, headers=tru.ADMIN)
     assert r.status_code == 422
+
+
+def test_segment_list_site_names_with_spaces_and_numbers(client, admin, db):
+    for name in ("KL Hub 2", "Ipoh DC"):
+        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": name})
+    data = tsl.workbook([tsl.row("KL Hub 2 - Ipoh DC"), tsl.row("kl hub 2-Ipoh DC")])
+    upload = tsl.post(client, data).json()["upload_id"]
+    problems = tsl.problems(client, upload)
+    assert 2 not in problems
+    assert "the dashboard has KL Hub 2" in problems[3]
+
+
+def test_site_master_double_space_collapses_and_case_variant_needs_review(client, db):
+    mkuser(db, "boss", "admin")
+    tsm.login(client, "boss")
+    tsm.seed_sites(db, ["Klang Hut 2"])
+    names = ["Klang  Hut 2", "new  site 3", "NEW SITE 3", "Other 4"]
+    data = tsm.workbook([tsm.site(name) for name in names])
+    upload = tsm.post(client, data).json()["upload_id"]
+    problems = {p["key"]: p["reason"] for p in tsm.rows(client, upload, "sites", "problem")["items"]}
+    assert set(problems) == {"new site 3", "NEW SITE 3"}  # same name apart from case: both need review
+    assert "Klang Hut 2" not in problems  # double space collapsed, matches the existing site
