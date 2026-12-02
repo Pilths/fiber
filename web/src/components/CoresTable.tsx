@@ -12,7 +12,7 @@ type GroupKey = CoreStatus | "Unassigned";
 type Group = { status: GroupKey; count: number; rows: Row[] };
 
 const ORDER: GroupKey[] = ["Requested", "Reserved", "In use", "Unassigned", "Available"];
-const COLUMN_NAMES = ["Cores", "Customer", "Planner", "SRF", "Planned", "Days held", "Ports"];
+const COLUMN_NAMES = ["Cores", "Customer", "Planner", "SRF", "Planned date", "Days held", "Ports"];
 const STATUS_WORD_CLASS = "inline-flex items-center gap-2 font-semibold whitespace-nowrap";
 
 function unassignedGroup(detail: Detail): Group {
