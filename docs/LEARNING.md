@@ -174,6 +174,12 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 - Why it's used here: a held core is in use by a customer, so the reason for any port change is kept in history (`data_edits.remarks`).
 - Learn more: server-side validation
 
+### Check the rule only where a value changes (Registered cores vs Total cores)
+- In simple words: a new house rule should stop new mistakes, not lock the doors of rooms that were already untidy. The check runs only when an edit touches Registered cores or Total cores, using the new value if sent and the saved one if not.
+- Where in our code: `_check_registered_within_total` in `api/app/admin_edits/segments.py`, tests `api/tests/test_registered_total.py`.
+- Why it's used here: a segment cannot have more registered cores than its cable has, but old data must stay editable (the dev database has none above today).
+- Learn more: validation on write, backward-compatible constraints
+
 ### Database triggers
 - In simple words: a guard at the door of a table. Any attempt to change an old row is stopped.
 - Where in our code: `forbid_change()` in `api/alembic/versions/0001_baseline.py`, attached to `reservations`, `reservation_events`, `reservation_cores`, `assign_cores`, `release_cores`, `data_edits` and `measurements`.
