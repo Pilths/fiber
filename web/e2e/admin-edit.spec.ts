@@ -265,8 +265,8 @@ test("admin opens a site from the segment diagram: fields, deactivation refused,
 
 test("reservation History disclosure lists events in order", async ({ page }) => {
   await signIn(page, "planner1");
-  await page.getByRole("button", { name: /My reservations/ }).click();
-  const card = page.getByRole("region", { name: "My reservations" })
+  await page.getByRole("button", { name: /Reservations/ }).click();
+  const card = page.getByRole("region", { name: "Reservations" })
     .getByTestId("reservation")
     .filter({ hasText: "DEV Telco Alpha" })
     .filter({ hasText: "Approved" })

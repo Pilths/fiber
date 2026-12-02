@@ -31,7 +31,7 @@ function Overview({ reservation, created }: { reservation: Reservation; created:
   return (
     <dl className="text-sm">
       <Row label="Customer">{reservation.customer}{reservation.is_new_customer && " (new customer)"}</Row>
-      <Row label="Status"><StatusBadge status={reservation.status} /></Row>
+      <Row label="Status"><StatusBadge reservation={reservation} /></Row>
       <Row label="Source">{reservation.imported ? "Excel import" : "Dashboard"}</Row>
       <Row label="Planned date">{formatDate(reservation.planned_date)}</Row>
       <Row label="Created">{formatDateTime(created)}</Row>

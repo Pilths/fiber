@@ -1,95 +1,123 @@
-import { formatDate, plural } from "@/lib/format";
-import { groupCores, type Reservation, useReservationAction } from "@/components/reservations/reservation";
-import { ReservationChips } from "@/components/reservations/ReservationSummary";
+import { useState } from "react";
+import { formatDate } from "@/lib/format";
+import { errorCls } from "@/lib/status";
+import {
+  rowAction, type Reservation, segmentNames, type Shown, shownStatus, STATUS_LABEL, useReservationAction,
+} from "@/components/reservations/reservation";
 
-// Status is always a word; colour only backs it up.
-export const STATUS_BADGE: Record<Reservation["status"], { label: string; cls: string }> = {
-  pending: { label: "Pending approval", cls: "h-amber" },
-  approved: { label: "Approved", cls: "h-green" },
-  rejected: { label: "Rejected", cls: "h-red" },
-  withdrawn: { label: "Withdrawn", cls: "border-border text-muted-foreground" },
-  ended: { label: "Ended (released)", cls: "border-border text-muted-foreground" },
+const STATUS_CLASS: Record<Shown, string> = {
+  pending: "h-amber",
+  approved: "h-green",
+  stale: "h-amber",
+  release: "h-blue",
+  inservice: "h-plain",
+  ended: "border-border text-muted-foreground",
+  rejected: "h-red",
+  withdrawn: "border-border text-muted-foreground",
 };
 
-const ACTION_LABEL: Record<string, string> = {
-  withdraw: "Withdraw",
-  keep: "Keep",
-  "request-release": "Request release",
-  release: "Release",
-  "mark-in-service": "Mark In service",
-  "undo-in-service": "Set back to Reserved",
+// One label per reservation; the word carries the status, colour only backs it up.
+export function StatusBadge({ reservation }: { reservation: Reservation }) {
+  const shown = shownStatus(reservation);
+  return <span className={`pill ${STATUS_CLASS[shown]}`}>{STATUS_LABEL[shown]}</span>;
+}
+
+const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned", "Action"];
+// Fixed widths in px, Route takes the rest.
+const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[110px]", "w-[220px]"];
+const ALIGN: Record<string, string> = {
+  SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-right px-0",
 };
-// These two run at once; every other action needs cores or remarks, so its button opens the drawer.
-const RUNS_AT_ONCE = new Set(["withdraw", "keep"]);
+// The first cell starts at the card's content edge (same x as the title), the last ends at the right edge.
+const EDGES = "first:pl-0 last:pr-0";
 
-function segmentNames(reservation: Reservation): string[] {
-  const names = groupCores(reservation).map(([segment]) => segment);
-  const counted = reservation.unassigned_segment;
-  if (counted && !names.includes(counted)) {
-    names.push(counted);
-  }
-  return names;
+// The table every reservation list uses: one header, one set of column widths. Planner shows only when asked.
+export function ReservationTable({ showPlanner, children }: { showPlanner: boolean; children: React.ReactNode }) {
+  const shown = COLUMNS.map((name, index) => ({ name, width: WIDTHS[index] })).filter(
+    (column) => showPlanner || column.name !== "Planner",
+  );
+  return (
+    <table className="tbl">
+      <caption className="sr-only">Reservations</caption>
+      <colgroup>{shown.map((column) => <col key={column.name} className={column.width} />)}</colgroup>
+      <thead>
+        <tr>
+          {shown.map((column) => (
+            <th key={column.name} scope="col" className={`${ALIGN[column.name] ?? ""} ${EDGES}`}>{column.name}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
 }
 
-function ageText(days: number) {
-  return days === 0 ? "today" : `${days} d ago`;
+// Text cells keep one line and show the full text on hover, so every row stays 40px.
+function Clip({ text }: { text: string }) {
+  return <span className="block truncate" title={text}>{text}</span>;
 }
 
-export function StatusBadge({ status }: { status: Reservation["status"] }) {
-  const badge = STATUS_BADGE[status];
-  return <span className={`pill ${badge.cls}`}>{badge.label}</span>;
-}
-
-// One line of main facts; the drawer holds the rest.
-export function ReservationRow({ reservation, onOpen, onChanged }: {
-  reservation: Reservation; onOpen: () => void; onChanged: () => void;
+// One table row of main facts; the drawer holds the rest. Only Keep runs at once; Withdraw asks to confirm first.
+export function ReservationRow({ reservation, showPlanner, onOpen, onChanged }: {
+  reservation: Reservation; showPlanner: boolean; onOpen: () => void; onChanged: () => void;
 }) {
   const action = useReservationAction(reservation.id, onChanged);
+  const [confirming, setConfirming] = useState(false);
   const names = segmentNames(reservation);
   const route = names[0]?.replace(" - ", " → ");
   const cores = reservation.cores.filter((core) => core.held).length + reservation.remaining_unassigned;
-  const first = reservation.actions.find((name) => name in ACTION_LABEL);
-  const press = (event: React.MouseEvent) => {
+  const primary = rowAction(reservation);
+  const stop = (then: () => void) => (event: React.MouseEvent) => {
     event.stopPropagation();
-    if (first && RUNS_AT_ONCE.has(first)) {
-      action.run(first as "withdraw" | "keep");
-      return;
+    then();
+  };
+  const press = () => {
+    if (primary?.name === "keep") {
+      action.run("keep");
+    } else if (primary?.name === "withdraw") {
+      setConfirming(true);
+    } else {
+      onOpen();
     }
-    onOpen();
   };
   return (
-    <li className="cursor-pointer space-y-2 rounded-xl border border-border bg-white p-4" data-testid="reservation"
-      onClick={onOpen}>
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">
-          <button type="button" className="text-left" onClick={(event) => { event.stopPropagation(); onOpen(); }}>
-            #{reservation.id} {reservation.customer}
-          </button>
-        </h3>
-        <div className="flex items-center gap-2">
-          <StatusBadge status={reservation.status} />
-          {first && (
-            <button type="button" className="btn btn-sm" disabled={action.busy} onClick={press}>
-              {ACTION_LABEL[first]}
-            </button>
-          )}
-          <button type="button" className="btn btn-sm" aria-label={`Details of reservation ${reservation.id}`}
-            onClick={(event) => { event.stopPropagation(); onOpen(); }}>⋯</button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {route && <span>{route}</span>}
-        {names.length > 1 && <span className="pill border-border">+{names.length - 1} more</span>}
-        <span className="pill border-border">{plural(cores, "core")}</span>
-        {reservation.remaining_unassigned > 0 && (
-          <span className="pill h-amber">{reservation.remaining_unassigned} unassigned</span>
-        )}
-        <ReservationChips reservation={reservation} />
-        <time className="ml-auto text-muted-foreground" title={ageText(reservation.age_days)}>
-          {formatDate(reservation.last_event_at)}
-        </time>
-      </div>
-      {action.message && <p role="alert" className="text-sm font-medium text-destructive">{action.message}</p>}
-    </li>
+    <>
+      <tr className="cursor-pointer hover:bg-subtle" data-testid="reservation" onClick={onOpen}>
+        <td className={`text-left font-semibold ${EDGES}`}><Clip text={reservation.srf_id ?? "-"} /></td>
+        <td className="text-left"><Clip text={reservation.customer} /></td>
+        {showPlanner && <td className="text-left"><Clip text={reservation.planner} /></td>}
+        <td className="text-left">
+          <span className="flex gap-1" title={names.join(", ")}>
+            <span className="truncate">{route}</span>
+            {names.length > 1 && <span className="shrink-0 text-muted-foreground">+{names.length - 1} more</span>}
+          </span>
+        </td>
+        <td className="num px-2">{cores}</td>
+        <td className="px-2"><StatusBadge reservation={reservation} /></td>
+        <td className="num">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</td>
+        <td className="px-0 text-right">
+          <span className="inline-flex gap-2">
+            {primary && !confirming && (
+              <button type="button" className="btn btn-sm" disabled={action.busy} onClick={stop(press)}>
+                {primary.label}
+              </button>
+            )}
+            {confirming && (
+              <>
+                <button type="button" className="btn btn-sm btn-danger" disabled={action.busy}
+                  onClick={stop(() => action.run("withdraw"))}>Confirm withdraw</button>
+                <button type="button" className="btn btn-sm" onClick={stop(() => setConfirming(false))}>Cancel</button>
+              </>
+            )}
+            {!confirming && <button type="button" className="btn btn-sm" onClick={stop(onOpen)}>Details</button>}
+          </span>
+        </td>
+      </tr>
+      {action.message && (
+        <tr>
+          <td colSpan={showPlanner ? 8 : 7}><p role="alert" className={errorCls}>{action.message}</p></td>
+        </tr>
+      )}
+    </>
   );
 }

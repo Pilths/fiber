@@ -57,7 +57,7 @@ export function contrast(page: Page, selectors: Record<string, string>) {
 }
 
 // Main nav tabs, found inside the nav.
-export const tab = (page: Page, name: "Inventory" | "My reservations") =>
+export const tab = (page: Page, name: "Inventory" | "Reservations") =>
   page.getByRole("navigation", { name: "Main" }).getByRole("button", { name, exact: true }).click();
 
 // Inventory: select the segment through its #segment= link (the header search and the map are the UI ways in).

@@ -20,7 +20,7 @@ function writeViewHash(view: View) {
   }
 }
 
-// The tab shown, the header counts (approvals waiting, my stale reservations), and whether Upload was opened.
+// The tab shown, the header counts (waiting count, my stale reservations), and whether Upload was opened.
 export function useDashboardView() {
   const [view, setViewState] = useState<View>(location.hash === "#users" ? "users" : "map");
   const [bell, setBell] = useState<Bell | null>(null);

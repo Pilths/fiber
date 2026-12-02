@@ -1,4 +1,3 @@
-import { Icon } from "@/components/Icon";
 import { groupCores, type Reservation } from "@/components/reservations/reservation";
 
 function coreNumbers(cores: Reservation["cores"]) {
@@ -18,27 +17,8 @@ function releaseRequestedText(reservation: Reservation) {
   return requested.map((core) => core.number).join(", ");
 }
 
-// Status chips of a reservation; each carries a word, never colour alone. Approvals leaves out the waiting chip
-// (its Type column says it).
-export function ReservationChips({ reservation, showWaiting = true }: {
-  reservation: Reservation; showWaiting?: boolean;
-}) {
-  const waitingApproval = showWaiting && reservation.awaiting === "approval";
-  const waitingRelease = showWaiting && reservation.awaiting === "release";
-  if (!waitingApproval && !waitingRelease && !reservation.stale) {
-    return null;
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      {waitingApproval && <span className="pill h-amber"><Icon name="rq" />Waiting approval</span>}
-      {waitingRelease && <span className="pill h-blue"><Icon name="ex" />Release requested</span>}
-      {reservation.stale && <span className="pill h-amber"><Icon name="lo" />Stale</span>}
-    </div>
-  );
-}
-
 // The core lines of a reservation: cores by count, named cores per segment and cores waiting for release.
-// "card" (My reservations) uses small text and bold for the unassigned count; "row" (Approvals details) shows the
+// "card" (My reservations) uses small text and bold for the unassigned count; "row" (reservation details) shows the
 // release line whenever a release is awaited.
 export function ReservationSummary({ reservation, variant }: { reservation: Reservation; variant: "card" | "row" }) {
   const card = variant === "card";

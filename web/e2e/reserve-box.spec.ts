@@ -108,12 +108,13 @@ test("count-only reservation shows on the segment and in My reservations", async
   await signIn(page);
   await pickSegment(page, /^DEV Cyberjaya DC - DEV Bukit Jalil/);
   await expect(page.getByTestId("unassigned-row").first()).toContainText("3 cores");
-  await page.getByRole("button", { name: /My reservations/ }).click();
-  await expect(page.getByTestId("reservation").filter({ hasText: "3 unassigned" })).toBeVisible();
-  const pendingChip = page.getByRole("button", { name: /^Awaiting approval \d+$/ });
+  await page.getByRole("button", { name: /Reservations/ }).click();
+  const counted = page.getByTestId("reservation").filter({ hasText: "DEV Cyberjaya DC → DEV Bukit Jalil" });
+  await expect(counted.locator("td.num").getByText(/^3$/).first()).toBeVisible(); // the Cores column
+  const pendingChip = page.getByRole("button", { name: /^Pending approval \d+$/ });
   await pendingChip.click();
   await expect(pendingChip).toHaveAttribute("aria-pressed", "true");
-  const mine = page.getByRole("region", { name: "My reservations" });
+  const mine = page.getByRole("region", { name: "Reservations" });
   // The DEV data may hold no pending reservation, so check the filter against the chip count
   // instead of only looping over the cards (an empty loop proves nothing).
   const pendingCount = Number((await pendingChip.innerText()).replace(/\D/g, ""));
@@ -123,7 +124,7 @@ test("count-only reservation shows on the segment and in My reservations", async
   }
 });
 
-test("planner request shows as Pending in My reservations; admin sees Approvals", async ({ browser }) => {
+test("planner request shows as Pending in My reservations; admin sees it waiting", async ({ browser }) => {
   const planner = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   await signIn(planner, "planner2");
   const box = await openReserve(planner, "DEV Bukit Jalil TOC", "DEV Kuantan Hut");
@@ -134,14 +135,13 @@ test("planner request shows as Pending in My reservations; admin sees Approvals"
   await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await box.getByRole("button", { name: "Reserve 1 core" }).click();
   await expect(planner.getByTestId("request-sent")).toBeVisible();
-  await planner.getByRole("button", { name: /My reservations/ }).click();
+  await planner.getByRole("button", { name: /Reservations/ }).click();
   await expect(planner.getByTestId("reservation").first()).toContainText("Pending approval");
   await planner.getByRole("button", { name: "Withdraw" }).first().click(); // leave the dev data as found
+  await planner.getByRole("button", { name: "Confirm withdraw" }).click(); // Withdraw cannot be undone: one confirm
   await expect(planner.getByTestId("reservation").filter({ hasText: "Withdrawn" }).first()).toBeVisible();
 
   const admin = await (await browser.newContext()).newPage();
   await signIn(admin, "admin1");
-  await admin.getByRole("button", { name: /^Approvals/ }).click();
-  await expect(admin.getByRole("heading", { name: /^Approvals/ })).toBeVisible();
-  await expect(admin.getByRole("button", { name: "Approve" }).first()).toBeVisible();
+  await expect(admin.getByRole("navigation", { name: "Main" }).getByRole("button", { name: /^Approvals/ })).toHaveCount(0);
 });

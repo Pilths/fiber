@@ -6,6 +6,50 @@ import { EVENT_WORD } from "@/lib/status";
 export type Reservation = components["schemas"]["ReservationOut"];
 export type Me = components["schemas"]["CurrentUser"];
 
+// The one label a reservation shows. Release requested and Stale replace Approved; In service means every held
+// core is in service. The API status stays the base (pending, approved, rejected, withdrawn, ended).
+export type Shown = Reservation["status"] | "stale" | "release" | "inservice";
+
+export const STATUS_LABEL: Record<Shown, string> = {
+  pending: "Pending approval",
+  approved: "Approved",
+  stale: "Stale",
+  release: "Release requested",
+  inservice: "In service",
+  ended: "Ended",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
+};
+
+export function shownStatus(reservation: Reservation): Shown {
+  if (reservation.status !== "approved") {
+    return reservation.status;
+  }
+  if (reservation.awaiting === "release") {
+    return "release";
+  }
+  if (reservation.stale) {
+    return "stale";
+  }
+  const held = reservation.cores.filter((core) => core.held);
+  return held.length > 0 && held.every((core) => core.in_service) ? "inservice" : "approved";
+}
+
+// The one labelled button of a row: the first action the API allows for this status. Only Keep runs at once;
+// the others open the drawer (Withdraw asks to confirm first).
+const ROW_ACTIONS: Partial<Record<Shown, [string, string][]>> = {
+  pending: [["approve", "Review"], ["withdraw", "Withdraw"]],
+  release: [["decline-release", "Review release"]],
+  stale: [["keep", "Keep for 3 months"]],
+  approved: [["mark-in-service", "Mark in service"], ["request-release", "Request release"]],
+  inservice: [["release", "Release"], ["request-release", "Request release"]],
+};
+
+export function rowAction(reservation: Reservation): { name: string; label: string } | null {
+  const found = ROW_ACTIONS[shownStatus(reservation)]?.find(([name]) => reservation.actions.includes(name));
+  return found ? { name: found[0], label: found[1] } : null;
+}
+
 // The open form of one reservation: reject or decline-release ask for remarks; the other three ask for cores.
 export type Mode = "reject" | "decline-release" | "request-release" | "mark-in-service" | "undo-in-service" | null;
 
@@ -16,6 +60,16 @@ export function groupCores(reservation: Reservation) {
     bySegment.set(core.segment, [...(bySegment.get(core.segment) ?? []), core]);
   }
   return [...bySegment.entries()];
+}
+
+// Segment names of a reservation: the named cores' segments, then the count-only segment.
+export function segmentNames(reservation: Reservation): string[] {
+  const names = groupCores(reservation).map(([segment]) => segment);
+  const counted = reservation.unassigned_segment;
+  if (counted && !names.includes(counted)) {
+    names.push(counted);
+  }
+  return names;
 }
 
 // Label of the last event's remarks: "Rejected: ...", "Declined: ...", else "Remarks: ...".

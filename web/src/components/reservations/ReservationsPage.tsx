@@ -1,39 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
-import { useLoad } from "@/lib/useLoad";
-import { NeedsReview } from "@/components/reservations/NeedsReview";
+import { Card } from "@/components/Card";
+import { FilterBar } from "@/components/reservations/FilterBar";
 import { ReservationDrawer } from "@/components/reservations/ReservationDrawer";
-import { ReservationRow, STATUS_BADGE } from "@/components/reservations/ReservationRow";
-import type { Me, Reservation } from "@/components/reservations/reservation";
+import { ReservationRow, ReservationTable } from "@/components/reservations/ReservationRow";
+import type { Me } from "@/components/reservations/reservation";
+import { useLoad } from "@/lib/useLoad";
+import { useReservationFilter } from "@/lib/useReservationFilter";
 
-type Chip = "All" | "Action needed" | "Awaiting approval" | "Stale";
-type Sort = "newest" | "oldest" | "updated";
-
-const SORTS: [Sort, string][] = [["newest", "Newest first"], ["oldest", "Oldest first"], ["updated", "Recently updated"]];
-const STATUSES: Reservation["status"][] = ["pending", "approved", "rejected", "withdrawn", "ended"];
-
-const CHIPS: Chip[] = ["All", "Action needed", "Awaiting approval", "Stale"];
-
-const EMPTY_TEXT: Record<Chip, string> = {
-  All: "No reservations.",
-  "Action needed": "Nothing needs action.",
-  "Awaiting approval": "No reservations awaiting approval.",
-  Stale: "No stale reservations.",
-};
-
-// Which of the planner's reservations each chip shows. Action needed = the ones in GET /api/needs-review.
-function chipFilter(chip: Chip, needsAction: Set<number>): (reservation: Reservation) => boolean {
-  if (chip === "Action needed") {
-    return (reservation) => needsAction.has(reservation.id);
-  }
-  if (chip === "Awaiting approval") {
-    return (reservation) => reservation.status === "pending";
-  }
-  if (chip === "Stale") {
-    return (reservation) => reservation.stale;
-  }
-  return () => true;
-}
+type Scope = "all" | "mine";
 
 function readId(): number | null {
   const id = Number(new URLSearchParams(location.search).get("id"));
@@ -48,17 +23,6 @@ function withId(id: number | null): string {
     url.searchParams.set("id", String(id));
   }
   return url.toString();
-}
-
-function sorted(list: Reservation[], sort: Sort): Reservation[] {
-  const copy = [...list];
-  if (sort === "oldest") {
-    return copy.sort((a, b) => a.id - b.id);
-  }
-  if (sort === "updated") {
-    return copy.sort((a, b) => (b.last_event_at ?? "").localeCompare(a.last_event_at ?? ""));
-  }
-  return copy.sort((a, b) => b.id - a.id);
 }
 
 // The open drawer lives in the URL (?id=): opening adds a history entry, Back or Esc closes it.
@@ -90,68 +54,58 @@ function useDrawerId() {
   return { openId, open, close };
 }
 
-// My reservations: loaded once, filtered on the client by chip. The needs-review list is loaded here too and
-// shared with the Action needed section below, so it is fetched once. Only admins get that section: it lists
-// every planner's items, while for a planner it would repeat the Action needed chip.
-export function MyReservations({ me, onChanged }: { me: Me; onChanged: () => void }) {
-  const [chip, setChip] = useState<Chip>("All");
-  const [term, setTerm] = useState("");
-  const [status, setStatus] = useState<"" | Reservation["status"]>("");
-  const [sort, setSort] = useState<Sort>("newest");
+// Reservations: one list loaded once. The server decides the scope (a planner gets only their own, an admin gets
+// every planner's); an admin's My reservations tab is that list narrowed to their own on the client.
+export function ReservationsPage({ me, onChanged }: { me: Me; onChanged: () => void }) {
+  const admin = me.role === "admin";
+  const [scope, setScope] = useState<Scope>("all");
   const drawer = useDrawerId();
-  const mine = useLoad(() => api.get("/api/reservations", { query: { mine: true } }));
-  const review = useLoad(() => api.get("/api/needs-review"));
-  const needsAction = new Set((review.data ?? []).map((item) => item.reservation.id));
+  const list = useLoad(() => api.get("/api/reservations"));
+  const all = list.data;
+  const mine = all?.filter((reservation) => reservation.planner_id === me.id) ?? null;
+  const allPlanners = admin && scope === "all";
+  const filter = useReservationFilter(admin && scope === "mine" ? mine : all, allPlanners);
   const reloadAll = () => {
-    mine.reload();
-    review.reload();
+    list.reload();
     onChanged();
   };
-  const countOf = (name: Chip) => (mine.data ?? []).filter(chipFilter(name, needsAction)).length;
-  // ponytail: matches against all of a reservation's text (customer, segments, cores, ports); no per-field index
-  const needle = term.trim().toLowerCase();
-  const filtered = mine.data
-    ?.filter(chipFilter(chip, needsAction))
-    .filter((reservation) => !status || reservation.status === status)
-    .filter((reservation) => !needle || JSON.stringify(reservation).toLowerCase().includes(needle));
-  const shown = filtered && sorted(filtered, sort);
-  const opened = mine.data?.find((reservation) => reservation.id === drawer.openId);
+  const pickScope = (next: Scope) => {
+    setScope(next);
+    filter.reset();
+  };
+  const opened = all?.find((reservation) => reservation.id === drawer.openId);
   return (
     <>
-      <section aria-labelledby="mine-h" className="card mx-auto w-full max-w-4xl space-y-3">
-        <h2 id="mine-h" className="text-base leading-6 font-semibold">My reservations</h2>
-        <input type="search" className="field" aria-label="Search my reservations"
-          placeholder="Search customer, site, segment or core" value={term}
-          onChange={(event) => setTerm(event.target.value)} />
-        <div role="group" aria-label="Filter reservations" className="flex gap-2">
-          {CHIPS.filter((name) => name === "All" || name === chip || !mine.data || countOf(name) > 0).map((name) => (
-            <button key={name} type="button" className="chip" aria-pressed={chip === name} onClick={() => setChip(name)}>
-              {name} {mine.data ? countOf(name) : ""}
+      <Card id="res-h" title="Reservations" className="w-full">
+        {admin && (
+          <div role="group" aria-label="Reservations shown" className="mb-6 flex gap-2">
+            <button type="button" className="chip" aria-pressed={scope === "all"} onClick={() => pickScope("all")}>
+              All reservations <b>{all?.length ?? 0}</b>
             </button>
-          ))}
-          <select className="field ml-auto w-auto" aria-label="Status" value={status}
-            onChange={(event) => setStatus(event.target.value as "" | Reservation["status"])}>
-            <option value="">All statuses</option>
-            {STATUSES.map((name) => <option key={name} value={name}>{STATUS_BADGE[name].label}</option>)}
-          </select>
-          <select className="field w-auto" aria-label="Sort" value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}>
-            {SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </div>
-        {mine.error && <p role="alert">Could not load reservations.</p>}
-        {shown && shown.length === 0 && <p>{EMPTY_TEXT[chip]}</p>}
-        <ul className="space-y-3">
-          {shown?.map((reservation) => (
-            <ReservationRow key={reservation.id} reservation={reservation} onOpen={() => drawer.open(reservation.id)}
-              onChanged={reloadAll} />
-          ))}
-        </ul>
-      </section>
+            <button type="button" className="chip" aria-pressed={scope === "mine"} onClick={() => pickScope("mine")}>
+              My reservations <b>{mine?.length ?? 0}</b>
+            </button>
+          </div>
+        )}
+        <FilterBar filter={filter} showPlanner={allPlanners} />
+        {list.error && <p role="alert" className="mt-4">Could not load reservations.</p>}
+        {all && filter.shown.length === 0 && (
+          <p className="empty mt-4">
+            {filter.total === 0 ? "No reservations." : "No reservations match this view."}
+          </p>
+        )}
+        {filter.shown.length > 0 && (
+          <div className="mt-4">
+            <ReservationTable showPlanner={allPlanners}>
+              {filter.shown.map((reservation) => (
+                <ReservationRow key={reservation.id} reservation={reservation} showPlanner={allPlanners}
+                  onOpen={() => drawer.open(reservation.id)} onChanged={reloadAll} />
+              ))}
+            </ReservationTable>
+          </div>
+        )}
+      </Card>
       {opened && <ReservationDrawer reservation={opened} onClose={drawer.close} onChanged={reloadAll} />}
-      {me.role === "admin" && (
-        <NeedsReview data={review.data} error={review.error} onChanged={reloadAll} />
-      )}
     </>
   );
 }

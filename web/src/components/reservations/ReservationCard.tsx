@@ -2,19 +2,11 @@ import { useState } from "react";
 import { inputCls } from "@/lib/status";
 import { ReleaseBox } from "@/components/reservations/ReleaseBox";
 import { ReservationHistory } from "@/components/reservations/ReservationHistory";
-import { ReservationChips, ReservationSummary } from "@/components/reservations/ReservationSummary";
+import { StatusBadge } from "@/components/reservations/ReservationRow";
+import { ReservationSummary } from "@/components/reservations/ReservationSummary";
 import {
   lastEventText, lastRemarksLabel, type Mode, type Reservation, useReservationAction,
 } from "@/components/reservations/reservation";
-
-// Status is always text (and a symbol), never colour alone.
-const STATUS_LABEL: Record<Reservation["status"], string> = {
-  pending: "◔ Pending approval",
-  approved: "▨ Approved",
-  rejected: "✕ Rejected",
-  withdrawn: "○ Withdrawn",
-  ended: "○ Ended (released)",
-};
 
 const CONFIRM_WORD: Record<Exclude<Mode, null>, string> = {
   reject: "rejection",
@@ -144,10 +136,9 @@ export function ReservationCard({ reservation, onChanged }: { reservation: Reser
         <h3 className="font-semibold">
           #{reservation.id} {reservation.customer}{reservation.is_new_customer && " (new customer)"}
         </h3>
-        <span className="text-sm font-medium">{STATUS_LABEL[reservation.status]}</span>
+        <StatusBadge reservation={reservation} />
       </div>
       <p className="text-sm text-muted-foreground">{metaText(reservation)}</p>
-      <ReservationChips reservation={reservation} />
       {reservation.last_remarks && (
         <p className="text-sm font-medium" role="note">
           {lastRemarksLabel(reservation)}: {reservation.last_remarks}

@@ -9,7 +9,7 @@ const TAB_CLASS =
   "flex h-9 items-center gap-2 rounded-md px-2.5 whitespace-nowrap text-nav-ink hover:bg-raised " +
   "aria-[current=page]:bg-foreground aria-[current=page]:font-semibold aria-[current=page]:text-white";
 
-export type View = "map" | "mine" | "approvals" | "upload" | "users";
+export type View = "map" | "mine" | "upload" | "users";
 
 const LOGO_DOTS = [[22, 15, 0], [18.5, 21.1, 1], [11.5, 21.1, 0], [8, 15, 0], [11.5, 8.9, 0], [18.5, 8.9, 0]];
 
@@ -29,15 +29,15 @@ function Badge({ count, label }: { count: number; label: string }) {
   return <span className="badge">{count}<span className="sr-only"> {label}</span></span>;
 }
 
-function tabsFor(admin: boolean, approvals: number | null, stale: number): Tab[] {
-  const staleBadge = stale > 0 && <Badge key="badge" count={stale} label="stale" />;
+type TabBadge = { count: number; label: string };
+
+function tabsFor(admin: boolean, tabBadge: TabBadge): Tab[] {
+  const badge = tabBadge.count > 0 && <Badge key="badge" count={tabBadge.count} label={tabBadge.label} />;
   const tabs: Tab[] = [
     ["map", "Inventory", "M2 4l4-1.5 4 1.5 4-1.5v9.5l-4 1.5-4-1.5-4 1.5zM6 2.5v9.5M10 4v9.5", null],
-    ["mine", "My reservations", "M4 2.5h8v11l-4-3-4 3z", staleBadge],
+    ["mine", "Reservations", "M4 2.5h8v11l-4-3-4 3z", badge],
   ];
   if (admin) {
-    const waiting = approvals ? <Badge key="badge" count={approvals} label="waiting" /> : null;
-    tabs.push(["approvals", "Approvals", "M3 8.5l3 3 7-7", waiting]);
     tabs.push(["upload", "Upload", "M8 11V3M5 6l3-3 3 3M3 13h10", null]);
   }
   return tabs;
@@ -48,13 +48,12 @@ type HeaderProps = AccountActions & {
   view: View;
   onView: (view: View) => void;
   me: Me | null;
-  approvals: number | null;
-  stale: number;
+  badge: TabBadge;
 };
 
 export function Header(props: HeaderProps) {
-  const { onPick, view, onView, me, approvals, stale, onSignOut, onChangePassword } = props;
-  const tabs = tabsFor(me?.role === "admin", approvals, stale);
+  const { onPick, view, onView, me, badge, onSignOut, onChangePassword } = props;
+  const tabs = tabsFor(me?.role === "admin", badge);
   return (
     <header className="sticky top-0 z-20 flex h-[60px] items-center gap-5 border-b bg-white px-6">
       <div className="flex flex-none items-center gap-2.5">

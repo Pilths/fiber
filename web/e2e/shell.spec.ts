@@ -4,12 +4,11 @@ import { pickSegment, signIn } from "./helpers";
 const SEGMENT = "DEV Kuala Lumpur DC - DEV Cyberjaya DC";
 const nav = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
-test("tabs by role: planner sees Inventory and My reservations; admin (via dev switcher) also Approvals and Upload", async ({ page }) => {
+test("tabs by role: planner sees Inventory and My reservations; admin (via dev switcher) also Upload", async ({ page }) => {
   await signIn(page, "planner1");
   await expect(nav(page).getByRole("button", { name: "Inventory" })).toHaveAttribute("aria-current", "page");
   await expect(nav(page).getByRole("button", { name: "Reserve" })).toHaveCount(0); // reserving opens from the segment
-  await expect(nav(page).getByRole("button", { name: /My reservations/ })).toBeVisible();
-  await expect(nav(page).getByRole("button", { name: /Approvals/ })).toHaveCount(0);
+  await expect(nav(page).getByRole("button", { name: /Reservations/ })).toBeVisible();
   await expect(nav(page).getByRole("button", { name: /Upload/ })).toHaveCount(0);
 
   await page.getByRole("button", { name: /Planner/ }).click();
@@ -17,7 +16,7 @@ test("tabs by role: planner sees Inventory and My reservations; admin (via dev s
   await expect(menu.getByRole("menuitem", { name: "Users" })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
   await menu.getByLabel("Dev user").selectOption("admin1");
-  await expect(nav(page).getByRole("button", { name: /Approvals/ })).toBeVisible();
+  await expect(nav(page).getByRole("button", { name: /Approvals/ })).toHaveCount(0);
   await expect(nav(page).getByRole("button", { name: /Upload/ })).toBeVisible();
   await page.getByRole("button", { name: /Admin/ }).click();
   await expect(page.getByRole("menu", { name: "Account" }).getByRole("menuitem", { name: "Users" })).toBeVisible();

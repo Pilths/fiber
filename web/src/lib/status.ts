@@ -47,6 +47,9 @@ export function inFilter(segment: { region: string | null }, filter: SegmentFilt
 export const segmentName = (segment: { site_a: string; site_b: string }) =>
   `${segment.site_a} - ${segment.site_b}`;
 
+// An error line inside a card or table, same look as the other error boxes.
+export const errorCls = "rounded-md border border-red bg-red-bg px-3 py-2 text-body font-semibold text-red";
+
 export const inputCls =
   "h-9 rounded-md border border-line bg-white px-3 text-sm outline-none " +
   "focus-visible:outline-3 focus-visible:outline-blue";

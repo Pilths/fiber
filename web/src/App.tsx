@@ -6,8 +6,7 @@ import { CoreDrawerForSegment } from "@/components/CoreDrawer";
 import type { SearchResult } from "@/components/GlobalSearch";
 import { Header } from "@/components/Header";
 import { InventoryView } from "@/components/InventoryView";
-import { Approvals } from "@/components/reservations/Approvals";
-import { MyReservations } from "@/components/reservations/MyReservations";
+import { ReservationsPage } from "@/components/reservations/ReservationsPage";
 import { ReserveBox } from "@/components/ReserveBox";
 import { Upload } from "@/components/Upload";
 import { Users } from "@/components/Users";
@@ -91,20 +90,16 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
   return (
     <div className="min-h-screen">
       <Header onPick={onPick} view={view} onView={dashboard.setView} me={me}
-        approvals={isAdmin ? dashboard.bell?.approvals ?? null : null} stale={dashboard.stale}
+        badge={isAdmin
+          ? { count: dashboard.bell?.approvals ?? 0, label: "waiting approval" }
+          : { count: dashboard.stale, label: "stale" }}
         onSignOut={onSignOut} onChangePassword={onChangePassword} />
       {inventory.error && <p role="alert" className={`mx-6 mt-4 ${ERROR_CLASS}`}>{inventory.error}</p>}
       {view !== "map" && view !== "upload" && (
         <main className="space-y-4 px-6 pt-6 pb-10">
           {view === "mine" && (
-            <MyReservations me={me} onChanged={refreshBell} />
+            <ReservationsPage me={me} onChanged={refreshBell} />
           )}
-          {view === "approvals" && <Approvals me={me} onChanged={refreshBell} onViewCores={(segment, core) => {
-            dashboard.setView("map");
-            dashboard.setSub("map");
-            customerMode.clear();
-            inventory.openFromSearch(segment, core);
-          }} />}
           {view === "users" && <Users me={me} />}
         </main>
       )}

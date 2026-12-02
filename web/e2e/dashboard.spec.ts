@@ -135,7 +135,7 @@ test("Dashboard survives a trip to another tab and back", async ({ page }) => {
   page.on("pageerror", (error) => errors.push(error.message));
   await signIn(page, "admin1");
   await page.getByRole("button", { name: "Dashboard" }).click();
-  await page.getByRole("button", { name: /Approvals/ }).click();
+  await page.getByRole("button", { name: /Reservations/ }).click();
   await page.getByRole("button", { name: /Inventory/ }).click();
   await expect(page.getByRole("region", { name: "Customer hotspots" })).toBeVisible();
   await page.getByRole("button", { name: "Map", exact: true }).click();
