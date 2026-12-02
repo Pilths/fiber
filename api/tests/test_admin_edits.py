@@ -309,6 +309,7 @@ def test_dashboard_site_edit_marks_site_master_field_protected(client, db):
     assert one(db, "SELECT details->>'region' FROM sites WHERE id = :i", i=sid) == "North"
 
 
+@pytest.mark.skip(reason="step C removes segment fields from the reservation upload")
 def test_dashboard_segment_edit_marks_reservation_upload_field_protected(client, db):
     mkuser(db, "boss", "admin")
     mkuser(db, "plan", "planner")

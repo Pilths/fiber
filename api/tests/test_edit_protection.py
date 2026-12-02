@@ -75,6 +75,7 @@ def test_dashboard_remarks_that_look_like_an_upload_note_still_protect(client, d
     assert distance_of(db) == 10.5
 
 
+@pytest.mark.skip(reason="step C removes segment fields from the reservation upload")
 def test_reservation_upload_may_change_a_distance_set_by_a_segment_list_upload(client, db, admin):
     segment_list_upload(client, 10.5)
     segment_list_upload(client, 12)

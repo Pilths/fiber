@@ -76,10 +76,6 @@ def check_known_sites(codes: Iterable[str], known: set[str] | None) -> str | Non
     return f"unknown site code {', '.join(unknown)}" if unknown else None
 
 
-def check_requestor(v: object) -> str | None:
-    return "blank requestor" if blank(v) else None
-
-
 def duplicate_names(names: Iterable[str]) -> set[str]:
     seen: set[str] = set()
     dup: set[str] = set()

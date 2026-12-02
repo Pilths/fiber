@@ -13,8 +13,9 @@ from openpyxl.utils.datetime import from_excel
 from app.ingest import checks
 from app.ingest.checks import blank, clean, norm
 
-SRF_HEADERS = ("srf", "srf id", "srf no", "srf number", "srf ref")  # optional header, any one
-OPPORTUNITY_HEADERS = ("opportunity id", "opportunity", "opportunity no", "opp id")  # optional, any one
+ANCHOR = "segment"  # the header that finds the header row
+SRF_HEADERS = ("srf id",)
+OPPORTUNITY_HEADERS = ("opportunity id",)  # optional column
 
 
 @dataclass
@@ -33,12 +34,6 @@ def _json(value: Any) -> Any:
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
     return str(value)
-
-
-def _float(value: Any) -> float | None:
-    if blank(value):
-        return None
-    return float(str(value).strip())
 
 
 def _date(value: Any) -> date | None:
@@ -135,25 +130,15 @@ def _guard(row: RowResult, parse: Any, *args: Any) -> None:
         row.reason = f"could not parse row: {type(error).__name__}: {error}"
 
 
-def _is_group_label(filled: list[Any], fields: dict[str, Any]) -> bool:
-    """A row with one text cell and no Nodes is a label for the rows below it."""
-    return len(filled) == 1 and isinstance(filled[0], str) and blank(fields.get("nodes"))
-
-
 def _reservations(ws: Any, known: set[str]) -> list[RowResult]:
-    # Nodes is the anchor header; other columns sit beside it
-    headers, rows = _read(ws, _header_row(ws, "nodes") or 1)
+    # Segment is the anchor header; other columns sit beside it
+    headers, rows = _read(ws, _header_row(ws, ANCHOR) or 1)
     out: list[RowResult] = []
-    label: str | None = None
     for row_number, values in rows:
-        filled = [value for value in values if not blank(value)]
-        if not filled:
+        if all(blank(value) for value in values):
             continue
         row, fields = _row("Reservation", row_number, headers, values)
-        if _is_group_label(filled, fields):
-            label = filled[0].strip()
-            continue
-        _guard(row, _reservation, row, fields, label, known)
+        _guard(row, _reservation, row, fields, known)
         out.append(row)
     return out
 
@@ -169,53 +154,42 @@ def _core_count(count: Any) -> int | None:
     return int(number)
 
 
-def _read_columns(
-    parsed: dict[str, Any], fields: dict[str, Any], columns: list[tuple[str, str, Any]], reasons: list[str]
-) -> None:
-    for key, column, convert in columns:
-        try:
-            parsed[key] = convert(fields.get(column))
-        except ValueError:
-            parsed[key] = None
-            reasons.append(f"cannot read {column} '{fields.get(column)}'")
+def _first(fields: dict[str, Any], headers: tuple[str, ...]) -> str | None:
+    return _text(next((fields[header] for header in headers if header in fields), None))
 
 
-def _read_test_result(parsed: dict[str, Any], fields: dict[str, Any], reasons: list[str]) -> None:
-    """Optional columns (not in the sample workbook): a test result for the segment."""
-    for key, column, convert in [("loss_db", "loss (db)", _float), ("tested_on", "tested on", _date)]:
-        # the header may be written with or without a space before the bracket
-        value = fields.get(column, fields.get(column.replace(" (", "(")))
-        try:
-            parsed[key] = convert(value)
-        except ValueError:
-            parsed[key] = None
-            reasons.append(f"cannot read {column} '{fields.get(column)}'")
+def _required_date(fields: dict[str, Any], reasons: list[str]) -> date | None:
+    value = fields.get(norm("Request date"))
+    if blank(value):
+        reasons.append("Request date is blank")
+        return None
+    try:
+        return _date(value)
+    except ValueError:
+        reasons.append(f"cannot read Request date '{value}'")
+        return None
 
 
-def _reservation(row: RowResult, fields: dict[str, Any], label: str | None, known: set[str]) -> None:
+def _reservation(row: RowResult, fields: dict[str, Any], known: set[str]) -> None:
     reasons: list[str] = []
-    no_customer = checks.check_requestor(fields.get("fiber core requestor"))
-    # Region belongs to the segment, which the segment list already made, so a blank one is fine
-    region = None
-    if not blank(fields.get("region")):
-        region, why = checks.map_region(fields.get("region"))
-        if why:
-            reasons.append(why)
-    nodes = checks.split_nodes(fields.get("nodes"))
-    parsed: dict[str, Any] = {"group_label": label, "region": region}
+    parsed: dict[str, Any] = {}
     row.parsed = parsed
+
+    parsed["srf_id"] = _first(fields, SRF_HEADERS)
+    if parsed["srf_id"] is None:
+        reasons.append("SRF ID is blank")
+
+    nodes = checks.split_nodes(fields.get(norm("Segment")))
     if nodes:
         parsed["site_a"] = nodes[0]
         parsed["site_b"] = nodes[1]
-        parsed["additional"] = nodes[2]
         if why := checks.check_known_sites(nodes[:2], known):
             reasons.append(why)
     else:
-        reasons.append("Nodes is not in the form AABB-BBCC")
+        reasons.append("Segment is not in the form SITE-SITE")
 
-    # every row is a count-only reservation; Core assignment and Port info stay raw
-    # (ports are added by hand later)
-    count = fields.get("no of core requested")
+    # every row is a count-only reservation; legacy columns stay raw (ports are added by hand later)
+    count = fields.get(norm("No of core requested"))
     parsed["unassigned_cores"] = 0
     if blank(count):
         reasons.append("No of core requested is blank")
@@ -226,48 +200,32 @@ def _reservation(row: RowResult, fields: dict[str, Any], label: str | None, know
         else:
             parsed["unassigned_cores"] = cores
 
-    parsed["customer"] = _text(fields.get("fiber core requestor"))
-    parsed["contractor"] = _text(fields.get("contractor"))
-    parsed["remark"] = _text(fields.get("remark"))
-    srf_value = next((fields[header] for header in SRF_HEADERS if header in fields), None)
-    parsed["srf_id"] = _text(srf_value)
-    opportunity_value = next((fields[header] for header in OPPORTUNITY_HEADERS if header in fields), None)
-    parsed["opportunity_id"] = _text(opportunity_value)
-    parsed["port_info_raw"] = _text(fields.get("port info"))
-    parsed["monitoring_code"] = _text(fields.get("fiber core monitoring"))
+    parsed["planned_date"] = _required_date(fields, reasons)
+    parsed["planner"] = _text(fields.get(norm("Planner")))
+    if parsed["planner"] is None:
+        reasons.append("Planner is blank")
+    parsed["customer"] = _text(fields.get(norm("Customer")))
+    if parsed["customer"] is None:
+        reasons.append("Customer is blank")
 
-    # the sample workbook spells the header "montiored"; accept both
-    monitored = _text(fields.get("fiber montiored y/n/wip", fields.get("fiber monitored y/n/wip")))
-    if monitored is None:
-        parsed["fiber_monitored"] = None
-    else:
-        parsed["fiber_monitored"] = monitored.upper()
-    if parsed["fiber_monitored"] not in (None, "Y", "N", "WIP"):
-        reasons.append(f"fiber monitored '{monitored}' is not Y, N or WIP")
+    parsed["remark"] = _text(fields.get(norm("Remark")))
+    parsed["port_info_raw"] = _text(fields.get(norm("Port info (legacy)")))
+    parsed["legacy_core_assignment"] = _text(fields.get(norm("Core assignment (legacy)")))
+    parsed["opportunity_id"] = _first(fields, OPPORTUNITY_HEADERS)
 
-    columns = [
-        ("distance_km", "distance(km)", _float),
-        ("survey_cores", "core secured", _float),
-        ("cv_ready_date", "expected cv ready", _date),
-        ("planned_date", "fiber core request date", _date),
-    ]
-    _read_columns(parsed, fields, columns, reasons)
-    if parsed["survey_cores"] is not None:
-        parsed["survey_cores"] = int(parsed["survey_cores"])
-    _read_test_result(parsed, fields, reasons)
-
-    if no_customer:
-        reasons.insert(0, no_customer)
-    _finish(row, reasons, reject=bool(no_customer))
+    # not in the template; the evaluate step still reads these until step B removes the flags
+    parsed["group_label"] = None
+    parsed["additional"] = False
+    _finish(row, reasons)
 
 
 def _reservation_sheet(wb: Any) -> Any:
-    """The sheet named Reservation, else the first sheet with a Nodes column, else None."""
+    """The sheet named Reservation, else the first sheet with a Segment column, else None."""
     ws = _sheet(wb, "Reservation")
     if ws is not None:
         return ws
     for candidate in wb.worksheets:
-        if _header_row(candidate, "nodes"):
+        if _header_row(candidate, ANCHOR):
             return candidate
     return None
 
@@ -281,6 +239,6 @@ def parse_reservation_workbook(path: Any) -> tuple[list[RowResult], list[str]]:
     wb = openpyxl.load_workbook(path, data_only=True)
     ws = _reservation_sheet(wb)
     if ws is None:
-        raise ValueError("no Reservation sheet found, and no sheet has a Nodes column")
+        raise ValueError("no Reservation sheet found, and no sheet has a Segment column")
     left_out = [other.title for other in wb.worksheets if other is not ws]
     return _reservations(ws, set()), left_out

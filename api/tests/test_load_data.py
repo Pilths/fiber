@@ -54,8 +54,8 @@ def test_unknown_admin_and_template(db, monkeypatch, tmp_path):
     wb = openpyxl.load_workbook(p)
     assert wb.sheetnames == ["Reservation"]
     assert [c.value for c in wb["Reservation"][1]] == [
-        "Region", "Nodes", "No of core requested", "Fiber core requestor", "Fiber core request date",
-        "Expected CV Ready", "Contractor", "Remark", "SRF", "Port Info", "Fiber monitored Y/N/WIP"]
+        "SRF ID", "Segment", "No of core requested", "Request date", "Planner", "Customer", "Remark",
+        "Port info (legacy)", "Core assignment (legacy)", "Opportunity ID"]
 
 
 def test_invisible_characters_from_copied_cells_are_ignored(db, monkeypatch, tmp_path):
@@ -77,21 +77,21 @@ def test_invisible_characters_from_copied_cells_are_ignored(db, monkeypatch, tmp
 
 SITES = [["AAAA", 3.1, 101.6, None], ["BBBB", 3.2, 101.7, None]]
 SEGS = [["AAAA-BBBB", 32.5, "R1", None, 24, 144]]
-GOOD = ["South", "AAAA-BBBB", 3, "Acme", "2026-02-01", None, None, None, "SRF-1", None, "Y"]
-NO_CUSTOMER = ["South", "AAAA-BBBB", 2, None, None, None, None, None, None, None, None]
+GOOD = ["SRF-1", "AAAA-BBBB", 3, "2026-02-01", "boss1", "Acme", None, None, None, None]
+NO_CUSTOMER = ["SRF-2", "AAAA-BBBB", 2, "2026-02-01", "boss1", None, None, None, None, None]
 
 
 def reservations(db):
     return db.exec_driver_sql("SELECT unassigned_cores, planner_id FROM reservations").all()
 
 
-def test_reservation_sheet_loads_once_and_reports_rejected_row(db, monkeypatch, tmp_path, capsys):
+def test_reservation_sheet_loads_once_and_reports_needs_review_row(db, monkeypatch, tmp_path, capsys):
     admin = mkuser(db, "boss1", "admin")
     rows = [GOOD, NO_CUSTOMER]
     assert run(monkeypatch, db, tmp_path, SITES, SEGS, rows) == 1
     out = capsys.readouterr().out
     assert "Reservations: 1 created" in out
-    assert "Reservation row 3 (rejected): blank requestor" in out
+    assert "Reservation row 3 (needs_review): Customer is blank" in out
     assert [n for n, _ in reservations(db)] == [3]
     assert db.exec_driver_sql("SELECT count(*) FROM reservation_cores").scalar() == 0
     assert run(monkeypatch, db, tmp_path, SITES, SEGS, rows) == 1  # re-run
@@ -120,8 +120,8 @@ def test_no_reservation_rows_creates_no_upload(db, monkeypatch, tmp_path, capsys
     )
 
 
-def test_reservation_region_is_optional_but_an_unknown_one_needs_review(db, monkeypatch, tmp_path, capsys):
+def test_reservation_without_srf_id_needs_review(db, monkeypatch, tmp_path, capsys):
     mkuser(db, "boss1", "admin")
-    assert run(monkeypatch, db, tmp_path, SITES, SEGS, [[None, *GOOD[1:]], ["Atlantis", *GOOD[1:]]]) == 1
-    assert "Reservation row 3 (needs_review): unknown region 'Atlantis'" in capsys.readouterr().out
+    assert run(monkeypatch, db, tmp_path, SITES, SEGS, [[None, *GOOD[1:]], GOOD]) == 1
+    assert "Reservation row 2 (needs_review): SRF ID is blank" in capsys.readouterr().out
     assert len(reservations(db)) == 1

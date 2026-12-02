@@ -12,14 +12,11 @@ Sheet "Sites": site_name (any length, no '-'), latitude_in_decimal, longitude_in
     Type (optional: Trunk, DC, TOC; blank means Trunk), State and City (optional free text, kept as typed).
 Sheet "Segments": Link (AAAA-BBBB), Distance (km), Route, Section, Verified cores (old files with
     "Surveyed cores" still load), Total cores.
-Sheet "Reservation" (its own file; load sites and segments first): Region (optional: North, Central, South or
-    East Coast; an unknown region makes the row Needs review and it is not imported), Nodes (site pair AAAA-BBBB;
-    both sites must exist, the segment is matched by the pair), No of core requested (whole number,
-    1 or more: a count-only
-    reservation, no specific cores),
-    Fiber core requestor (the customer; a row without one is rejected), Fiber core request date and Expected CV Ready
-    (Excel dates, or text as yyyy-mm-dd; other text makes the row Needs review), Contractor, Remark, SRF,
-    Port Info, Fiber monitored Y/N/WIP (Y, N or WIP).
+Sheet "Reservation" (its own file; load sites and segments first), 10 columns: SRF ID, Segment (SITE-SITE, both
+    sites must exist), No of core requested (whole number, 1 or more: a count-only reservation), Request date (Excel
+    date or text yyyy-mm-dd), Planner, Customer, Remark, Port info (legacy), Core assignment (legacy), Opportunity ID.
+    The first six are required; a row missing one is Needs review and not imported. Remark and the two legacy columns
+    are kept as typed and never parsed. Other columns are ignored (kept raw in staging).
     Loaded like the Upload tab's Reservation workbook: reservations are only added, never changed, a row already
     imported is skipped on a re-run, and nothing is added once "Close reservation import" is closed.
 Segments go through the Upload tab's Segment list code, Verified cores and Total cores included (blank never clears
@@ -50,8 +47,8 @@ SELECT_ACTIVE_ADMIN = "SELECT id FROM users WHERE username = :u AND role = 'admi
 
 SITES = ["site_name", "latitude_in_decimal", "longitude_in_decimal", "region", "Type", "State", "City"]
 SEGMENTS = ["Link", "Distance", "Route", "Section", "Verified cores", "Total cores"]
-RESERVATIONS = ["Region", "Nodes", "No of core requested", "Fiber core requestor", "Fiber core request date",
-                "Expected CV Ready", "Contractor", "Remark", "SRF", "Port Info", "Fiber monitored Y/N/WIP"]
+RESERVATIONS = ["SRF ID", "Segment", "No of core requested", "Request date", "Planner", "Customer", "Remark",
+                "Port info (legacy)", "Core assignment (legacy)", "Opportunity ID"]
 
 
 def template(path: str) -> None:

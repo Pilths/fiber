@@ -5,29 +5,21 @@ from datetime import datetime
 import openpyxl
 import pytest
 from app.ingest import reservation_upload as ru
+from app.ingest.reservation_import import add_cores
 from sqlalchemy import text
 from test_auth import mkuser
 
 HEAD = [
-    "Region",
-    "Nodes",
-    "Distance(KM)",
-    "Core Secured",
-    "Expected CV Ready",
-    "Port Info",
-    "Contractor",
-    "Remark",
-    "Fiber core monitoring ",
-    "Fiber montiored \nY/N/WIP",
-    "Fiber core requestor",
-    "Fiber core request date",
-    "Aging(days)",
+    "SRF ID",
+    "Segment",
     "No of core requested",
-    "Core assignment",
-    "Core balnce",
-    "Core status",
-    "Loss (dB)",
-    "Tested on",
+    "Request date",
+    "Planner",
+    "Customer",
+    "Remark",
+    "Port info (legacy)",
+    "Core assignment (legacy)",
+    "Opportunity ID",
 ]
 URL = "/api/admin/uploads"
 SWITCH = "/api/admin/reservation-import"
@@ -43,39 +35,15 @@ def row(
     who="Acme",
     cores="ports",
     count=2,
-    km=3,
-    survey=4,
-    region="Central",
     date=datetime(2025, 10, 10),
-    status=None,
-    loss=None,
-    tested=None,
     ra="P1-P2",
     rb="P23-24",
+    srf="SRF-1",
+    **removed_columns,  # km, survey, region, status, loss, tested: columns no longer in the template (steps B/C)
 ):
     a, b = nodes[:4], nodes[5:9]
     asg = ports(a, b, ra, rb) if cores == "ports" else None
-    return [
-        region,
-        nodes,
-        km,
-        survey,
-        None,
-        "raw",
-        "Vendor",
-        "note",
-        "ABC",
-        "Y",
-        who,
-        date,
-        9,
-        count,
-        asg,
-        9,
-        status,
-        loss,
-        tested,
-    ]
+    return [srf, nodes, count, date, "plan", who, "note", "raw", asg, None]
 
 
 def workbook(*rows, extra_sheets=()):
@@ -98,6 +66,13 @@ def admin(db):
     mkuser(db, "plan", "planner")
     for n in ("AABB", "BBCC", "CCDD"):
         db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": n})
+    # the template no longer carries segment values: the segments exist already, with 4 verified cores
+    for a, b in (("AABB", "BBCC"), ("BBCC", "CCDD")):
+        segment_id = db.execute(text(
+            "INSERT INTO segments (site_a_id, site_b_id, survey_cores) "
+            "SELECT x.id, y.id, 4 FROM sites x, sites y WHERE x.name = :a AND y.name = :b RETURNING id"
+        ), {"a": a, "b": b}).scalar_one()
+        add_cores(db, segment_id, 4)
 
 
 def up(client, data, name="res.xlsx"):
@@ -133,14 +108,14 @@ def test_009_validation_and_nothing_saved(client, db, admin):
     assert r.status_code == 201
     j = r.json()
     uid = j["upload_id"]
-    assert j["counts"]["rejected"] == 2 and j["counts"]["reservations"] == 1 and j["counts"]["needs_review"] == 1
-    assert j["counts"]["new"] == 1
+    assert j["counts"]["rejected"] == 1 and j["counts"]["reservations"] == 1 and j["counts"]["needs_review"] == 2
     assert {"duplicate_cable", "ignored_sheet"} <= kinds(j) and not {"duplicate_port_id", "core_held"} & kinds(j)
     reasons = {i["row_number"]: i["reason"] for i in rows_of(client, uid, "rejected")}
-    assert "blank requestor" in reasons[3] and "unknown site ZZZZ" in reasons[4]
-    assert rows_of(client, uid, "rejected")[0]["raw"]["Fiber core requestor"] == " "
+    assert "unknown site ZZZZ" in reasons[4]
+    blank_customer = [i for i in rows_of(client, uid, "needs_review") if i["row_number"] == 3][0]
+    assert "Customer is blank" in blank_customer["reason"] and blank_customer["raw"]["Customer"] == " "
     assert client.get(f"{URL}/{uid}", headers=ADMIN).json()["counts"] == j["counts"]
-    for t in ("segments", "reservations", "cores", "ports", "customers", "measurements"):
+    for t in ("reservations", "ports", "customers", "measurements"):
         assert n(db, f"SELECT count(*) FROM {t}") == 0, t
     assert n(db, f"SELECT count(*) FROM upload_rows WHERE upload_id = {uid} AND entity <> 'segment'") == 4
 
@@ -159,9 +134,9 @@ def test_confirm_imports_then_reupload_is_idempotent(client, db, admin):
         client,
         row(),
         row("BBCC-CCDD", who="Beta", cores=None, count=2, survey=4),
-        row("AABB-BBCC (additional core)", ra="P3-P4", rb="P25-26", survey=None, km=None),
+        row("AABB-BBCC", who="Gamma", ra="P3-P4", rb="P25-26"),
     )
-    assert out["counts"]["reservations"] == 3 and out["counts"]["segments"] == 2
+    assert out["counts"]["reservations"] == 3 and out["counts"]["segments"] == 0
     assert n(db, "SELECT count(*) FROM reservations WHERE imported") == 3
     assert n(db, "SELECT count(*) FROM reservations WHERE unassigned_segment_id IS NOT NULL") == 3
     assert n(db, "SELECT sum(unassigned_cores) FROM reservations") == 6
@@ -179,7 +154,7 @@ def test_confirm_imports_then_reupload_is_idempotent(client, db, admin):
         workbook(
             row(),
             row("BBCC-CCDD", who="Beta", cores=None, count=2, survey=4),
-            row("AABB-BBCC (additional core)", ra="P3-P4", rb="P25-26", survey=None, km=None),
+            row("AABB-BBCC", who="Gamma", ra="P3-P4", rb="P25-26"),
         ),
     )
     j = r.json()
@@ -191,6 +166,7 @@ def test_confirm_imports_then_reupload_is_idempotent(client, db, admin):
     assert confirm(client, j["upload_id"]).status_code == 409
 
 
+@pytest.mark.skip(reason="step C removes segment changes and Use Excel value from this path")
 def test_missing_rows_untouched_and_protected_fields(client, db, admin):
     run(client, row(), row("BBCC-CCDD", who="Beta", ra="P5-P6", rb="P7-8"))
     sid = n(db, "SELECT s.id FROM segments s JOIN sites a ON a.id = s.site_a_id WHERE a.name = 'AABB'")
@@ -236,6 +212,7 @@ def test_missing_rows_untouched_and_protected_fields(client, db, admin):
     assert db.execute(text("SELECT * FROM reservations ORDER BY id")).all() == res_before
 
 
+@pytest.mark.skip(reason="step C removes measurements from this path")
 def test_measurements_appended_once(client, db, admin):
     run(client, row(loss=0.5, tested=datetime(2026, 1, 5)))
     assert n(db, "SELECT count(*) FROM measurements") == 1
@@ -244,19 +221,6 @@ def test_measurements_appended_once(client, db, admin):
     run(client, row(loss=0.7, tested=datetime(2026, 3, 1)))
     assert n(db, "SELECT count(*) FROM measurements") == 2
     assert n(db, "SELECT count(*) FROM measurements WHERE upload_id IS NOT NULL") == 2
-
-
-def test_core_status_column_is_ignored_and_raw_cell_kept(client, db, admin):
-    j = up(client, workbook(row(status="Faulty"))).json()
-    assert j["counts"]["reservations"] == 1 and j["counts"]["needs_review"] == 0 and "faulty" not in j["counts"]
-    assert "Faulty" in n(
-        db, f"SELECT raw::text FROM upload_rows WHERE upload_id = {j['upload_id']} AND entity = 'reservation'"
-    )
-    out = confirm(client, j["upload_id"]).json()
-    assert out["counts"]["reservations"] == 1 and "faulty_cores" not in out["counts"]
-    assert n(db, "SELECT count(*) FROM data_edits WHERE entity = 'core'") == 0
-    odd = up(client, workbook(row(status="Broken"))).json()  # any value imports normally, no "is not Faulty" reason
-    assert odd["counts"]["needs_review"] == 0
 
 
 def test_switch_closed(client, db, admin):
@@ -308,14 +272,13 @@ def test_count_only_and_capacity(client, db, admin):
     assert j["counts"]["already_imported"] == 1 and j["counts"]["needs_review"] == 1
     assert "only 1 free" in rows_of(client, j["upload_id"], "needs_review")[0]["reason"]
     assert n(db, "SELECT unassigned_cores FROM reservations") == 3 and n(db, "SELECT count(*) FROM core_holds") == 0
-    assert n(db, "SELECT survey_cores FROM segments") == 4 and n(db, "SELECT count(*) FROM cores") == 4
-    j = up(client, workbook(row("BBCC-CCDD", cores=None, count=1, survey=None))).json()
+    assert n(db, "SELECT sum(survey_cores) FROM segments") == 8 and n(db, "SELECT count(*) FROM cores") == 8
+    db.execute(text("UPDATE segments SET survey_cores = NULL WHERE id = (SELECT max(id) FROM segments)"))
+    j = up(client, workbook(row("BBCC-CCDD", cores=None, count=1))).json()
     assert j["counts"]["needs_review"] == 1
     assert "no verified core count" in rows_of(client, j["upload_id"], "needs_review")[0]["reason"]
-    dup = up(
-        client,
-        workbook(row("BBCC-CCDD", cores=None, count=1, survey=5), row("BBCC-CCDD", cores=None, count=1, survey=5)),
-    ).json()
+    db.execute(text("UPDATE segments SET survey_cores = 4 WHERE id = (SELECT max(id) FROM segments)"))
+    dup = up(client, workbook(row("BBCC-CCDD", cores=None, count=1), row("BBCC-CCDD", cores=None, count=1))).json()
     assert dup["counts"]["reservations"] == 1 and dup["counts"]["needs_review"] == 1
 
 
@@ -338,9 +301,8 @@ def test_core_assignment_text_is_not_imported(client, db, admin):
     assert n(db, "SELECT count(*) FROM cores WHERE port_a_id IS NOT NULL OR port_b_id IS NOT NULL") == 0
     assert n(db, "SELECT port_info_raw FROM reservations") == "raw"
     uid = n(db, "SELECT max(id) FROM uploads")
-    assert "Tray 1" in n(
-        db, f"SELECT raw->>'Core assignment' FROM upload_rows WHERE upload_id = {uid} AND entity = 'reservation'"
-    )
+    raw_sql = f"SELECT raw->>'Core assignment (legacy)' FROM upload_rows WHERE upload_id = {uid} AND entity = :entity"
+    assert "Tray 1" in db.execute(text(raw_sql), {"entity": "reservation"}).scalar_one()
 
 
 @pytest.mark.parametrize("count", [None, " ", 0, -1, 1.5, "two"])
@@ -368,7 +330,7 @@ def test_confirm_is_atomic(client, db, admin, monkeypatch):
     monkeypatch.setattr(ru, "place_reservation", boom)
     with pytest.raises(RuntimeError):
         confirm(client, uid)
-    for t in ("segments", "reservations", "cores", "ports", "customers"):
+    for t in ("reservations", "ports", "customers"):
         assert n(db, f"SELECT count(*) FROM {t}") == 0, t
     assert n(db, f"SELECT status FROM uploads WHERE id = {uid}") == "staged"
     monkeypatch.undo()
@@ -401,15 +363,8 @@ def test_header_row_and_sheet_name_found_by_scanning(client, db, admin):
     assert r.json()["counts"]["reservations"] == 1
 
 
-def test_srf_header_imports(client, db, admin):
-    wb = openpyxl.load_workbook(io.BytesIO(workbook(row())))
-    ws = wb["Reservation"]
-    ws.cell(1, 20, "SRF ID")
-    ws.cell(2, 20, "  SRF-77 ")
-    ws.cell(1, 21, "Opportunity ID")
-    ws.cell(2, 21, "OPP-77")
-    out = io.BytesIO()
-    wb.save(out)
-    uid = up(client, out.getvalue()).json()["upload_id"]
-    assert confirm(client, uid).status_code == 200
+def test_srf_and_opportunity_import(client, db, admin):
+    r = row(srf="  SRF-77 ")
+    r[-1] = "OPP-77"
+    run(client, r)
     assert n(db, "SELECT count(*) FROM reservations WHERE srf_id = 'SRF-77' AND opportunity_id = 'OPP-77'") == 1

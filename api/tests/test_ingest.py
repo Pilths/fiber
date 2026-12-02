@@ -5,16 +5,15 @@ import pytest
 from app.ingest import checks
 from app.ingest.excel import parse_reservation_workbook
 
-RES_HEAD = ["Region", "Nodes", "Distance(KM)", "Core Secured", "Expected CV Ready", "Port Info", "Contractor", "Remark",
-            "Fiber core monitoring ", "Fiber montiored \nY/N/WIP", "Fiber core requestor", "Fiber core request date",
-            "Aging(days)", "No of core requested", "Core assignment", "Core balnce"]
+RES_HEAD = ["SRF ID", "Segment", "No of core requested", "Request date", "Planner", "Customer", "Remark",
+            "Port info (legacy)", "Core assignment (legacy)", "Opportunity ID"]
 PORTS = "{a} \nTray 1\nP1-P2\n\n{b}\nMOD B\nP23-24"
 
 
-def res(region, nodes, who="Acme", ports=None, **kw):
-    ports = ports or PORTS.format(a=nodes[:4], b=nodes[5:9])
-    return [region, nodes, kw.get("km", 3), 4, 45940, "raw port info", "Vendor", "note", "ABC", kw.get("fm", "Y"),
-            who, datetime(2025, 10, 10), 99, 2, ports, 99]
+def res(segment, srf="SRF-1", who="Acme", **kw):
+    ports = PORTS.format(a=segment[:4], b=segment[5:9])
+    return [srf, segment, kw.get("count", 2), kw.get("date", datetime(2025, 10, 10)), kw.get("planner", "plan"), who,
+            "note", "raw port info", ports, kw.get("opp", "OPP-1")]
 
 
 @pytest.fixture
@@ -22,20 +21,21 @@ def workbook(tmp_path):
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Reservation"
+    ws.append(["Reservations 2025"])  # a title row above the header row
     ws.append(RES_HEAD)
-    ws.append([None] * 7 + ["DWDM Trunk Route 1"])  # title row
-    ws.append(res("Nothern", "AABB-BBCC"))
-    ws.append(res(None, "BBCC-AABB", ports=PORTS.format(a="BBCC", b="AABB")))  # reversed pair, merged region below
-    ws.append(res(None, "AABB-BBCC (additional core)", ports="AABB\nP3-P4\n\nBBCC\nP25-26"))
-    ws.merge_cells("A3:A5")
-    ws.append([None] * 16)
-    ws.append(res("Southern", "AABB-BBCC", ports="AABB\nP5-P6\n\nBBCC\nP23-282"))
-    ws.append(res("Atlantis", "AABB-BBCC"))
-    ws.append(res("East coast", "AABB-BBCC", who="  "))
-    ws.append(res("Central", "AABB-ZZZZ"))
-    ws.append([None] * 7 + ["Company A project"])
-    ws.append(res("Central", "CCDD-AABB", who="Beta", fm="maybe"))
-    ws.append(res("Central", "CCDD-AABB", who="Beta", ports="CCDD\nP1-P2\n\nAABB\nP1-P2"))
+    ws.append(res("AABB-BBCC"))  # row 3
+    ws.append(res(" BBCC - AABB "))  # 4: reversed pair, spaces around the dash
+    ws.append([None] * 10)  # 5: blank
+    ws.append(res("AABB-BBCC", srf=None))  # 6
+    ws.append(res("AABB", srf="SRF-2"))  # 7: not a pair
+    ws.append(res("AABB-BBCC", srf="SRF-3", who="  "))  # 8
+    ws.append(res("AABB-BBCC", srf="SRF-4", planner=None))  # 9
+    ws.append(res("AABB-BBCC", srf="SRF-5", date=None))  # 10
+    ws.append(res("AABB-ZZZZ", srf="SRF-6"))  # 11: site codes are judged by the upload, not the parser
+    ws.append(res("AABB-BBCC", srf="SRF-7", opp=None))  # 12
+    ws.append(res("AABB-BBCC", srf="SRF-8", date="2025-11-02"))  # 13: date as text
+    ws["K3"] = "Region"  # a column that is not in the template
+    ws["K4"] = "Central"
     wb.create_sheet("Monitoring").append(["Nodes", "x"])
     path = tmp_path / "fixture.xlsx"
     wb.save(path)
@@ -66,67 +66,84 @@ def test_checks():
 
 
 def test_reservation_sheet(workbook):
-    rows = by_row(parse_workbook(workbook), "Reservation")
-    assert sorted(rows) == [3, 4, 5, 7, 8, 9, 10, 12, 13]  # title and blank rows are not data rows
-    r3, r4, r5 = rows[3], rows[4], rows[5]
-    assert r3.parsed["region"] == r4.parsed["region"] == r5.parsed["region"] == "North"  # merged + Nothern
-    assert r3.parsed["group_label"] == "DWDM Trunk Route 1" and rows[13].parsed["group_label"] == "Company A project"
+    result, left_out = parse_reservation_workbook(workbook)
+    rows = by_row(result, "Reservation")
+    assert left_out == ["Monitoring"]
+    assert sorted(rows) == [3, 4, 6, 7, 8, 9, 10, 11, 12, 13]  # title and blank rows are not data rows
+    r3, r4 = rows[3], rows[4]
     assert (r3.status, r3.reason) == ("ready", None)
-    assert "ports" not in r3.parsed and r3.parsed["unassigned_cores"] == 2  # Core assignment is kept raw, not parsed
-    assert "Tray 1" in r3.raw["Core assignment"]
-    assert r3.parsed["cv_ready_date"] == date(2025, 10, 10) and r3.parsed["planned_date"] == date(2025, 10, 10)
-    assert r3.parsed["distance_km"] == 3 and r3.parsed["survey_cores"] == 4
-    assert r3.parsed["port_info_raw"] == "raw port info"
-    assert r3.parsed["contractor"] == "Vendor"
-    assert r3.parsed["monitoring_code"] == "ABC"
-    assert "Aging(days)" in r3.raw and "Aging(days)" not in r3.parsed and "core balance" not in r3.parsed
-    assert r3.raw["Fiber montiored Y/N/WIP"] == "Y" and r3.raw["Fiber core request date"] == "2025-10-10T00:00:00"
-    assert (r4.parsed["site_a"], r4.parsed["site_b"]) == ("BBCC", "AABB")
-    assert r5.parsed["additional"] is True and r5.parsed["site_b"] == "BBCC" and r5.status == "ready"
-    assert rows[7].status == "ready"  # a malformed port range no longer matters: ports are not parsed
-    assert rows[8].status == "needs_review" and "Atlantis" in rows[8].reason
-    assert rows[9].status == "rejected" and "blank requestor" in rows[9].reason
-    assert rows[10].status == "ready"  # site codes are judged by the upload, not the parser
-    assert rows[12].status == "needs_review" and "fiber monitored" in rows[12].reason
+    assert r3.parsed == {
+        "srf_id": "SRF-1", "site_a": "AABB", "site_b": "BBCC", "unassigned_cores": 2,
+        "planned_date": date(2025, 10, 10), "planner": "plan", "customer": "Acme", "remark": "note",
+        "port_info_raw": "raw port info", "legacy_core_assignment": PORTS.format(a="AABB", b="BBCC"),
+        "opportunity_id": "OPP-1", "group_label": None, "additional": False,
+    }
+    assert "Tray 1" in r3.raw["Core assignment (legacy)"]
+    assert (r4.parsed["site_a"], r4.parsed["site_b"]) == ("BBCC", "AABB") and r4.status == "ready"
+    assert rows[13].status == "ready" and rows[13].parsed["planned_date"] == date(2025, 11, 2)
+    assert rows[12].status == "ready" and rows[12].parsed["opportunity_id"] is None  # optional
+    assert rows[11].status == "ready"  # site codes are judged by the upload, not the parser
 
 
-def test_unreadable_cells(workbook):
+def test_missing_required_values_are_needs_review(workbook):
+    rows = by_row(parse_workbook(workbook), "Reservation")
+    expected = {
+        6: "SRF ID is blank", 7: "Segment is not in the form", 8: "Customer is blank", 9: "Planner is blank",
+        10: "Request date is blank",
+    }
+    for number, reason in expected.items():
+        assert rows[number].status == "needs_review" and reason in rows[number].reason
+    assert not any(r.status == "rejected" for r in rows.values())
+
+
+def test_columns_outside_the_template_are_ignored(workbook):
+    rows = by_row(parse_workbook(workbook), "Reservation")
+    assert not {"region", "distance_km", "survey_cores", "cv_ready_date", "contractor", "monitoring_code",
+                "fiber_monitored", "loss_db", "tested_on"} & set(rows[3].parsed)
+
+
+def test_unreadable_date(workbook):
     wb = openpyxl.load_workbook(workbook)
-    wb["Reservation"]["D3"] = "four"
-    wb["Reservation"]["L3"] = "not a date"
+    wb["Reservation"]["D3"] = "not a date"
     wb.save(workbook)
     r = by_row(parse_workbook(workbook), "Reservation")
-    assert r[3].status == "needs_review" and "core secured" in r[3].reason and "request date" in r[3].reason
+    assert r[3].status == "needs_review" and "cannot read Request date" in r[3].reason
 
 
 def test_row_exception_marks_needs_review(workbook, monkeypatch):
     def boom(v):
-        if v == "Atlantis":
+        if v == " BBCC - AABB ":
             raise RuntimeError("boom")
-        return "North", None
-    monkeypatch.setattr(checks, "map_region", boom)
+        return ("AABB", "BBCC", False)
+    monkeypatch.setattr(checks, "split_nodes", boom)
     r = by_row(parse_workbook(workbook), "Reservation")
-    assert r[8].status == "needs_review" and "boom" in r[8].reason and r[3].status == "ready"
+    assert r[4].status == "needs_review" and "boom" in r[4].reason and r[3].status == "ready"
 
 
-@pytest.fixture
-def count_workbook(workbook):
-    """The fixture plus two rows: blank assignment with a count (count-only), and blank assignment with no count."""
+@pytest.mark.parametrize("count", [None, " ", 0, -1, 1.5, "two"])
+def test_blank_or_bad_count_is_needs_review(workbook, count):
     wb = openpyxl.load_workbook(workbook)
-    ws = wb["Reservation"]
-    count_only = res("Central", "AABB-BBCC", who="Gamma")
-    count_only[13], count_only[14] = 3, None
-    neither = res("Central", "AABB-BBCC", who="Gamma")
-    neither[13], neither[14] = None, None
-    ws.append(count_only)
-    ws.append(neither)
+    wb["Reservation"]["C3"] = count
     wb.save(workbook)
-    return workbook
+    row = by_row(parse_workbook(workbook), "Reservation")[3]
+    assert row.status == "needs_review" and "No of core requested" in row.reason and row.parsed["unassigned_cores"] == 0
 
 
-def test_count_is_read_and_blank_count_is_needs_review(count_workbook):
-    rows = by_row(parse_workbook(count_workbook), "Reservation")
-    assert (rows[14].status, rows[14].reason) == ("ready", None)
-    assert rows[14].parsed["unassigned_cores"] == 3 and not rows[14].parsed.get("ports")
-    assert rows[15].status == "needs_review" and "No of core requested is blank" in rows[15].reason
-    assert rows[15].parsed["unassigned_cores"] == 0
+def test_header_row_and_sheet_found_by_scanning(tmp_path):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Tracker"
+    ws.append(["note"])
+    ws.append([None])
+    ws.append(RES_HEAD)
+    ws.append(res("AABB-BBCC"))
+    path = tmp_path / "scan.xlsx"
+    wb.save(path)
+    rows = parse_reservation_workbook(path)[0]
+    assert [(r.row_number, r.status) for r in rows] == [(4, "ready")]
+    wb.active.title = "Other"
+    wb.active["C3"] = "x"  # no Segment header any more
+    wb.active["B3"] = "Nodes"
+    wb.save(path)
+    with pytest.raises(ValueError, match="no sheet has a Segment column"):
+        parse_reservation_workbook(path)
