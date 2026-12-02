@@ -89,8 +89,32 @@ export function lastEventText(reservation: Reservation) {
   return `Last ${word} · ${reservation.age_days} d`;
 }
 
-// One reservation's actions: run an action, then reset the open form and tell the parent to reload.
-export function useReservationAction(reservationId: number, onChanged: () => void) {
+// The word the toast shows after each action.
+const ACTION_WORD: Record<Action, string> = {
+  approve: "Approved",
+  reject: "Rejected",
+  withdraw: "Withdrawn",
+  keep: "Kept for 3 months",
+  "request-release": "Release requested",
+  release: "Cores released",
+  "decline-release": "Release declined",
+  "mark-in-service": "Marked in service",
+  "undo-in-service": "Set back to Reserved",
+};
+
+// One core's state word and pill class on a reservation.
+export function coreStatus(reservation: Reservation, core: Reservation["cores"][number]): { label: string; cls: string } {
+  if (reservation.status === "pending") {
+    return { label: "Requested", cls: "h-amber" };
+  }
+  if (!core.held) {
+    return { label: reservation.status === "ended" ? "Released" : "Not held", cls: "border-border text-muted-foreground" };
+  }
+  return core.in_service ? { label: "In service", cls: "h-plain" } : { label: "Reserved", cls: "h-green" };
+}
+
+// One reservation's actions: run an action, then reset the open form, tell the parent to reload and say what happened.
+export function useReservationAction(reservationId: number, onChanged: () => void, notify?: (text: string) => void) {
   const [mode, setMode] = useState<Mode>(null);
   const [remarks, setRemarks] = useState("");
   const [pick, setPick] = useState<Set<number>>(new Set());
@@ -105,6 +129,7 @@ export function useReservationAction(reservationId: number, onChanged: () => voi
       setRemarks("");
       setPick(new Set());
       onChanged();
+      notify?.(ACTION_WORD[action]);
     } catch (err) {
       setMessage(errorText(err, "Action failed. Try again."));
     } finally {

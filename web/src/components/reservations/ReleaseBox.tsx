@@ -42,14 +42,14 @@ function staysHeldLines(groups: Group[], ticked: Set<number>): string[] {
 // The only way an admin releases (the reservation drawer, the reservation card, the core drawer). Requested cores start ticked
 // when a release is waiting. A count-only reservation has one tick box for its count and sends `cores: []`; when it
 // also holds named cores the count ends with the last of them, so it is shown read-only.
-export function ReleaseBox({ reservation, onClose, onChanged }: {
-  reservation: Reservation; onClose: () => void; onChanged: () => void;
+export function ReleaseBox({ reservation, onClose, onChanged, notify }: {
+  reservation: Reservation; onClose: () => void; onChanged: () => void; notify?: (text: string) => void;
 }) {
   const done = () => {
     onChanged();
     onClose();
   };
-  const action = useReservationAction(reservation.id, done);
+  const action = useReservationAction(reservation.id, done, notify);
   const [ticked, setTicked] = useState(() => startTicked(reservation));
   const waiting = reservation.awaiting === "release";
   const [countTicked, setCountTicked] = useState(waiting);

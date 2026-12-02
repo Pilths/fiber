@@ -19,7 +19,8 @@ type Item = components["schemas"]["CoreHistoryItem"];
 type Me = components["schemas"]["CurrentUser"];
 type CoreLoss = components["schemas"]["CoreLoss"];
 
-const DRAWER_CLASS =
+// The side drawer box; the reservation drawer uses it too.
+export const DRAWER_CLASS =
   "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[460px] max-w-none overflow-y-auto rounded-none " +
   "border-y-0 border-r-0 [&>h2]:pr-20";
 const ERROR_CLASS = "mt-4 rounded-md border border-red bg-red-bg px-3 py-2 text-body font-semibold text-red";
@@ -108,7 +109,7 @@ export function CoreDrawer({ core, segment, ends, me, onClose, onChanged, loss, 
   const hasPorts = core.port_a || core.port_b;
 
   return (
-    <Dialog title={`Core ${core.number} on ${segment}`} onClose={onClose} cls={DRAWER_CLASS}>
+    <Dialog title={`Core ${core.number} on ${segment}`} onClose={onClose} cls={DRAWER_CLASS} backdrop>
       <button type="button" className="btn btn-sm absolute top-4 right-4" onClick={onClose}
         aria-label="Close core detail">
         Close

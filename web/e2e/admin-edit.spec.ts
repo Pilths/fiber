@@ -273,8 +273,7 @@ test("reservation History disclosure lists events in order", async ({ page }) =>
     .first();
   await card.click();
   const drawer = page.getByRole("dialog");
-  await drawer.getByRole("tab", { name: "History" }).click();
-  const items = drawer.getByRole("listitem");
+  const items = drawer.getByRole("listitem"); // History is a section of the drawer
   await expect(items.first()).toContainText("Requested by DEV planner1");
   await expect(items.nth(1)).toContainText("Approved by DEV admin1");
 });

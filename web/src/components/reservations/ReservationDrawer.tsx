@@ -1,106 +1,268 @@
 import { useState } from "react";
+import { DRAWER_CLASS } from "@/components/CoreDrawer";
 import { Dialog } from "@/components/upload-parts";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { inputCls } from "@/lib/status";
+import { db, errorCls, inputCls } from "@/lib/status";
 import { HistoryBody, useReservationEvents } from "@/components/reservations/ReservationHistory";
-import { CardButtons, CorePicker, pickerFor } from "@/components/reservations/ReservationCard";
 import { ReleaseBox } from "@/components/reservations/ReleaseBox";
 import { StatusBadge } from "@/components/reservations/ReservationRow";
-import { ReservationSummary } from "@/components/reservations/ReservationSummary";
 import {
-  lastRemarksLabel, type Reservation, useReservationAction,
+  coreStatus, groupCores, type Reservation, segmentNames, shownStatus, useReservationAction,
 } from "@/components/reservations/reservation";
 
-const DRAWER_CLASS =
-  "fixed inset-y-0 right-0 left-auto m-0 flex h-dvh max-h-dvh w-[460px] max-w-none flex-col overflow-hidden " +
-  "rounded-none border-y-0 border-r-0 [&>h2]:pr-20";
+type Core = Reservation["cores"][number];
 
-const TABS = ["Overview", "Segments", "History"] as const;
-type Tab = (typeof TABS)[number];
+// "3 of 10" with Previous and Next, for an admin stepping through the list that is on screen.
+export type Pager = { position: number; total: number; onPrev: (() => void) | null; onNext: (() => void) | null };
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Fact({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="flex gap-3 py-1">
-      <dt className="w-28 shrink-0 font-semibold">{label}</dt>
-      <dd>{children}</dd>
+    <div className={wide ? "col-span-2" : ""}>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-semibold">{children}</dd>
     </div>
   );
 }
 
-function Overview({ reservation, created }: { reservation: Reservation; created: string | null }) {
+function PagerBar({ pager }: { pager: Pager }) {
   return (
-    <dl className="text-sm">
-      <Row label="Customer">{reservation.customer}{reservation.is_new_customer && " (new customer)"}</Row>
-      <Row label="Status"><StatusBadge reservation={reservation} /></Row>
-      <Row label="Source">{reservation.imported ? "Excel import" : "Dashboard"}</Row>
-      <Row label="Planned date">{formatDate(reservation.planned_date)}</Row>
-      <Row label="Created">{formatDateTime(created)}</Row>
-      <Row label="Updated">{formatDateTime(reservation.last_event_at)}</Row>
-      {reservation.last_remarks && (
-        <Row label={lastRemarksLabel(reservation)}>{reservation.last_remarks}</Row>
-      )}
-    </dl>
+    <div className="flex items-center gap-2 text-body">
+      <button type="button" className="btn btn-sm" aria-label="Previous reservation" disabled={!pager.onPrev}
+        onClick={() => pager.onPrev?.()}>‹</button>
+      <span>{pager.position} of {pager.total}</span>
+      <button type="button" className="btn btn-sm" aria-label="Next reservation" disabled={!pager.onNext}
+        onClick={() => pager.onNext?.()}>›</button>
+    </div>
   );
 }
 
-// The footer holds the form and buttons that used to sit on the card, unchanged.
-function Footer({ reservation, onChanged }: { reservation: Reservation; onChanged: () => void }) {
-  const action = useReservationAction(reservation.id, onChanged);
-  const [releasing, setReleasing] = useState(false);
-  const held = reservation.cores.filter((core) => core.held);
-  const pickable = pickerFor(action.mode, held);
-  const toggle = (coreId: number) => {
-    action.setPick((old) => {
-      const next = new Set(old);
-      if (!next.delete(coreId)) {
-        next.add(coreId);
-      }
-      return next;
-    });
-  };
+function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
+  reservation: Reservation; core: Core; ticking: boolean; ticked: boolean; onTick: () => void;
+  toggle: { label: string; run: () => void; busy: boolean } | null;
+}) {
+  const status = coreStatus(reservation, core);
   return (
-    <div className="space-y-2 border-t border-border pt-3">
-      {pickable && (
-        <CorePicker reservation={reservation} held={pickable.cores} pick={action.pick} legend={pickable.legend}
-          onToggle={toggle} />
+    <tr>
+      {ticking && (
+        <td>
+          {core.held && !core.in_service && (
+            <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Core ${core.number}`} />
+          )}
+        </td>
       )}
-      {action.mode && (
-        <label className="block text-sm font-medium">Remarks (optional)
-          <input className={`${inputCls} mt-1 block w-full`} value={action.remarks}
+      <td className="num">{core.number}</td>
+      <td className="break-all">
+        <span className="block">{core.port_a ?? "-"}</span>
+        <span className="block">{core.port_b ?? "-"}</span>
+      </td>
+      <td className="num">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
+      <td className="num">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
+      <td>
+        <span className={`pill ${status.cls}`}>{status.label}</span>
+        {toggle && (
+          <button type="button" className="btn btn-sm mt-1 block px-2 text-xs" disabled={toggle.busy} onClick={toggle.run}>
+            {toggle.label}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+// Everything below the title. Its state (open form, ticks, remark) belongs to one reservation, so the parent
+// gives it a key and stepping to another reservation starts clean.
+function DrawerBody({ reservation, admin, events, error, onChanged, notify }: {
+  reservation: Reservation; admin: boolean; events: ReturnType<typeof useReservationEvents>["events"]; error: boolean; onChanged: () => void; notify: (text: string) => void;
+}) {
+  const action = useReservationAction(reservation.id, onChanged, (word) => notify(`${reservation.srf_id}: ${word}`));
+  const [releasing, setReleasing] = useState(false);
+  const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
+  const shown = shownStatus(reservation);
+  const allows = (name: string) => reservation.actions.includes(name);
+  const held = reservation.cores.filter((core) => core.held);
+  const decidingRelease = admin && shown === "release";
+  // A release request starts with the cores the planner asked for ticked.
+  const [ticks, setTicks] = useState<Set<number>>(
+    () => new Set(decidingRelease ? reservation.release_requested_cores : []),
+  );
+  const requesting = action.mode === "request-release";
+  const ticking = decidingRelease || requesting;
+  const control = admin && !decidingRelease && (allows("mark-in-service") || allows("undo-in-service"));
+  let remarkLabel = "";
+  if (admin && shown === "pending") {
+    remarkLabel = "Remark (required to reject)";
+  } else if (decidingRelease) {
+    remarkLabel = "Remark (optional)";
+  }
+  const releaseRemark = reservation.release_request_remarks;
+
+  const startTicks = (cores: Core[]) => setTicks(new Set(cores.map((core) => core.core_id)));
+  const tick = (coreId: number) => {
+    const next = new Set(ticks);
+    if (!next.delete(coreId)) {
+      next.add(coreId);
+    }
+    setTicks(next);
+  };
+
+  const run = (name: Parameters<typeof action.run>[0], remarks?: string, cores?: number[]) => {
+    setMissing(null);
+    action.run(name, { remarks: remarks?.trim() ?? "", cores });
+  };
+  const reject = () => {
+    if (!action.remarks.trim()) {
+      setMissing("Add a remark to reject this request.");
+      return;
+    }
+    run("reject", action.remarks);
+  };
+  const inService = (core: Core) => ({
+    label: core.in_service ? "Set back" : "Mark in service",
+    busy: action.busy,
+    run: () => run(core.in_service ? "undo-in-service" : "mark-in-service", "", [core.core_id]),
+  });
+  const notInService = held.filter((core) => !core.in_service).map((core) => core.core_id);
+  const inServiceIds = held.filter((core) => core.in_service).map((core) => core.core_id);
+
+  // Footer buttons: secondary on the left, primary on the right.
+  let left: React.ReactNode = null;
+  let right: React.ReactNode = null;
+  const button = (label: string, onClick: () => void, cls = "btn", disabled = false) => (
+    <button type="button" className={`${cls} btn-sm`} disabled={disabled || action.busy} onClick={onClick}>{label}</button>
+  );
+  if (confirmingWithdraw) {
+    left = button("Cancel", () => setConfirmingWithdraw(false));
+    right = button("Confirm withdraw", () => run("withdraw"), "btn btn-danger");
+  } else if (requesting) {
+    left = button("Cancel", () => {
+      action.cancel();
+      setTicks(new Set());
+    });
+    right = button("Send release request", () => run("request-release", action.remarks, [...ticks]), "btn btn-p",
+      held.length > 0 && ticks.size === 0);
+  } else if (admin && shown === "pending") {
+    left = button("Reject", reject, "btn btn-danger");
+    right = button("Approve", () => run("approve", action.remarks), "btn btn-p");
+  } else if (decidingRelease) {
+    const count = held.length === 0 ? "" : ` ${ticks.size} ${ticks.size === 1 ? "core" : "cores"}`;
+    left = button("Decline release", () => run("decline-release", action.remarks));
+    right = button(`Release${count}`, () => run("release", "", [...ticks]), "btn btn-p", held.length > 0 && ticks.size === 0);
+  } else if (admin) {
+    const keep = allows("keep") ? button("Keep for 3 months", () => run("keep"), "btn btn-p") : null;
+    const markAll = allows("mark-in-service") && notInService.length > 0
+      ? button("Mark all in service", () => run("mark-in-service", "", notInService), "btn btn-p") : null;
+    const setBack = shown === "inservice" && allows("undo-in-service")
+      ? button("Set back to Reserved", () => run("undo-in-service", "", inServiceIds)) : null;
+    const primary = keep ?? markAll;
+    const release = allows("release")
+      ? button("Release", () => setReleasing(true), primary ? "btn" : "btn btn-p") : null;
+    left = primary ? release : setBack;
+    right = primary ?? release;
+  } else {
+    if (allows("request-release")) {
+      left = button("Request release", () => {
+        action.setMode("request-release");
+        startTicks(held.filter((core) => !core.in_service));
+      });
+    }
+    if (allows("keep")) {
+      right = button("Keep for 3 months", () => run("keep"), "btn btn-p");
+    }
+    if (allows("withdraw")) {
+      left = button("Withdraw", () => setConfirmingWithdraw(true));
+    }
+  }
+
+  const groups = groupCores(reservation);
+  const columns = 5 + (ticking ? 1 : 0);
+  return (
+    <>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-3 text-body">
+        {decidingRelease && releaseRemark && (
+          <blockquote className="border-l-4 border-blue bg-subtle px-3 py-2">
+            <b>{releaseRemark}</b>
+            <small className="block text-muted-foreground">Planner remark</small>
+          </blockquote>
+        )}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <Fact label="Route" wide>{segmentNames(reservation).map((name) => name.replace(" - ", " → ")).join(", ")}</Fact>
+          <Fact label="Cores">{held.length + reservation.remaining_unassigned}</Fact>
+          <Fact label="Planned date">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</Fact>
+          <Fact label="Planner">{reservation.planner}</Fact>
+          <Fact label="Opportunity ID">{reservation.opportunity_id ?? "-"}</Fact>
+          <Fact label="Requested on">{formatDateTime(reservation.created_at)}</Fact>
+        </dl>
+        <section>
+          <h3 className="font-semibold">Cores</h3>
+          <table className="tbl mt-1 [&_td]:px-1 [&_td]:text-xs [&_th]:px-1 [&_th]:text-xs">
+            <colgroup>
+              {ticking && <col className="w-6" />}
+              <col className="w-9" /><col /><col className="w-[70px]" /><col className="w-[66px]" /><col className="w-[112px]" />
+            </colgroup>
+            <thead>
+              <tr>
+                {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
+                <th scope="col">Core</th><th scope="col">Ports</th><th scope="col">Calculated</th>
+                <th scope="col">Measured</th><th scope="col">Status</th>
+              </tr>
+            </thead>
+            {groups.map(([segment, cores]) => (
+              <tbody key={segment}>
+                {groups.length > 1 && (
+                  <tr><td colSpan={columns} className="font-semibold">{segment}</td></tr>
+                )}
+                {cores.map((core) => (
+                  <CoreRow key={core.core_id} reservation={reservation} core={core} ticking={ticking}
+                    ticked={ticks.has(core.core_id)} onTick={() => tick(core.core_id)}
+                    toggle={control && core.held ? inService(core) : null} />
+                ))}
+              </tbody>
+            ))}
+          </table>
+          {reservation.remaining_unassigned > 0 && (
+            <p className="mt-1">{reservation.remaining_unassigned} not assigned</p>
+          )}
+        </section>
+        <section>
+          <h3 className="font-semibold">History</h3>
+          <HistoryBody events={events} error={error} />
+        </section>
+      </div>
+      <div className="space-y-2 border-t border-border pt-3">
+        {(remarkLabel !== "" || requesting) && !confirmingWithdraw && (
+          <textarea className={`${inputCls} block h-auto w-full py-2`} rows={2} aria-label="Remark"
+            placeholder={requesting ? "Remark (optional)" : remarkLabel} value={action.remarks}
             onChange={(event) => action.setRemarks(event.target.value)} />
-        </label>
-      )}
-      {action.message && <p role="alert" className="text-sm font-medium text-destructive">{action.message}</p>}
-      <div className="flex flex-wrap gap-2">
-        <CardButtons reservation={reservation} action={action} held={held} onRelease={() => setReleasing(true)} />
+        )}
+        {(missing || action.message) && <p role="alert" className={errorCls}>{missing ?? action.message}</p>}
+        <div className="flex justify-between gap-2">
+          <span>{left}</span>
+          <span>{right}</span>
+        </div>
       </div>
       {releasing && (
-        <ReleaseBox reservation={reservation} onClose={() => setReleasing(false)} onChanged={onChanged} />
+        <ReleaseBox reservation={reservation} onClose={() => setReleasing(false)} onChanged={onChanged}
+          notify={(word) => notify(`${reservation.srf_id}: ${word}`)} />
       )}
-    </div>
+    </>
   );
 }
 
-export function ReservationDrawer({ reservation, onClose, onChanged }: {
-  reservation: Reservation; onClose: () => void; onChanged: () => void;
+export function ReservationDrawer({ reservation, admin, pager, onClose, onChanged, notify }: {
+  reservation: Reservation; admin: boolean; pager: Pager | null; onClose: () => void; onChanged: () => void;
+  notify: (text: string) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("Overview");
   const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
+  const title = `${reservation.srf_id} · ${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
   return (
-    <Dialog title={`#${reservation.id} ${reservation.customer}`} onClose={onClose} cls={DRAWER_CLASS}>
-      <button type="button" className="btn btn-sm absolute top-4 right-4" onClick={onClose}>Close</button>
-      <div role="tablist" className="mt-3 flex gap-2">
-        {TABS.map((name) => (
-          <button key={name} type="button" role="tab" className="chip" aria-selected={tab === name}
-            aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>
-        ))}
+    <Dialog title={title} onClose={onClose} cls={`${DRAWER_CLASS} flex flex-col`} backdrop>
+      <div className="mt-2 flex items-center justify-between">
+        <StatusBadge reservation={reservation} />
+        {pager && <PagerBar pager={pager} />}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 space-y-2 overflow-y-auto py-3">
-        {tab === "Overview" && <Overview reservation={reservation} created={events?.[0]?.at ?? null} />}
-        {tab === "Segments" && <ReservationSummary reservation={reservation} variant="card" />}
-        {tab === "History" && <HistoryBody events={events} error={error} />}
-      </div>
-      <Footer key={reservation.id} reservation={reservation} onChanged={onChanged} />
+      <DrawerBody key={reservation.id} reservation={reservation} admin={admin} events={events} error={error}
+        onChanged={onChanged} notify={notify} />
     </Dialog>
   );
 }

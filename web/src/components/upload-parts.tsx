@@ -97,7 +97,8 @@ export function Pager({ total, page, onPage }: { total: number; page: number; on
 
 // Modal dialog on the native <dialog>: focus moves in on open, Escape closes, focus returns on close.
 // React passes a nested dialog's close event up the tree, so only this dialog's own close counts.
-export function Dialog({ title, children, onClose, wide, cls }: { title: React.ReactNode; children: React.ReactNode; onClose: () => void; wide?: boolean; cls?: string }) {
+// `backdrop` also closes it on a click outside the box (the drawers); a click on the box's own padding does not.
+export function Dialog({ title, children, onClose, wide, cls, backdrop }: { title: React.ReactNode; children: React.ReactNode; onClose: () => void; wide?: boolean; cls?: string; backdrop?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   const back = useRef<Element | null>(null);
@@ -111,8 +112,19 @@ export function Dialog({ title, children, onClose, wide, cls }: { title: React.R
       onClose();
     }
   };
+  const outside = (event: React.MouseEvent<HTMLDialogElement>) => {
+    if (!backdrop || event.target !== event.currentTarget) {
+      return;
+    }
+    const box = event.currentTarget.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right
+      && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) {
+      ref.current?.close();
+    }
+  };
   return (
-    <dialog ref={ref} aria-labelledby={id} onClose={close} className={`rounded-lg border bg-white p-6 backdrop:bg-black/30 ${cls ?? `m-auto ${wide ? "w-[560px]" : "w-[460px]"}`}`}>
+    <dialog ref={ref} aria-labelledby={id} onClose={close} onClick={outside} className={`rounded-lg border bg-white p-6 backdrop:bg-black/30 ${cls ?? `m-auto ${wide ? "w-[560px]" : "w-[460px]"}`}`}>
       <h2 id={id} className="text-base font-semibold">{title}</h2>
       {children}
     </dialog>

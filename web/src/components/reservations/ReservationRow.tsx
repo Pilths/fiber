@@ -24,7 +24,7 @@ export function StatusBadge({ reservation }: { reservation: Reservation }) {
 
 const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned", "Action"];
 // Fixed widths in px, Route takes the rest.
-const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[110px]", "w-[220px]"];
+const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[110px]", "w-[240px]"];
 const ALIGN: Record<string, string> = {
   SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-right px-0",
 };
@@ -58,10 +58,11 @@ function Clip({ text }: { text: string }) {
 }
 
 // One table row of main facts; the drawer holds the rest. Only Keep runs at once; Withdraw asks to confirm first.
-export function ReservationRow({ reservation, showPlanner, onOpen, onChanged }: {
+export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, notify }: {
   reservation: Reservation; showPlanner: boolean; onOpen: () => void; onChanged: () => void;
+  notify: (text: string) => void;
 }) {
-  const action = useReservationAction(reservation.id, onChanged);
+  const action = useReservationAction(reservation.id, onChanged, (word) => notify(`${reservation.srf_id}: ${word}`));
   const [confirming, setConfirming] = useState(false);
   const names = segmentNames(reservation);
   const route = names[0]?.replace(" - ", " → ");
