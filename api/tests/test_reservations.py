@@ -561,3 +561,37 @@ def test_request_release_remarks_stored(client, w, db):
                r=rid) == "Customer left"
     holder = client.get(f"/api/cores/{core}", headers=H("admin1")).json()["holder"]
     assert "decline-release" in holder["actions"] and "request-release" not in holder["actions"]
+
+
+# ---------- reservation core details: ports, calculated and measured loss ----------
+
+def test_reservation_cores_carry_ports_and_loss(client, w, db):
+    c1, c2 = w["c1"][1], w["c1"][2]
+    site = one(db, "SELECT site_a_id FROM segments WHERE id = :s", s=w["s1"])
+    port = one(db, "INSERT INTO ports (port_id, site_id) VALUES ('ODF1-P5', :site) RETURNING id", site=site)
+    db.execute(text("UPDATE cores SET port_a_id = :p WHERE id = :c"), {"p": port, "c": c1})
+    db.execute(text("UPDATE segments SET distance_km = 32.5 WHERE id = :s"), {"s": w["s1"]})
+    for loss, day in ((9.5, "2026-11-01"), (10.1, "2026-11-20")):  # the later test is the latest reading
+        db.execute(text("INSERT INTO measurements (segment_id, core_id, loss_db, tested_on) VALUES (:s,:c,:l,:d)"),
+                   {"s": w["s1"], "c": c1, "l": loss, "d": day})
+    rid = book(client, w, [c1, c2]).json()["id"]
+    reservation = client.get(f"/api/reservations/{rid}", headers=H("planner1")).json()
+    cores = {core["core_id"]: core for core in reservation["cores"]}
+    assert cores[c1]["port_a"] == "ODF1-P5" and cores[c1]["port_b"] is None
+    assert cores[c1]["measured_db"] == 10.1
+    assert cores[c2]["measured_db"] is None  # untested
+    assert cores[c1]["calculated_db"] == cores[c2]["calculated_db"] == 9.94  # 32.5 km, owner formula
+    assert reservation["opportunity_id"] == "OPP-T" and reservation["created_at"]
+
+
+def test_list_scope_is_set_by_the_server_not_by_mine(client, w):
+    own = book(client, w, [w["c1"][1]], user="planner1").json()["id"]
+    other = book(client, w, [w["c1"][2]], user="planner2").json()["id"]
+    for query in ("", "?mine=false", "?mine=true"):  # a planner never gets another planner's reservations
+        ids = [r["id"] for r in client.get(f"/api/reservations{query}", headers=H("planner1")).json()]
+        assert ids == [own]
+    everyone = {r["id"] for r in client.get("/api/reservations", headers=H("admin1")).json()}
+    assert {own, other} <= everyone  # only an admin gets the unscoped list
+    mine = {r["id"] for r in client.get("/api/reservations?mine=true", headers=H("admin1")).json()}
+    assert mine.isdisjoint({own, other})
+    assert client.get(f"/api/reservations/{other}", headers=H("planner1")).status_code == 404

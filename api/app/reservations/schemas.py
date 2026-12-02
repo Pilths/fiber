@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.loss.schemas import Db
+
 # Remarks are optional (owner decision, 5 Nov 2026); a blank one is stored as NULL.
 Remarks = Annotated[str, StringConstraints(strip_whitespace=True)]
 # SRF ID and Opportunity ID are required on a dashboard reservation (owner decision, 30 Nov 2026).
@@ -44,6 +46,10 @@ class ResCore(BaseModel):
     segment: str
     held: bool  # False once released
     in_service: bool  # held and marked In service by an admin
+    port_a: str | None
+    port_b: str | None
+    calculated_db: Db | None  # segment formula, same for every core; None without a distance
+    measured_db: Db | None  # latest reading of this core; None when untested
 
 
 class ReservationOut(BaseModel):
@@ -67,6 +73,8 @@ class ReservationOut(BaseModel):
     is_new_customer: bool
     imported: bool
     srf_id: str | None
+    opportunity_id: str | None
+    created_at: datetime
     cores: list[ResCore]
     release_requested_cores: list[int]
     release_request_remarks: str | None  # remarks of the waiting release request

@@ -17,6 +17,7 @@ from app.auth.deps import CurrentUser
 from app.db import set_lock_timeout
 from app.inventory import service as inventory
 from app.inventory.capacity import check_booking
+from app.loss.service import calculated_loss_db
 from app.reservations.actions import RULES, allowed_names
 from app.reservations.schemas import NeedsReviewItem, ReservationOut
 
@@ -33,7 +34,7 @@ SELECT r.id, COALESCE(cc.customer_id, r.customer_id) AS customer_id, cu.name AS 
   (SELECT a.name || ' - ' || b.name FROM segments s
    JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
    WHERE s.id = r.unassigned_segment_id) AS unassigned_segment,
-  r.is_new_customer, r.imported, r.srf_id
+  r.is_new_customer, r.imported, r.srf_id, r.opportunity_id, r.created_at
 FROM reservations r
 JOIN reservation_state_v st ON st.reservation_id = r.id
 JOIN users pu ON pu.id = r.planner_id
@@ -49,11 +50,17 @@ LEFT JOIN reservation_unassigned_v un ON un.reservation_id = r.id
 
 CORES_SQL = """
 SELECT rc.reservation_id, c.id AS core_id, c.number, c.segment_id, a.name || ' - ' || b.name AS segment,
-  (h.core_id IS NOT NULL) AS held, (h.core_id IS NOT NULL AND c.in_use) AS in_service
+  (h.core_id IS NOT NULL) AS held, (h.core_id IS NOT NULL AND c.in_use) AS in_service,
+  pa.port_id AS port_a, pb.port_id AS port_b, s.distance_km, m.loss_db AS measured_db
 FROM reservation_cores rc
 JOIN cores c ON c.id = rc.core_id
 JOIN segments s ON s.id = c.segment_id
 JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
+LEFT JOIN ports pa ON pa.id = c.port_a_id
+LEFT JOIN ports pb ON pb.id = c.port_b_id
+LEFT JOIN LATERAL (SELECT x.loss_db FROM measurements x WHERE x.core_id = c.id
+  ORDER BY coalesce(x.tested_on, (x.created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date) DESC,
+           x.created_at DESC, x.id DESC LIMIT 1) m ON true
 LEFT JOIN core_holds h ON h.core_id = rc.core_id AND h.reservation_id = rc.reservation_id
 WHERE rc.reservation_id = ANY(CAST(:ids AS bigint[]))
 ORDER BY c.segment_id, c.number
@@ -177,7 +184,9 @@ def load(db: Session, user: CurrentUser, where: str = "true", order: str = "r.id
     ids = [row["id"] for row in rows]
     cores: dict[int, list[dict]] = {reservation_id: [] for reservation_id in ids}
     for core in db.execute(text(CORES_SQL), {"ids": ids}).mappings():
-        cores[core["reservation_id"]].append(dict(core))
+        row = dict(core)
+        row["calculated_db"] = calculated_loss_db(row.pop("distance_km"))
+        cores[row["reservation_id"]].append(row)
     requested: dict[int, list[int]] = {reservation_id: [] for reservation_id in ids}
     for reservation_id, core_id in db.execute(text(REQUESTED_RELEASE_SQL), {"ids": ids}):
         requested[reservation_id].append(core_id)

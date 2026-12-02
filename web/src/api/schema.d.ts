@@ -2414,6 +2414,14 @@ export interface components {
             held: boolean;
             /** In Service */
             in_service: boolean;
+            /** Port A */
+            port_a: string | null;
+            /** Port B */
+            port_b: string | null;
+            /** Calculated Db */
+            calculated_db: number | null;
+            /** Measured Db */
+            measured_db: number | null;
         };
         /** ReservationCreate */
         ReservationCreate: {
@@ -2473,6 +2481,13 @@ export interface components {
             imported: boolean;
             /** Srf Id */
             srf_id: string | null;
+            /** Opportunity Id */
+            opportunity_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /** Cores */
             cores: components["schemas"]["ResCore"][];
             /** Release Requested Cores */
