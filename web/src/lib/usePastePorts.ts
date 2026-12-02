@@ -20,12 +20,13 @@ function inputKey(segmentId: number, startCore: string, portA: string, portB: st
   return JSON.stringify([segmentId, startCore, portA, portB]);
 }
 
-function pasteBody(startCore: string, portA: string, portB: string, apply: boolean): PastePortsBody {
+function pasteBody(startCore: string, portA: string, portB: string, apply: boolean, remarks = ""): PastePortsBody {
   return {
     start_core: Number(startCore) || 1,
     port_a: portLines(portA),
     port_b: portLines(portB),
     apply,
+    remarks,
   };
 }
 
@@ -34,6 +35,7 @@ export function usePastePorts(segmentId: number, onApplied: () => void) {
   const [startCore, setStartCore] = useState("1");
   const [portA, setPortA] = useState("");
   const [portB, setPortB] = useState("");
+  const [remarks, setRemarks] = useState("");
   // The preview and the exact text it was made from.
   const [previewed, setPreviewed] = useState<{ key: string; result: PastePortsResult } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,9 @@ export function usePastePorts(segmentId: number, onApplied: () => void) {
   // Apply writes the text in the boxes, so it is offered only when the preview was made from that text.
   const previewIsCurrent = previewed?.key === inputKey(segmentId, startCore, portA, portB);
   const ready = previewIsCurrent ? readyCount(shownResult) : 0;
+  // A held core needs remarks for a port change.
+  const needsRemarks = shownResult?.rows.some((row) => row.held && (row.status === "new" || row.status === "replaces")) ?? false;
+  const remarksMissing = needsRemarks && !remarks.trim();
 
   const apply = async () => {
     setBusy(true);
@@ -79,7 +84,7 @@ export function usePastePorts(segmentId: number, onApplied: () => void) {
     try {
       await api.post("/api/admin/segments/{segment_id}/ports", {
         path: { segment_id: segmentId },
-        body: pasteBody(startCore, portA, portB, true),
+        body: pasteBody(startCore, portA, portB, true, remarks.trim()),
       });
       onApplied();
     } catch (err) {
@@ -97,6 +102,10 @@ export function usePastePorts(segmentId: number, onApplied: () => void) {
     setPortB,
     result: shownResult,
     ready,
+    remarks,
+    setRemarks,
+    needsRemarks,
+    remarksMissing,
     error,
     busy,
     apply,

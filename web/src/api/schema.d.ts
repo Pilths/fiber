@@ -2316,6 +2316,11 @@ export interface components {
             status: "new" | "replaces" | "unchanged" | "problem";
             /** Problem */
             problem?: string | null;
+            /**
+             * Held
+             * @default false
+             */
+            held: boolean;
         };
         /** PastePortsBody */
         PastePortsBody: {
@@ -2333,6 +2338,11 @@ export interface components {
              * @default false
              */
             apply: boolean;
+            /**
+             * Remarks
+             * @default
+             */
+            remarks: string;
         };
         /** PastePortsResult */
         PastePortsResult: {

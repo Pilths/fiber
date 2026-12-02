@@ -54,8 +54,8 @@ function endValue(end: PortEnd, oldLabel: string | null): string | null | undefi
   return label;
 }
 
-function changedPorts(core: Core, endA: PortEnd, endB: PortEnd): PortsBody | null {
-  const body: PortsBody = { remarks: "" };
+function changedPorts(core: Core, endA: PortEnd, endB: PortEnd, remarks: string): PortsBody | null {
+  const body: PortsBody = { remarks };
   const portA = endValue(endA, core.port_a ?? null);
   const portB = endValue(endB, core.port_b ?? null);
   if (portA !== undefined) {
@@ -71,8 +71,11 @@ function changedPorts(core: Core, endA: PortEnd, endB: PortEnd): PortsBody | nul
 }
 
 function usePortsForm(core: Core, onClose: () => void, onSaved: () => void) {
+  // A held core (Requested, Reserved or In service) needs remarks for a port change; an Available one does not.
+  const needsRemarks = core.status !== "Available";
   const [endA, setEndA] = useState<PortEnd>(() => startingEnd(core.port_a ?? null));
   const [endB, setEndB] = useState<PortEnd>(() => startingEnd(core.port_b ?? null));
+  const [remarks, setRemarks] = useState("");
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,9 +86,12 @@ function usePortsForm(core: Core, onClose: () => void, onSaved: () => void) {
     if (endIsIncomplete(endA) || endIsIncomplete(endB)) {
       return;
     }
-    const body = changedPorts(core, endA, endB);
+    const body = changedPorts(core, endA, endB, remarks.trim());
     if (body == null) {
       onClose();
+      return;
+    }
+    if (needsRemarks && !body.remarks) {
       return;
     }
     setBusy(true);
@@ -107,6 +113,10 @@ function usePortsForm(core: Core, onClose: () => void, onSaved: () => void) {
     setEndB,
     incompleteA: checked && endIsIncomplete(endA),
     incompleteB: checked && endIsIncomplete(endB),
+    remarks,
+    setRemarks,
+    needsRemarks,
+    remarksMissing: checked && needsRemarks && !remarks.trim(),
     busy,
     error,
     submit,
@@ -188,6 +198,14 @@ export function PortsDialog({ core, ends, onClose, onSaved }: {
           onChange={form.setEndA} incomplete={form.incompleteA} autoFocus />
         <PortEndPicker name="Site B end" site={ends[1]} oldLabel={core.port_b ?? null} end={form.endB}
           onChange={form.setEndB} incomplete={form.incompleteB} />
+        {form.needsRemarks && (
+          <label className="block">
+            <span className="block text-body font-semibold">Remarks (required)</span>
+            <input className="field" value={form.remarks} aria-invalid={form.remarksMissing}
+              onChange={(event) => form.setRemarks(event.target.value)} />
+            {form.remarksMissing && <span className="mt-1 block text-body font-semibold text-red">Say why the ports change.</span>}
+          </label>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn-p" disabled={form.busy}>

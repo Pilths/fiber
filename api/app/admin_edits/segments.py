@@ -225,6 +225,12 @@ def _logged_change(field_name: str, old: Any, new: Any) -> tuple[str, Any, Any]:
     return field_name, old, new
 
 
+def _check_registered_within_total(registered: int | None, total: int) -> None:
+    """Only a write that touches one of the two counts is checked; a segment already above stays editable."""
+    if registered is not None and registered > total:
+        raise Invalid(f"Registered cores ({registered}) cannot be more than Total cores ({total}).")
+
+
 @router.post("/segments/{sid}")
 def edit_segment(db: DB, admin: Admin, sid: int, body: SegmentBody) -> Edited:
     old = db.execute(text(LOCK_SEGMENT_ROW_SQL), {"segment_id": sid}).mappings().first()
@@ -248,6 +254,10 @@ def edit_segment(db: DB, admin: Admin, sid: int, body: SegmentBody) -> Edited:
     site_b = changes.get("site_b_id", old["site_b_id"])
     if sites_change:
         _check_sites(db, sid, site_a, site_b)
+    if "survey_cores" in changes or "cable_size" in changes:
+        _check_registered_within_total(
+            changes.get("survey_cores", old["survey_cores"]), changes.get("cable_size", old["cable_size"])
+        )
     if "survey_cores" in changes:
         _set_verified_cores(db, sid, old["survey_cores"], changes["survey_cores"])
     for field_name, value in changes.items():
