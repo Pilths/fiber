@@ -369,3 +369,21 @@ test("Upload > Sites lists State and City", async ({ page }) => {
   await expect(row).toContainText("Selangor");
   await expect(row).toContainText("Cyberjaya");
 });
+
+test("a port change on a held core asks for remarks; an Available core does not", async ({ page }) => {
+  await signIn(page, "admin1");
+  await pick(page, KLCJ);
+  await openCore(page, 1); // Reserved
+  await drawer(page).getByRole("button", { name: /^(Edit|Add) ports$/ }).click();
+  const held = page.getByRole("dialog", { name: "Ports of core 1" });
+  await expect(held.getByLabel("Remarks (required)")).toBeVisible();
+  await fillEnd(held, "Site A end", "ODF9-P9");
+  await held.getByRole("button", { name: "Save" }).click();
+  await expect(held.getByText("Say why the ports change.")).toBeVisible(); // nothing was sent
+  await held.getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Escape");
+  await pick(page, KLBJ);
+  await openCore(page, 20); // Available
+  await drawer(page).getByRole("button", { name: /^(Edit|Add) ports$/ }).click();
+  await expect(page.getByRole("dialog", { name: "Ports of core 20" }).getByLabel("Remarks (required)")).toHaveCount(0);
+});
