@@ -22,9 +22,9 @@ export function StatusBadge({ reservation }: { reservation: Reservation }) {
   return <span className={`pill ${STATUS_CLASS[shown]}`}>{STATUS_LABEL[shown]}</span>;
 }
 
-const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned", "Action"];
+const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned date", "Action"];
 // Fixed widths in px, Route takes the rest.
-const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[110px]", "w-[240px]"];
+const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[120px]", "w-[240px]"];
 const ALIGN: Record<string, string> = {
   SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-right px-0",
 };
