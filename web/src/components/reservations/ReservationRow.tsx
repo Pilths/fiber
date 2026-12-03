@@ -2,7 +2,7 @@ import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import { errorCls } from "@/lib/status";
 import {
-  rowAction, type Reservation, segmentNames, type Shown, shownStatus, STATUS_LABEL, useReservationAction,
+  coreCount, rowAction, type Reservation, segmentNames, type Shown, shownStatus, STATUS_LABEL, useReservationAction,
 } from "@/components/reservations/reservation";
 
 const STATUS_CLASS: Record<Shown, string> = {
@@ -66,7 +66,7 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
   const [confirming, setConfirming] = useState(false);
   const names = segmentNames(reservation);
   const route = names[0]?.replace(" - ", " → ");
-  const cores = reservation.cores.filter((core) => core.held).length + reservation.remaining_unassigned;
+  const cores = coreCount(reservation);
   const primary = rowAction(reservation);
   const stop = (then: () => void) => (event: React.MouseEvent) => {
     event.stopPropagation();

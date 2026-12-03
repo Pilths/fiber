@@ -7,7 +7,7 @@ import { HistoryBody, useReservationEvents } from "@/components/reservations/Res
 import { ReleaseBox } from "@/components/reservations/ReleaseBox";
 import { StatusBadge } from "@/components/reservations/ReservationRow";
 import {
-  coreStatus, groupCores, type Reservation, segmentNames, shownStatus, useReservationAction,
+  coreCount, coreStatus, groupCores, listedCores, type Reservation, segmentNames, shownStatus, useReservationAction,
 } from "@/components/reservations/reservation";
 
 type Core = Reservation["cores"][number];
@@ -46,8 +46,8 @@ function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
   const status = coreStatus(reservation, core);
   return (
     <tr>
-      <td className="num text-left">
-        <span className="flex items-center gap-2">
+      <td className="num">
+        <span className="flex items-center justify-center gap-2">
           {ticking && (
             <span className="inline-block w-4">
               {core.held && !core.in_service && (
@@ -58,16 +58,16 @@ function CoreRow({ reservation, core, ticking, ticked, onTick, toggle }: {
           {core.number}
         </span>
       </td>
-      <td className="break-all text-left text-xs text-muted-foreground">
+      <td className="break-all text-xs text-muted-foreground">
         <span className="block">{core.port_a ?? "-"}</span>
         <span className="block">{core.port_b ?? "-"}</span>
       </td>
-      <td className="num text-right">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
-      <td className="num text-right">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
-      <td className="text-left">
+      <td className="num">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
+      <td className="num">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
+      <td>
         <span className={`pill ${status.cls}`}>{status.label}</span>
         {toggle && (
-          <button type="button" className="btn btn-sm mt-1 block px-2 text-xs" disabled={toggle.busy} onClick={toggle.run}>
+          <button type="button" className="btn btn-sm mx-auto mt-1 block px-2 text-xs" disabled={toggle.busy} onClick={toggle.run}>
             {toggle.label}
           </button>
         )}
@@ -182,8 +182,9 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
     }
   }
 
-  const groups = groupCores(reservation);
-  const first = reservation.cores.find((core) => core.held) ?? reservation.cores[0];
+  const listed = listedCores(reservation);
+  const groups = groupCores({ ...reservation, cores: listed });
+  const first = listed[0] ?? reservation.cores[0];
   const columns = 5;
   // Status is 110px, Calculated and Measured 90px; with the per-core toggle button the loss columns give some width to Status. The Core column is wider beside a tick box.
   const statusWidth = control ? "w-[132px]" : "w-[110px]";
@@ -202,38 +203,41 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
           <Fact label="Route" wide>
             {segmentNames(reservation).map((name) => <span key={name} className="block">{name.replace(" - ", " → ")}</span>)}
           </Fact>
-          <Fact label="Cores">{held.length + reservation.remaining_unassigned}</Fact>
+          <Fact label="Cores">{coreCount(reservation)}</Fact>
           <Fact label="Planned date">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</Fact>
           <Fact label="Planner">{reservation.planner}</Fact>
           <Fact label="Requested on">{formatDateTime(reservation.created_at)}</Fact>
         </dl>
-        <section>
-          <h3 className="font-semibold">Cores</h3>
-          <table className="tbl mt-2 [&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-3 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
-            <colgroup>
-              <col className={ticking ? "w-[72px]" : "w-14"} /><col /><col className={control ? "w-[86px]" : "w-[90px]"} /><col className={control ? "w-[86px]" : "w-[90px]"} />
-              <col className={statusWidth} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col" className={ticking ? "!pl-6 text-left" : "text-left"}>Core</th><th scope="col" className="text-left">Ports</th>
-                <th scope="col" className="text-right">Calculated</th><th scope="col" className="text-right">Measured</th>
-                <th scope="col" className="text-left">Status</th>
-              </tr>
-            </thead>
-            {groups.map(([segment, cores]) => (
-              <tbody key={segment}>
-                {groups.length > 1 && (
-                  <tr><td colSpan={columns} className="text-left font-normal text-muted-foreground">{segment}</td></tr>
-                )}
-                {cores.map((core) => (
-                  <CoreRow key={core.core_id} reservation={reservation} core={core} ticking={ticking}
-                    ticked={ticks.has(core.core_id)} onTick={() => tick(core.core_id)}
-                    toggle={control && core.held ? inService(core) : null} />
-                ))}
-              </tbody>
-            ))}
-          </table>
+        <section className="border-t border-border pt-6">
+          <h3 className="text-body font-semibold">Core details</h3>
+          {listed.length > 0 && (
+            <div className="tbox mt-3">
+            <table className="tbl [&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-3">
+              <colgroup>
+                <col className={ticking ? "w-[72px]" : "w-14"} /><col /><col className={control ? "w-[86px]" : "w-[90px]"} /><col className={control ? "w-[86px]" : "w-[90px]"} />
+                <col className={statusWidth} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th scope="col">Core</th><th scope="col">Ports</th>
+                  <th scope="col">Calculated</th><th scope="col">Measured</th><th scope="col">Status</th>
+                </tr>
+              </thead>
+              {groups.map(([segment, cores]) => (
+                <tbody key={segment}>
+                  {groups.length > 1 && (
+                    <tr><td colSpan={columns} className="text-left font-normal text-muted-foreground">{segment}</td></tr>
+                  )}
+                  {cores.map((core) => (
+                    <CoreRow key={core.core_id} reservation={reservation} core={core} ticking={ticking}
+                      ticked={ticks.has(core.core_id)} onTick={() => tick(core.core_id)}
+                      toggle={control && core.held ? inService(core) : null} />
+                  ))}
+                </tbody>
+              ))}
+            </table>
+            </div>
+          )}
           {reservation.remaining_unassigned > 0 && (
             <p className="mt-1">{reservation.remaining_unassigned} not assigned</p>
           )}
@@ -243,8 +247,8 @@ function DrawerBody({ reservation, admin, events, error, onChanged, notify, onVi
             </button>
           )}
         </section>
-        <section>
-          <h3 className="font-semibold">History</h3>
+        <section className="border-t border-border pt-6">
+          <h3 className="text-body font-semibold">History</h3>
           <HistoryBody events={events} error={error} />
         </section>
       </div>
@@ -273,7 +277,7 @@ export function ReservationDrawer({ reservation, admin, pager, onClose, onChange
   notify: (text: string) => void; onViewCores: ViewCores;
 }) {
   const { events, error } = useReservationEvents(reservation.id, reservation.last_event_at);
-  const title = `${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
+  const title = `${reservation.srf_id ?? "-"} · ${reservation.customer}${reservation.is_new_customer ? " (new customer)" : ""}`;
   return (
     <Dialog title={title} onClose={onClose} cls={`${DRAWER_CLASS.replace("w-[460px]", "w-[560px]")} flex flex-col`} backdrop>
       <div className="mt-3 flex items-center justify-between gap-3">

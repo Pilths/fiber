@@ -53,6 +53,20 @@ export function rowAction(reservation: Reservation): { name: string; label: stri
 // The open form of one reservation: reject or decline-release ask for remarks; the other three ask for cores.
 export type Mode = "reject" | "decline-release" | "request-release" | "mark-in-service" | "undo-in-service" | null;
 
+// The cores that are on a reservation: all of them when it was withdrawn or rejected (nothing is held then), the
+// held ones otherwise (a core that is not held on an approved or ended reservation was released).
+export function listedCores(reservation: Reservation): Reservation["cores"] {
+  if (reservation.status === "withdrawn" || reservation.status === "rejected") {
+    return reservation.cores;
+  }
+  return reservation.cores.filter((core) => core.held);
+}
+
+// The one Cores number of the list and the drawer: the listed cores plus the ones not assigned yet.
+export function coreCount(reservation: Reservation): number {
+  return listedCores(reservation).length + reservation.remaining_unassigned;
+}
+
 // The reservation's named cores grouped by segment, in order of first appearance.
 export function groupCores(reservation: Reservation) {
   const bySegment = new Map<string, Reservation["cores"]>();
