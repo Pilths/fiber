@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -52,6 +52,8 @@ class CoreDetail(BaseModel):
     opportunity_id: str | None = None
     planner: str | None = None  # display name of the planner who made the reservation
     age_days: int | None = None  # days since requested (Asia/Kuala_Lumpur dates)
+    requested_at: datetime | None = None  # reservation created_at
+    approved_at: datetime | None = None  # latest 'approved' event of the holding reservation
 
 
 class Owner(BaseModel):

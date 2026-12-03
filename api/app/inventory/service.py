@@ -59,7 +59,8 @@ SELECT c.id, c.number, v.status, pa.port_id AS port_a, pb.port_id AS port_b,
        COALESCE(corr_date.planned_date, r.planned_date) AS planned_date,
        r.id AS reservation_id, COALESCE(st.is_stale, false) AS stale, st.stale_since,
        r.srf_id, r.opportunity_id, pu.display_name AS planner,
-       (now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date AS age_days
+       (now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date AS age_days,
+       r.created_at AS requested_at, appr.created_at AS approved_at
 FROM cores c
 JOIN core_status_v v ON v.core_id = c.id
 LEFT JOIN ports pa ON pa.id = c.port_a_id
@@ -79,6 +80,11 @@ LEFT JOIN LATERAL (
   WHERE e.reservation_id = r.id AND e.type = 'corrected' AND e.planned_date IS NOT NULL
   ORDER BY e.created_at DESC, e.id DESC LIMIT 1
 ) corr_date ON true
+LEFT JOIN LATERAL (
+  SELECT e.created_at FROM reservation_events e
+  WHERE e.reservation_id = r.id AND e.type = 'approved'
+  ORDER BY e.created_at DESC, e.id DESC LIMIT 1
+) appr ON true
 LEFT JOIN customers cust ON cust.id = corr_cust.customer_id
 JOIN segments sp ON sp.id = c.segment_id
 WHERE c.segment_id = :id AND (sp.survey_cores IS NULL OR c.number <= sp.survey_cores)

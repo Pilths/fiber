@@ -2,7 +2,6 @@ import { useEffect, useId, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { MapElements } from "@/components/MapElements";
-import { PastePortsDialog } from "@/components/PastePortsDialog";
 import { Dialog } from "@/components/upload-parts";
 import { formatDateTime } from "@/lib/format";
 import { SITE_KINDS } from "@/lib/useSiteList";
@@ -16,31 +15,36 @@ type Row = components["schemas"]["HistoryRow"];
 const REGIONS = ["Central", "East Coast", "North", "South"];
 const FIELD: Record<string, string> = {
   distance_km: "Distance (km)", route_type: "Route type", region: "Region", site_a_id: "Site A (id)",
-  site_b_id: "Site B (id)", survey_cores: "Registered cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
+  site_b_id: "Site B (id)", survey_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
   route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
 const lbl = "lbl mb-1 block text-body! text-foreground!";
 
-// Latest edits of one item, newest first: who, when, field old -> new, remarks.
+// Latest edits of one item as a table, newest first (same look as the reservation history).
 export function EditHistory({ rows }: { rows: Row[] }) {
   return (
-    <details className="mt-4 border-t pt-3 text-body" data-testid="edit-history">
-      <summary className="w-fit cursor-pointer font-semibold">
-        History ({rows.length === 10 ? "last 10" : rows.length})
-      </summary>
-      {rows.length === 0 ? <p className="mt-2 text-muted-foreground">No edits yet.</p> : (
-        <ol className="mt-2 max-h-56 overflow-y-auto">
-          {rows.map((row, i) => (
-            <li key={i} className="border-b border-rule py-1.5 last:border-b-0">
-              <span className="font-semibold">{FIELD[row.field] ?? row.field}</span>: {row.old_value ?? "blank"}{" "}
-              <span aria-label="became">→</span> {row.new_value ?? "blank"}
-              <span className="block text-muted-foreground">{row.user}, {formatDateTime(String(row.at))}</span>
-              {row.remarks && <span className="block">Remarks: {row.remarks}</span>}
-            </li>
-          ))}
-        </ol>
+    <section className="mt-4 border-t pt-3 text-body" aria-labelledby="edit-history-h" data-testid="edit-history">
+      <h3 id="edit-history-h" className="font-semibold">History</h3>
+      {rows.length === 0 ? <p className="mt-2">None</p> : (
+        <table className="tbl mt-2 bg-white">
+          <thead><tr>
+            <th scope="col" className="w-40">Date</th><th scope="col" className="w-36">Field</th>
+            <th scope="col">Change</th><th scope="col" className="w-32">By</th><th scope="col">Remark</th>
+          </tr></thead>
+          <tbody>
+            {rows.map((row, i) => (
+              <tr key={i}>
+                <td>{formatDateTime(String(row.at))}</td>
+                <td>{FIELD[row.field] ?? row.field}</td>
+                <td>{row.old_value ?? "blank"} <span aria-label="became">→</span> {row.new_value ?? "blank"}</td>
+                <td>{row.user}</td>
+                <td>{row.remarks ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-    </details>
+    </section>
   );
 }
 
@@ -126,12 +130,9 @@ type SegmentDialogProps = { segmentId: number; focus?: SegmentFocus; onClose: ()
 
 export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: SegmentDialogProps) {
   const {
-    segment, form, siteA, setSiteA, siteB, setSiteB, error, setError, busy, pasting, setPasting, surveyInput,
-    setField, setCut, setRemarks, copyTotalCores, portsApplied, submit,
+    segment, form, siteA, setSiteA, siteB, setSiteB, error, setError, busy, surveyInput,
+    setField, setCut, setRemarks, submit,
   } = useEditSegment(segmentId, focus, onClose, onSaved);
-  const pasteButton = (
-    <button type="button" className="btn mr-auto" onClick={() => setPasting(true)}>Paste ports</button>
-  );
   const title = segment ? `Edit segment ${segment.site_a} - ${segment.site_b}` : "Edit segment";
   return (
     <Dialog title={title} onClose={onClose} wide>
@@ -147,18 +148,13 @@ export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: Segmen
             <RegionSelect value={form.region} onChange={setField("region")} hasRegion={!!segment.region} />
             <SitePicker label="Site A" site={siteA} onPick={setSiteA} />
             <SitePicker label="Site B" site={siteB} onPick={setSiteB} />
-            <label><span className={lbl}>Registered cores</span>
-              <span className="flex gap-2">
-                <input ref={surveyInput} className="field" type="number" min="0" step="1" value={form.survey}
-                  onChange={setField("survey")} placeholder="Not verified" />
-                <button type="button" className="btn whitespace-nowrap" onClick={copyTotalCores}>
-                  Use total cores
-                </button>
-              </span>
+            <label><span className={lbl}>Verified cores</span>
+              <input ref={surveyInput} className="field [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="0" max={form.cable || undefined} step="1"
+                value={form.survey} onChange={setField("survey")} placeholder="Not verified" />
             </label>
             <label>
               <span className={lbl}>Total cores</span>
-              <input className="field" type="number" min="1" step="1" value={form.cable} onChange={setField("cable")} />
+              <input className="field [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" type="number" min="1" step="1" value={form.cable} onChange={setField("cable")} />
             </label>
             <label>
               <span className={lbl}>Route</span>
@@ -177,18 +173,14 @@ export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: Segmen
               <Remarks value={form.remarks} onChange={setRemarks} autoFocus={focus === "restore"} />
             )}
           </div>
-          <Buttons busy={busy} onClose={onClose} left={pasteButton} />
-          <EditHistory rows={segment.history} />
+          <Buttons busy={busy} onClose={onClose} />
         </form>
       )}
       {segment && (
         <MapElements owner={{ kind: "segment", id: segmentId, name: `${segment.site_a} - ${segment.site_b}` }}
           onError={setError} />
       )}
-      {segment && pasting && (
-        <PastePortsDialog segmentId={segmentId} siteA={segment.site_a} siteB={segment.site_b}
-          cores={segment.survey_cores ?? 0} onClose={() => setPasting(false)} onApplied={portsApplied} />
-      )}
+      {segment && <EditHistory rows={segment.history} />}
     </Dialog>
   );
 }
@@ -245,9 +237,9 @@ export function EditSiteDialog({ siteId, onClose, onSaved }: {
             <Remarks value={form.remarks} onChange={edit.setRemarks} />
           </div>
           <Buttons busy={edit.busy} onClose={onClose} />
-          <EditHistory rows={site.history} />
         </form>
       )}
+      {site && <EditHistory rows={site.history} />}
     </Dialog>
   );
 }

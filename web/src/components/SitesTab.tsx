@@ -8,17 +8,23 @@ type Props = {
   onSegments: (siteId: number) => void;
 };
 
-const cell = (value: number | null) => (value == null ? "-" : value);
+// "City, State", only the one present, or "-".
+const locationText = (row: SiteRow) => [row.city, row.state].filter(Boolean).join(", ") || "-";
 
 function Row({ row, onEdit, onSegments }: { row: SiteRow } & Pick<Props, "onEdit" | "onSegments">) {
   return (
     <tr>
       <th scope="row" className="font-normal">{row.name}</th>
       <td>{KIND_LABEL[row.kind] ?? row.kind}</td>
-      <td>{row.state ?? "-"}</td>
-      <td>{row.city ?? "-"}</td>
-      <td className="num">{cell(row.lat)}</td>
-      <td className="num">{cell(row.lon)}</td>
+      <td>{locationText(row)}</td>
+      {row.lat == null || row.lon == null ? (
+        <td colSpan={2} className="font-semibold text-amber">No coordinates</td>
+      ) : (
+        <>
+          <td className="num">{row.lat}</td>
+          <td className="num">{row.lon}</td>
+        </>
+      )}
       <td className="num">
         <button type="button" className="link" aria-label={`Segments of ${row.name}`} onClick={() => onSegments(row.id)}>
           {row.segment_count}
@@ -51,12 +57,12 @@ export function SitesTab({ list, onEdit, onSegments }: Props) {
       {list.error && <p role="alert" className="px-4 pb-3 text-body font-semibold text-red">{list.error}</p>}
       <table className="tbl border-t" aria-label="Sites">
         <colgroup>
-          <col className="w-[20%]" /><col className="w-[10%]" /><col className="w-[14%]" /><col className="w-[14%]" />
+          <col className="w-[20%]" /><col className="w-[10%]" /><col className="w-[28%]" />
           <col className="w-[11%]" /><col className="w-[11%]" /><col className="w-[12%]" /><col className="w-[8%]" />
         </colgroup>
         <thead>
           <tr>
-            <th scope="col">Name</th><th scope="col">Type</th><th scope="col">State</th><th scope="col">City</th>
+            <th scope="col">Name</th><th scope="col">Type</th><th scope="col">Location</th>
             <th scope="col">Lat</th><th scope="col">Long</th>
             <th scope="col">Segments</th><th scope="col"><span className="sr-only">Edit</span></th>
           </tr>

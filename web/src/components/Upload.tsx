@@ -41,6 +41,7 @@ function Actions({ tab, onOpen }: { tab: Tab; onOpen: (box: Box) => void }) {
   if (tab === "segments") {
     return (
       <>
+        <button type="button" className="btn btn-sm" onClick={() => onOpen("add-segment")}>Add segment</button>
         <button type="button" className="btn btn-sm" onClick={() => onOpen("import-kmz")}>Import KMZ</button>
         {download}
         <button type="button" className="btn btn-sm btn-p" onClick={() => onOpen("upload-segments")}>Upload</button>
@@ -112,7 +113,7 @@ export function Upload({ onChanged }: { onChanged: () => void }) {
         {imported != null && <Note tone="green" title={`${plural(imported, "route line")} drawn on the map`} />}
       </div>
       <div role="tabpanel" id="up-panel-segments" aria-labelledby="up-tab-segments" hidden={tab !== "segments"}>
-        <SegmentsTab list={segments} sites={sites.rows} onAdd={() => setBox("add-segment")} onEdit={setEditSegment} />
+        <SegmentsTab list={segments} sites={sites.rows} onEdit={setEditSegment} />
       </div>
       <div role="tabpanel" id="up-panel-sites" aria-labelledby="up-tab-sites" hidden={tab !== "sites"}>
         <SitesTab list={sites} onEdit={setEditSite} onSegments={showSiteSegments} />

@@ -1602,6 +1602,10 @@ export interface components {
             planner?: string | null;
             /** Age Days */
             age_days?: number | null;
+            /** Requested At */
+            requested_at?: string | null;
+            /** Approved At */
+            approved_at?: string | null;
         };
         /** CoreHistoryItem */
         CoreHistoryItem: {

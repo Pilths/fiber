@@ -20,19 +20,21 @@ function deviationText(percent: number) {
 type LossDeviationProps = {
   loss: { deviation_pct: number | null; level: Level | null };
   compact?: boolean;
+  detail?: string; // shown in brackets after the word, in place of the percent in front: "● Normal (-0.99 dB)"
 };
 
 // Deviation and level of one core's measured loss, e.g. "+4.2% ▲ Warning". Nothing when there is no level.
 // Compact (narrow table cells) keeps the symbol and moves the word to a tooltip and screen readers.
-export function LossDeviation({ loss, compact = false }: LossDeviationProps) {
+export function LossDeviation({ loss, compact = false, detail }: LossDeviationProps) {
   if (loss.level == null || loss.deviation_pct == null) {
     return null;
   }
   const level = LOSS_LEVEL[loss.level];
   return (
     <span className={`whitespace-nowrap ${level.tone}`} title={compact ? level.word : undefined}>
-      {deviationText(loss.deviation_pct)} <span aria-hidden>{level.symbol}</span>
+      {detail == null && `${deviationText(loss.deviation_pct)} `}<span aria-hidden>{level.symbol}</span>
       <span className={compact ? "sr-only" : ""}> {level.word}</span>
+      {detail != null && ` (${detail})`}
     </span>
   );
 }

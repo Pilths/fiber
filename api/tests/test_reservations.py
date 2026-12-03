@@ -455,6 +455,19 @@ def test_count_only_reservation_in_lists(client, w, db):
     assert r["unassigned_segment"] == "B - C"
 
 
+def test_core_detail_requested_and_approved_at(client, w):
+    free, held = w["c1"][1], w["c1"][2]
+    rid = book(client, w, [held]).json()["id"]
+
+    def cores():
+        return {c["id"]: c for c in client.get(f"/api/segments/{w['s1']}", headers=H("planner1")).json()["cores"]}
+
+    assert cores()[free]["requested_at"] is None and cores()[free]["approved_at"] is None
+    assert cores()[held]["requested_at"] is not None and cores()[held]["approved_at"] is None
+    act(client, rid, "approve")
+    assert cores()[held]["approved_at"] is not None
+
+
 # ---------- core holder endpoint and stale flags on segment detail ----------
 
 def test_core_holder_endpoint_and_segment_stale(client, w, db):

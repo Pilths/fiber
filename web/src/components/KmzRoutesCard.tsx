@@ -71,7 +71,7 @@ export function KmzRoutesCard({ row, onChanged }: { row: SegmentRow; onChanged: 
         <button type="button" className="btn btn-sm" onClick={() => setUploading(true)}>Upload KMZ route</button>
       </div>
       {routes.error && <p role="alert" className="text-body font-semibold text-red">{routes.error}</p>}
-      {routes.routes.length === 0 && <p className="text-body">No route</p>}
+      {routes.routes.length === 0 && <p className="text-body">None</p>}
       {routes.routes.length > 0 && (
         <table className="tbl" aria-label="KMZ routes">
           <colgroup>

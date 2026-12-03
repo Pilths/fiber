@@ -9,8 +9,9 @@ import { ReleaseBox } from "@/components/reservations/ReleaseBox";
 import type { Reservation } from "@/components/reservations/reservation";
 import { Dialog } from "@/components/upload-parts";
 import { LossDeviation } from "@/lib/lossLevel";
+import { parsePortLabel } from "@/lib/portLabel";
 import { db, EVENT_WORD, segmentName, STATUS, statusLabel } from "@/lib/status";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import type { Detail, Inventory } from "@/lib/useInventory";
 
 type Core = components["schemas"]["CoreDetail"];
@@ -41,10 +42,6 @@ function historyLine(item: Item): string {
   }
   return `${EVENT_WORD[item.type] ?? item.type} by ${item.user}`;
 }
-
-// ", method, date, team" for the parts a test has.
-const testDetails = (parts: (string | null | undefined)[]) =>
-  parts.filter(Boolean).map((part) => `, ${part}`).join("");
 
 // The drawer's data (history and holder) and its reservation actions.
 function useCoreDrawer(core: Core, me: Me, onChanged: () => void) {
@@ -123,7 +120,7 @@ export function CoreDrawer({ core, segment, ends, me, onClose, onChanged, loss, 
           <span className="pill h-blue"><Icon name="ex" />Release requested</span>
         )}
       </div>
-      <CoreFacts core={core} holder={holder} loss={loss} calc={calc} />
+      <CoreFacts core={core} ends={ends} loss={loss} calc={calc} />
       {drawer.admin && (
         <div className="mt-3 flex gap-2">
           <button type="button" className="btn btn-sm" onClick={() => setEditingPorts(true)}>
@@ -143,56 +140,77 @@ export function CoreDrawer({ core, segment, ends, me, onClose, onChanged, loss, 
       {drawer.error && <p role="alert" className={ERROR_CLASS}>{drawer.error}</p>}
 
       <ReservationActions core={core} drawer={drawer} />
-      {loss && loss.history.length > 0 && <LossTests loss={loss} />}
       <CoreHistory items={drawer.items} admin={drawer.admin} />
     </Dialog>
   );
 }
 
-function measuredLoss(loss: CoreLoss | null): ReactNode {
-  if (!loss) {
-    return <Blank key="ml">Not tested</Blank>;
-  }
+const EMPTY = "-"; // same dash as the reservation drawer
+
+// One label/value cell, same look as the reservation drawer. An empty value is a dash, so every core has the same layout.
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <span key="ml">
-      {db(loss.measured_db)} <LossDeviation loss={loss} />
-      {testDetails([loss.test_method, loss.tested_on, loss.field_team])}
-    </span>
+    <div>
+      <dt className="lbl">{label}</dt>
+      <dd className="mt-1 min-w-0 break-words text-body font-medium">{children ?? EMPTY}</dd>
+    </div>
   );
 }
 
-function CoreFacts({ core, holder, loss, calc }: {
-  core: Core;
-  holder: Holder | null;
-  loss: CoreLoss | null;
-  calc: number | null;
-}) {
-  const notApplicable = core.status === "Available" ? <Blank>Not applicable</Blank> : <Blank />;
-  const reservedBy = holder
-    ? `${holder.owner.display_name}, reservation #${holder.reservation_id}`
-    : <Blank key="r">Not applicable</Blank>;
-  const ports = core.port_a || core.port_b
-    ? <span key="p">{core.port_a ?? <Blank />} to {core.port_b ?? <Blank />}</span>
-    : <Blank key="p">No ports yet</Blank>;
-  const facts: [string, ReactNode][] = [
-    ["Customer", core.customer ?? notApplicable],
-    ["SRF ID", core.srf_id ?? notApplicable],
-    ["Opportunity ID", core.opportunity_id ?? notApplicable],
-    ["Reserved by", reservedBy],
-    ["Ports", ports],
-    ["Planned date", core.planned_date ?? notApplicable],
-    ["Calculated loss", calc == null ? <Blank key="cl">No distance</Blank> : db(calc)],
-    ["Measured loss", measuredLoss(loss)],
-  ];
+function FactGroup({ children, cols = 2 }: { children: ReactNode; cols?: 2 | 4 }) {
+  const grid = cols === 4 ? "grid-cols-[2fr_1fr_1fr_1fr]" : "grid-cols-2";
+  return <dl className={`mt-5 grid ${grid} gap-x-8 gap-y-5 border-t border-border pt-5`}>{children}</dl>;
+}
+
+// One end's port, split into frame, module, tray and port. An ODF has no module or tray (dashes). A label that does not
+// parse (older free text) shows whole in the first cell.
+function PortFacts({ site, label }: { site: string; label: string | null }) {
+  const parts = label ? parsePortLabel(label) : null;
+  const frame = parts ? `${parts.kind}${parts.values[0]}` : label;
+  const module = parts?.kind === "FDF" ? `MOD${parts.values[1]}` : null;
+  const tray = parts?.kind === "FDF" ? `T${parts.values[2]}` : null;
+  const port = parts ? `P${parts.values[parts.values.length - 1]}` : null;
   return (
-    <dl className="mt-4 grid grid-cols-[110px_1fr] gap-x-3 gap-y-1.5 border-t pt-4 text-body">
-      {facts.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <Fact label={site}>{frame}</Fact>
+      <Fact label="Module">{module}</Fact>
+      <Fact label="Tray">{tray}</Fact>
+      <Fact label="Port">{port}</Fact>
+    </>
+  );
+}
+
+function CoreFacts({ core, ends, loss, calc }: {
+  core: Core; ends: [string, string]; loss: CoreLoss | null; calc: number | null;
+}) {
+  return (
+    <>
+      <FactGroup>
+        <Fact label="Customer">{core.customer}</Fact>
+        <Fact label="Planner">{core.planner}</Fact>
+        <Fact label="SRF ID">{core.srf_id}</Fact>
+        <Fact label="Opportunity ID">{core.opportunity_id}</Fact>
+      </FactGroup>
+      <FactGroup>
+        <Fact label="Requested on">{core.requested_at ? formatDateTime(core.requested_at) : null}</Fact>
+        <Fact label="Planned date">{core.planned_date ? formatDate(core.planned_date) : null}</Fact>
+        <Fact label="Approved on">{core.approved_at ? formatDateTime(core.approved_at) : null}</Fact>
+        <Fact label="Days held">{core.age_days}</Fact>
+      </FactGroup>
+      <FactGroup cols={4}>
+        <PortFacts site={ends[0]} label={core.port_a} />
+        <PortFacts site={ends[1]} label={core.port_b} />
+      </FactGroup>
+      <FactGroup>
+        <Fact label="Calculated loss">{calc == null ? null : db(calc)}</Fact>
+        <Fact label="Measured loss">{loss ? db(loss.measured_db) : <Blank>Not tested</Blank>}</Fact>
+        <Fact label="Deviation">
+          {loss ? <LossDeviation loss={loss} detail={loss.difference_db == null ? undefined : db(loss.difference_db)} /> : null}
+        </Fact>
+        <Fact label="Test method">{loss?.test_method}</Fact>
+        <Fact label="Tested on">{loss?.tested_on ? formatDate(loss.tested_on) : null}</Fact>
+      </FactGroup>
+    </>
   );
 }
 
@@ -246,22 +264,6 @@ function ReservationActions({ core, drawer }: { core: Core; drawer: Drawer }) {
         <ReleaseBox reservation={releasing} onClose={() => setReleasing(null)} onChanged={drawer.changedAndReload} />
       )}
     </div>
-  );
-}
-
-function LossTests({ loss }: { loss: CoreLoss }) {
-  return (
-    <>
-      <h3 className="mt-5 border-t pt-4 text-sm font-semibold">Measured loss tests</h3>
-      <ol className="mt-2 text-body" aria-label="Measured loss tests, newest first">
-        {loss.history.map((test, i) => (
-          <li key={i} className="border-b border-rule py-2 last:border-b-0">
-            <span className="font-semibold">{db(test.loss_db)}</span>
-            {testDetails([test.test_method, test.tested_on, test.field_team])}
-          </li>
-        ))}
-      </ol>
-    </>
   );
 }
 

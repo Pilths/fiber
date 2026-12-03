@@ -150,9 +150,6 @@ export function useEditSegment(segmentId: number, focus: SegmentFocus | undefine
   const setRemarks = (remarks: string) => {
     setForm((old) => ({ ...old, remarks }));
   };
-  const copyTotalCores = () => {
-    setForm((old) => ({ ...old, survey: old.cable }));
-  };
   const portsApplied = () => {
     setPasting(false);
     onSaved();
@@ -169,7 +166,7 @@ export function useEditSegment(segmentId: number, focus: SegmentFocus | undefine
 
   return {
     segment, form, siteA, setSiteA, siteB, setSiteB, error, setError, busy, pasting, setPasting, surveyInput,
-    setField, setCut, setRemarks, copyTotalCores, portsApplied, submit,
+    setField, setCut, setRemarks, portsApplied, submit,
   };
 }
 
