@@ -18,6 +18,7 @@ const FIELD: Record<string, string> = {
   site_b_id: "Site B (id)", survey_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
   route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
+export const SECTIONS = ["North to North", "North to Central", "Central to South", "South to South"];
 const lbl = "lbl mb-1 block text-body! text-foreground!";
 
 // Latest edits of one item as a table, newest first (same look as the reservation history).
@@ -105,6 +106,17 @@ function Buttons({ busy, onClose, left }: { busy: boolean; onClose: () => void; 
 
 const ERROR_BOX = "mt-3 rounded-md border border-red bg-red-bg px-3 py-2 text-body font-semibold text-red";
 
+// A saved section that is not in the list (old data) stays selectable until it is changed.
+export function SectionSelect({ value, onChange }: { value: string; onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void }) {
+  const options = value && !SECTIONS.includes(value) ? [value, ...SECTIONS] : SECTIONS;
+  return (
+    <select className="field" value={value} onChange={onChange}>
+      <option value="">None</option>
+      {options.map((section) => <option key={section}>{section}</option>)}
+    </select>
+  );
+}
+
 function RegionSelect({ value, onChange, hasRegion }: {
   value: string; onChange: (event: React.ChangeEvent<HTMLSelectElement>) => void; hasRegion: boolean;
 }) {
@@ -162,7 +174,7 @@ export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: Segmen
             </label>
             <label>
               <span className={lbl}>Section</span>
-              <input className="field" value={form.section} onChange={setField("section")} />
+              <SectionSelect value={form.section} onChange={setField("section")} />
             </label>
             <label className="col-span-2 flex items-start gap-2 text-body">
               <input type="checkbox" className="mt-0.5 size-4" checked={form.cut}

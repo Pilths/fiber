@@ -1,3 +1,4 @@
+import { SectionSelect } from "@/components/AdminEdit";
 import { useState } from "react";
 import { api, errorText } from "@/api/client";
 import { Dialog } from "@/components/upload-parts";
@@ -70,7 +71,7 @@ export function AddSegmentBox({ sites, siteAId, onClose, onSaved }: {
           </label>
           <label>
             <span className={LBL}>Section</span>
-            <input className="field" value={form.section} onChange={(event) => set("section")(event.target.value)} />
+            <SectionSelect value={form.section} onChange={(event) => set("section")(event.target.value)} />
           </label>
         </div>
         {error && <p role="alert" className="mt-3 text-body font-semibold text-red">{error}</p>}
