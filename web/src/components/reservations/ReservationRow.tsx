@@ -24,7 +24,7 @@ export function StatusBadge({ reservation }: { reservation: Reservation }) {
 
 const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned date", "Action"];
 // Fixed widths in px, Route takes the rest.
-const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[120px]", "w-[240px]"];
+const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[120px]", "w-[190px]"];
 const ALIGN: Record<string, string> = {
   SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-right px-0",
 };
@@ -81,9 +81,16 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
       onOpen();
     }
   };
+  const openOnKey = (event: React.KeyboardEvent) => {
+    if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      onOpen();
+    }
+  };
   return (
     <>
-      <tr className="cursor-pointer hover:bg-subtle" data-testid="reservation" onClick={onOpen}>
+      <tr className="cursor-pointer hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+        data-testid="reservation" tabIndex={0} onClick={onOpen} onKeyDown={openOnKey}>
         <td className={`text-left font-semibold ${EDGES}`}><Clip text={reservation.srf_id ?? "-"} /></td>
         <td className="text-left"><Clip text={reservation.customer} /></td>
         {showPlanner && <td className="text-left"><Clip text={reservation.planner} /></td>}
@@ -110,7 +117,6 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
                 <button type="button" className="btn btn-sm" onClick={stop(() => setConfirming(false))}>Cancel</button>
               </>
             )}
-            {!confirming && <button type="button" className="btn btn-sm" onClick={stop(onOpen)}>Details</button>}
           </span>
         </td>
       </tr>

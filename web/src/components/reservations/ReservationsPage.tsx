@@ -38,11 +38,6 @@ function useDrawerId() {
       history.replaceState(null, "", withId(null));
     };
   }, []);
-  // Stepping inside the drawer swaps the id without adding a history entry.
-  const swap = (id: number) => {
-    history.replaceState(null, "", withId(id));
-    setOpenId(id);
-  };
   const open = (id: number) => {
     history.pushState(null, "", withId(id));
     pushed.current = true;
@@ -57,7 +52,7 @@ function useDrawerId() {
     history.replaceState(null, "", withId(null));
     setOpenId(null);
   };
-  return { openId, open, swap, close };
+  return { openId, open, close };
 }
 
 // Reservations: one list loaded once. The server decides the scope (a planner gets only their own, an admin gets
@@ -83,14 +78,6 @@ export function ReservationsPage({ me, onChanged, onViewCores }: {
     filter.reset();
   };
   const opened = all?.find((reservation) => reservation.id === drawer.openId);
-  const position = filter.shown.findIndex((reservation) => reservation.id === drawer.openId);
-  const stepTo = (offset: number) => {
-    const target = filter.shown[position + offset];
-    return target ? () => drawer.swap(target.id) : null;
-  };
-  const pager = admin && position >= 0 && filter.shown.length > 1
-    ? { position: position + 1, total: filter.shown.length, onPrev: stepTo(-1), onNext: stepTo(1) }
-    : null;
   return (
     <>
       <Card id="res-h" title="Reservations" className="w-full">
@@ -123,7 +110,7 @@ export function ReservationsPage({ me, onChanged, onViewCores }: {
         )}
       </Card>
       {opened && (
-        <ReservationDrawer reservation={opened} admin={admin} pager={pager} onClose={drawer.close}
+        <ReservationDrawer reservation={opened} admin={admin} onClose={drawer.close}
           onChanged={reloadAll} notify={setToast} onViewCores={onViewCores} />
       )}
       {toast && <Toast text={toast} onGone={() => setToast(null)} />}

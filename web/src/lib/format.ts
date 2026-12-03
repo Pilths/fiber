@@ -15,6 +15,8 @@ const DATE_TIME = new Intl.DateTimeFormat("en-GB", {
 const DATE = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, day: "numeric", month: "short", year: "numeric" });
 const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, day: "numeric", month: "short" });
 const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
+// Chrome writes September as "Sept" in en-GB; every month shows as three letters.
+const fixMonth = (text: string) => text.replace("Sept", "Sep");
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // A date-only value ("2026-11-19") is a Kuala Lumpur calendar day: read as midnight there, not UTC midnight,
@@ -31,7 +33,7 @@ export function formatDateTime(value: string | null | undefined): string {
   if (!value) {
     return EMPTY;
   }
-  return DATE_TIME.format(toDate(value));
+  return fixMonth(DATE_TIME.format(toDate(value)));
 }
 
 // "26 Oct 2026", or a dash when there is no value.
@@ -39,12 +41,12 @@ export function formatDate(value: string | null | undefined): string {
   if (!value) {
     return EMPTY;
   }
-  return DATE.format(toDate(value));
+  return fixMonth(DATE.format(toDate(value)));
 }
 
 // "12 Mar", for the customer request picker.
 export function formatShortDate(value: string): string {
-  return SHORT_DATE.format(toDate(value));
+  return fixMonth(SHORT_DATE.format(toDate(value)));
 }
 
 // Today in Kuala Lumpur as "2026-11-19", the value of a date input.

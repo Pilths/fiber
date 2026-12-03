@@ -41,7 +41,7 @@ export function FilterBar({ filter, showPlanner }: { filter: ReservationFilter; 
       </div>
       <div className="flex items-center justify-between text-body text-muted-foreground">
         <span>Showing {filter.shown.length} of {filter.total} reservations</span>
-        <button type="button" className="link" onClick={filter.reset}>Reset view</button>
+        {filter.changed && <button type="button" className="link" onClick={filter.reset}>Reset view</button>}
       </div>
     </div>
   );

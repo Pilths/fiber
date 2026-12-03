@@ -52,6 +52,7 @@ export function useReservationFilter(rows: Reservation[] | null, allPlanners: bo
   const planners = [...new Set(list.map((reservation) => reservation.planner))].sort();
   return {
     view, chips, shown, total: list.length, planners,
+    changed: (Object.keys(START) as (keyof ListView)[]).some((key) => view[key] !== START[key]),
     set: (change: Partial<ListView>) => setView((old) => ({ ...old, ...change })),
     reset: () => setView(START),
   };
