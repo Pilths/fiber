@@ -10,16 +10,32 @@ export type Me = components["schemas"]["CurrentUser"];
 // core is in service. The API status stays the base (pending, approved, rejected, withdrawn, ended).
 export type Shown = Reservation["status"] | "stale" | "release" | "inservice";
 
+// The one label map: the word and the pill class of each shown status, on every page. Requested is blue,
+// Reserved amber, In service grey (the core colours); the others only where the data needs them.
 export const STATUS_LABEL: Record<Shown, string> = {
-  pending: "Pending approval",
-  approved: "Approved",
+  pending: "Requested",
+  approved: "Reserved",
   stale: "Stale",
   release: "Release requested",
   inservice: "In service",
-  ended: "Ended",
+  ended: "Released",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
 };
+
+export const STATUS_CLASS: Record<Shown, string> = {
+  pending: "st-req",
+  approved: "st-res",
+  stale: "h-amber",
+  release: "h-blue",
+  inservice: "st-use",
+  ended: "border-border text-muted-foreground",
+  rejected: "h-red",
+  withdrawn: "border-border text-muted-foreground",
+};
+
+// The status filter names the waiting requests by what the viewer does with them.
+export const filterLabel = (shown: Shown) => (shown === "pending" ? "Needs approval" : STATUS_LABEL[shown]);
 
 export function shownStatus(reservation: Reservation): Shown {
   if (reservation.status !== "approved") {
@@ -119,12 +135,12 @@ const ACTION_WORD: Record<Action, string> = {
 // One core's state word and pill class on a reservation.
 export function coreStatus(reservation: Reservation, core: Reservation["cores"][number]): { label: string; cls: string } {
   if (reservation.status === "pending") {
-    return { label: "Requested", cls: "h-amber" };
+    return { label: "Requested", cls: "st-req" };
   }
   if (!core.held) {
     return { label: reservation.status === "ended" ? "Released" : "Not held", cls: "border-border text-muted-foreground" };
   }
-  return core.in_service ? { label: "In service", cls: "h-plain" } : { label: "Reserved", cls: "h-green" };
+  return core.in_service ? { label: "In service", cls: "st-use" } : { label: "Reserved", cls: "st-res" };
 }
 
 // One reservation's actions: run an action, then reset the open form, tell the parent to reload and say what happened.

@@ -24,8 +24,10 @@ Source of truth: `web/src/index.css`. Summary:
 - Ground #f2f4f7. White cards, 1px border #e2e5ea, radius 8px, no shadows, 16px gutters, 20px card padding.
 - Type: segment title 32px/700, metric numbers 40px/700, section titles 16px/600, labels 12px/500.
 - Colour only where it carries meaning: blue #1d5fbf (primary), green #1a7f4b (measured loss deviation, "x of N" complete),
-  amber #b45309 on #fff7ed (Requested, stale, warnings), red #b42318 on #fef3f2 (cut, zero free ("Full"), short
-  route leg, errors), slate (In service), dark ink (Reserved).
+  amber #b45309 on #fff7ed (stale, warnings), red #b42318 on #fef3f2 (cut, zero free ("Full"), short
+  route leg, errors). Core statuses use one colour each on every page (handover, 3 Dec 2026): green #1f9a6f Free,
+  blue #2f6fdc Requested, amber #b98a0c Reserved, slate #6b7684 In service (`--s-*` tokens; `--s-*-ink` for text).
+  The screen word for the data value `Available` is "Free".
 - Map: data center a square, TOC a triangle, trunk site a diamond (see section 3 for the current build). Line colours and patterns:
   see section 3. Each segment line carries a free-core number chip.
 

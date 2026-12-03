@@ -91,8 +91,8 @@ function Dashboard({ me, onSignOut, onChangePassword }: DashboardProps) {
     <div className="min-h-screen">
       <Header onPick={onPick} view={view} onView={dashboard.setView} me={me}
         badge={isAdmin
-          ? { count: dashboard.bell?.approvals ?? 0, label: "waiting approval" }
-          : { count: dashboard.stale, label: "stale" }}
+          ? { count: dashboard.bell?.approvals ?? 0, label: "Needs approval" }
+          : { count: dashboard.stale, label: "Stale" }}
         onSignOut={onSignOut} onChangePassword={onChangePassword} />
       {inventory.error && <p role="alert" className={`mx-6 mt-4 ${ERROR_CLASS}`}>{inventory.error}</p>}
       {view !== "map" && view !== "upload" && (

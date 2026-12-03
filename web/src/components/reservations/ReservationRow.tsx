@@ -2,19 +2,8 @@ import { useState } from "react";
 import { formatDate } from "@/lib/format";
 import { errorCls } from "@/lib/status";
 import {
-  coreCount, rowAction, type Reservation, segmentNames, type Shown, shownStatus, STATUS_LABEL, useReservationAction,
+  coreCount, rowAction, type Reservation, segmentNames, shownStatus, STATUS_CLASS, STATUS_LABEL, useReservationAction,
 } from "@/components/reservations/reservation";
-
-const STATUS_CLASS: Record<Shown, string> = {
-  pending: "h-amber",
-  approved: "h-green",
-  stale: "h-amber",
-  release: "h-blue",
-  inservice: "h-plain",
-  ended: "border-border text-muted-foreground",
-  rejected: "h-red",
-  withdrawn: "border-border text-muted-foreground",
-};
 
 // One label per reservation; the word carries the status, colour only backs it up.
 export function StatusBadge({ reservation }: { reservation: Reservation }) {
@@ -22,9 +11,9 @@ export function StatusBadge({ reservation }: { reservation: Reservation }) {
   return <span className={`pill ${STATUS_CLASS[shown]}`}>{STATUS_LABEL[shown]}</span>;
 }
 
-const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned date", "Action"];
+const COLUMNS = ["SRF ID", "Customer", "Planner", "Route", "Cores", "Status", "Planned date", "Action"];
 // Fixed widths in px. Every column is centred; the Action header has no text but keeps its column.
-const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "w-[364px]", "w-[80px]", "w-[140px]", "w-[120px]", "w-[190px]"];
+const WIDTHS = ["w-[160px]", "w-[210px]", "w-[120px]", "w-[324px]", "w-[80px]", "w-[140px]", "w-[120px]", "w-[190px]"];
 // Header band 44px, rows 48px, 12px headers, 13px body.
 const TABLE_CLASS = "tbl [&_thead_th]:h-11 [&_thead_th]:border-b-line [&_thead_th]:bg-raised [&_thead_th]:py-3 " +
   "[&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-foreground [&_td]:h-12 [&_td]:text-[13px]";

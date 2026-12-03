@@ -12,7 +12,7 @@ type GroupKey = CoreStatus | "Unassigned";
 type Group = { status: GroupKey; count: number; rows: Row[] };
 
 const ORDER: GroupKey[] = ["Requested", "Reserved", "In use", "Unassigned", "Available"];
-const COLUMN_NAMES = ["Cores", "Customer", "Planner", "SRF", "Planned date", "Days held", "Ports"];
+const COLUMN_NAMES = ["Core", "Customer", "Planner", "SRF ID", "Planned date", "Days held", "Ports"];
 const STATUS_WORD_CLASS = "inline-flex items-center gap-2 font-semibold whitespace-nowrap";
 
 function unassignedGroup(detail: Detail): Group {
@@ -234,7 +234,7 @@ function CoreRow({ core, focusCoreId, flash, onOpen }: CoreRowProps) {
   const flashed = flash != null && core.reservation_id === flash;
   const rowClass = [
     "cursor-pointer hover:bg-raised",
-    core.status === "Requested" ? "bg-amber-bg" : "",
+    core.status === "Requested" ? "bg-blue-bg" : "",
     core.id === focusCoreId ? "bg-blue-bg" : "",
     flashed ? "flash" : "",
   ].join(" ");

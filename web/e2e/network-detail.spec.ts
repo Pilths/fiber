@@ -37,7 +37,7 @@ test("route search, pick a segment in the diagram: totals, one Cores table group
   const table = page.getByRole("table", { name: `Cores of ${name}` });
   await expect(table.locator("thead")).toHaveCount(0); // column labels sit inside each group, no Status column
   await expect(table.locator('tbody:not([data-status="Available"]) tr.colhead').first().getByRole("columnheader"))
-    .toHaveText(["Cores", "Customer", "Planner", "SRF", "Planned date", "Days held", "Ports"]);
+    .toHaveText(["Core", "Customer", "Planner", "SRF ID", "Planned date", "Days held", "Ports"]);
   await expect(page.getByRole("group", { name: "Filter cores" })).toHaveCount(0); // no chips
   const groups = table.getByTestId("core-group");
   const order = ["Requested", "Reserved", "In use", "Unassigned", "Available"];
@@ -50,7 +50,7 @@ test("route search, pick a segment in the diagram: totals, one Cores table group
     const toggle = avail.getByRole("button", { expanded: false });
     await expect(avail.locator("tr")).toHaveCount(1); // starts collapsed: only its header row
     await toggle.click();
-    await expect(avail.getByRole("button", { name: /^Available \d+$/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(avail.getByRole("button", { name: /^Free \d+$/ })).toHaveAttribute("aria-expanded", "true");
     await expect(avail.locator("tr.colhead").getByRole("columnheader")).toHaveText(["Cores", "Ports"]);
     // free cores: no holder columns
     await expect(avail.locator("tr[data-core] > td[colspan='5']").filter({ hasText: /\S/ })).toHaveCount(0);
@@ -73,7 +73,7 @@ test("Reserve on this route (Site A to B) opens the Reserve box over Inventory",
   const box = await openReserve(page, "DEV Kuala Lumpur DC", "DEV Cyberjaya DC");
   await expect(page.getByTestId("segment-diagram")).toBeAttached(); // Inventory stays behind the box
   await expect(page.getByRole("grid", { name: "Cores" })).toHaveCount(0); // no core grid any more
-  await expect(box.getByRole("table", { name: "Available cores" })).toBeVisible();
+  await expect(box.getByRole("table", { name: "Free cores" })).toBeVisible();
 });
 
 test("Download KMZ saves the selected segment's line as a KMZ file", async ({ page }) => {

@@ -26,7 +26,7 @@ test("Segments: Site filter and the No route only chip change the count", async 
   await page.getByRole("button", { name: "No route only" }).click();
   await expect(page.getByRole("button", { name: "No route only" })).toHaveAttribute("aria-pressed", "true");
   expect(await numberOf(page, "segment-count")).toBeLessThanOrEqual(bySite);
-  await page.getByRole("button", { name: "Not registered only" }).click();
+  await page.getByRole("button", { name: "Not verified only" }).click();
   await expect(page.getByRole("table", { name: "Segments" })).toBeVisible();
 });
 
@@ -34,7 +34,7 @@ test("Segments: pager text shows the range", async ({ page }) => {
   await openUpload(page);
   const total = await numberOf(page, "segment-count");
   const last = Math.min(total, 50);
-  await expect(page.getByTestId("pager-info").first()).toHaveText(`1-${last} of ${total}`);
+  await expect(page.getByTestId("pager-info").first()).toHaveText(`Showing 1-${last} of ${total}`);
   if (total > 50) {
     await page.getByRole("button", { name: "Next" }).first().click();
     await expect(page.getByTestId("pager-info").first()).toContainText(`51-`);

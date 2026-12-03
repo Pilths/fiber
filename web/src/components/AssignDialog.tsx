@@ -64,9 +64,9 @@ export function AssignDialog({ d: detail, hold, onClose, onSaved }: {
       )}
       <form onSubmit={submit} noValidate aria-label="Assign cores">
         {free.length === 0 ? (
-          <p className="mt-4 text-body text-muted-foreground">No Available cores on this segment.</p>
+          <p className="mt-4 text-body text-muted-foreground">No free cores on this segment.</p>
         ) : (
-          <div role="group" aria-label="Available cores"
+          <div role="group" aria-label="Free cores"
             className="mt-4 grid max-h-[50vh] grid-cols-12 gap-1 overflow-y-auto">
             {free.map((core) => {
               const on = picked.has(core.id);

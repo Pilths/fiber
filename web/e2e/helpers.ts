@@ -92,7 +92,7 @@ export async function openReserve(page: Page, a: string, b: string, cores = 1) {
   const legs = box.getByTestId("route-chain").getByRole("button");
   await expect(legs).toHaveCount(1);
   await legs.first().click();
-  await expect(box.getByRole("table", { name: "Available cores" })).toBeVisible();
+  await expect(box.getByRole("table", { name: "Free cores" })).toBeVisible();
   return box;
 }
 

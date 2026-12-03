@@ -2,6 +2,7 @@
 
 Add:    python -m app.seed_dev_demo
 Remove: python -m app.seed_dev_demo --remove
+Reset:  python -m app.seed_dev_demo --reset (also removes e2e test leftovers and renames old DEV customers, see below)
 
 Needs app.seed_dev and app.seed_dev_network first (users, DEV customers, DEV segments with verified cores).
 Adding twice does nothing. Removing deletes only what this script made: the DEMO- reservations with their events and
@@ -41,18 +42,18 @@ class Demo:
 
 
 DEMOS = [
-    Demo("DEMO-10482", "planner1", "DEV Cloud Alpha", 3, "2026-12-18", "pending", 3),
-    Demo("DEMO-10483", "planner2", "DEV Telco Delta", 2, "2027-01-12", "pending", 1),
-    Demo("DEMO-10410", "planner1", "DEV Media Zeta", 4, "2026-12-28", "approved", 20, 19),
-    Demo("DEMO-10411", "planner2", "DEV Bank Eta", 2, "2027-02-03", "approved", 12, 11),
-    Demo("DEMO-10397", "planner1", "DEV Cloud Beta", 3, "2026-09-10", "stale", 151, 150),
-    Demo("DEMO-10381", "planner2", "DEV Telco Epsilon", 4, "2026-12-12", "release", 40, 39, 2,
+    Demo("DEMO-10482", "planner1", "Awan Biru Cloud Sdn Bhd", 3, "2026-12-18", "pending", 3),
+    Demo("DEMO-10483", "planner2", "Merbau Telecom Sdn Bhd", 2, "2027-01-12", "pending", 1),
+    Demo("DEMO-10410", "planner1", "Kenari Media Sdn Bhd", 4, "2026-12-28", "approved", 20, 19),
+    Demo("DEMO-10411", "planner2", "Delima Bank Berhad", 2, "2027-02-03", "approved", 12, 11),
+    Demo("DEMO-10397", "planner1", "Langit Data Sdn Bhd", 3, "2026-09-10", "stale", 151, 150),
+    Demo("DEMO-10381", "planner2", "Tembusu Fibre Sdn Bhd", 4, "2026-12-12", "release", 40, 39, 2,
          "Customer cancelled the upgrade.", 0),
-    Demo("DEMO-10372", "admin1", "DEV Cloud Gamma", 2, "2026-11-30", "service_all", 35, 34, 6, None, 2),
-    Demo("DEMO-10366", "planner1", "DEV Cloud Beta", 4, "2026-12-05", "service_part", 33, 32, 6, None, 2),
-    Demo("DEMO-10301", "admin1", "DEV Cloud Alpha", 2, "2026-09-18", "ended", 120, 119, 52,
+    Demo("DEMO-10372", "admin1", "Gemilang Cloud Sdn Bhd", 2, "2026-11-30", "service_all", 35, 34, 6, None, 2),
+    Demo("DEMO-10366", "planner1", "Langit Data Sdn Bhd", 4, "2026-12-05", "service_part", 33, 32, 6, None, 2),
+    Demo("DEMO-10301", "admin1", "Awan Biru Cloud Sdn Bhd", 2, "2026-09-18", "ended", 120, 119, 52,
          "Service closed by customer."),
-    Demo("DEMO-10355", "planner1", "DEV Bank Eta", 3, "2026-11-05", "rejected", 29, 28, 0,
+    Demo("DEMO-10355", "planner1", "Delima Bank Berhad", 3, "2026-11-05", "rejected", 29, 28, 0,
          "Cores are held for another request."),
 ]
 
@@ -83,6 +84,35 @@ SET_PORTS = "UPDATE cores SET port_a_id = :port_a, port_b_id = :port_b WHERE id 
 READING = """
 INSERT INTO measurements (segment_id, core_id, loss_db, tested_on, test_method, field_team)
 VALUES (:segment, :core, :loss, current_date - :days, 'OTDR', :team)
+"""
+
+# old seed customer names, renamed in place by --reset so existing dev databases match the seed scripts
+OLD_CUSTOMER_NAMES = {
+    "DEV Telco Alpha": "Meranti Telecom Sdn Bhd",
+    "DEV Telco Beta": "Cendana Networks Sdn Bhd",
+    "DEV Bank Gamma": "Seroja Bank Berhad",
+    "DEV Cloud Alpha": "Awan Biru Cloud Sdn Bhd",
+    "DEV Cloud Beta": "Langit Data Sdn Bhd",
+    "DEV Cloud Gamma": "Gemilang Cloud Sdn Bhd",
+    "DEV Telco Delta": "Merbau Telecom Sdn Bhd",
+    "DEV Telco Epsilon": "Tembusu Fibre Sdn Bhd",
+    "DEV Media Zeta": "Kenari Media Sdn Bhd",
+    "DEV Bank Eta": "Delima Bank Berhad",
+}
+RENAME_CUSTOMER = """
+UPDATE customers SET name = :new WHERE name = :old AND NOT EXISTS (SELECT 1 FROM customers WHERE name = :new)
+"""
+# reservations left behind by e2e runs (SRF-E2E..., "E2E Customer ..." uploads, old dashboard requests made before
+# SRF ID was required: no SRF, not imported) and by rehearsals of docs/handover-workflow.md (SRF-HANDOVER...)
+TEST_LEFTOVER_IDS = """
+SELECT r.id FROM reservations r JOIN customers c ON c.id = r.customer_id
+WHERE r.srf_id LIKE 'SRF-E2E%' OR r.srf_id LIKE 'SRF-HANDOVER%' OR c.name LIKE 'E2E Customer%'
+   OR (r.srf_id IS NULL AND NOT r.imported)
+"""
+DELETE_UNUSED_TEST_CUSTOMERS = """
+DELETE FROM customers c WHERE c.name LIKE 'E2E Customer%'
+  AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.customer_id = c.id)
+  AND NOT EXISTS (SELECT 1 FROM reservation_events e WHERE e.customer_id = c.id)
 """
 
 # removal
@@ -230,27 +260,48 @@ def remove_all() -> None:
         if not ids:
             print("no demo reservations found; nothing removed")
             return
-        cores = list(db.execute(text(DEMO_CORES), {"ids": ids}).scalars())
-        in_service = list(db.execute(text(DEMO_SERVICE_CORES), {"ids": ids}).scalars())
-        print(f"will remove {len(ids)} reservations ({len(cores)} cores touched, {len(in_service)} in service)")
-        for table in APPEND_ONLY_TABLES:
-            db.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_append_only"))
-        for statement in DELETE_STEPS:
-            db.execute(text(statement), {"ids": ids})
-        db.execute(text("DELETE FROM measurements WHERE field_team = :team"), {"team": FIELD_TEAM})
-        for table in APPEND_ONLY_TABLES:
-            db.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER {table}_append_only"))
-        db.execute(text(CLEAR_IN_USE), {"cores": in_service})
-        db.execute(text(CLEAR_DEMO_PORTS), {"cores": cores})
-        db.execute(text(DELETE_UNUSED_DEMO_PORTS))
+        remove_reservations(db, ids)
         db.commit()
     print(f"removed {len(ids)} demo reservations and their cores' ports and readings")
+
+
+def remove_test_leftovers() -> None:
+    """Remove e2e leftover reservations and unused e2e customers; rename old DEV customers to the seed names."""
+    with Session(engine) as db:
+        ids = list(db.execute(text(TEST_LEFTOVER_IDS)).scalars())
+        print(f"will remove {len(ids)} e2e leftover reservations")
+        if ids:
+            remove_reservations(db, ids)
+        customers = db.execute(text(DELETE_UNUSED_TEST_CUSTOMERS)).rowcount
+        for old, new in OLD_CUSTOMER_NAMES.items():
+            db.execute(text(RENAME_CUSTOMER), {"old": old, "new": new})
+        db.commit()
+    print(f"removed {len(ids)} e2e leftover reservations and {customers} e2e customers")
+
+
+def remove_reservations(db: Session, ids: list[int]) -> None:
+    """Delete these reservations with their events, holds and core links; undo their in-service flags and demo ports."""
+    cores = list(db.execute(text(DEMO_CORES), {"ids": ids}).scalars())
+    in_service = list(db.execute(text(DEMO_SERVICE_CORES), {"ids": ids}).scalars())
+    print(f"will remove {len(ids)} reservations ({len(cores)} cores touched, {len(in_service)} in service)")
+    for table in APPEND_ONLY_TABLES:
+        db.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_append_only"))
+    for statement in DELETE_STEPS:
+        db.execute(text(statement), {"ids": ids})
+    db.execute(text("DELETE FROM measurements WHERE field_team = :team"), {"team": FIELD_TEAM})
+    for table in APPEND_ONLY_TABLES:
+        db.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER {table}_append_only"))
+    db.execute(text(CLEAR_IN_USE), {"cores": in_service})
+    db.execute(text(CLEAR_DEMO_PORTS), {"cores": cores})
+    db.execute(text(DELETE_UNUSED_DEMO_PORTS))
 
 
 def main() -> None:
     require_development("seed_dev_demo")
     require_local_dev_database()
     flags = sys.argv[1:]
+    if "--reset" in flags:
+        remove_test_leftovers()
     if "--remove" in flags or "--reset" in flags:
         remove_all()
     if "--remove" not in flags:

@@ -114,7 +114,7 @@ def run(db: Session) -> None:
                 g=seg, s=sid, p=pos)
 
     cust = [one("INSERT INTO customers (name, created_by) VALUES (:n, :u) RETURNING id", n=n, u=user["planner1"])
-            for n in ("DEV Telco Alpha", "DEV Telco Beta", "DEV Bank Gamma")]
+            for n in ("Meranti Telecom Sdn Bhd", "Cendana Networks Sdn Bhd", "Seroja Bank Berhad")]
 
     def reserve(
         customer: int, planner: str, segment_id: int, nums: list[int], approver: str | None, srf: str | None = None,

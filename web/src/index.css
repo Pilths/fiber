@@ -62,6 +62,10 @@
     --amber: #b45309; --amber-bg: #fff7ed; --amber-bd: #eec9a0;
     --red: #b42318; --red-bg: #fef3f2; --red-bd: #f1b4ad;
     --res: #272a30; --use: #50555d; --ns: #6b7079;
+    /* core status colours, the same on every page: green Free, blue Requested, amber Reserved, grey In service.
+       --s-* fill dots, bars and borders; --s-*-ink is the darker shade for text on white. */
+    --s-free: #1f9a6f; --s-req: #2f6fdc; --s-res: #b98a0c; --s-use: #6b7684; --s-cut: #d63a3a;
+    --s-free-ink: #146c4d; --s-req-ink: #1d5fbf; --s-res-ink: #7d5c06;
     --subtle: #f7f8fa; --nav-ink: #3d4046; --map-bg: #eef1f5;
 
     /* shadcn names mapped onto the tokens, so the existing Button and inputs follow the new look */
@@ -102,7 +106,7 @@
   .card-h { display: flex; align-items: center; min-height: 45px; justify-content: space-between; gap: 12px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
   .card-h h2, .card-title { font-size: 16px; line-height: 24px; font-weight: 600; white-space: nowrap; }
   /* Dashboard-only look (v7 palette). display: contents keeps the cards in the page grid. */
-  .dash { display: contents; --s-free: #1f9a6f; --s-req: #2f6fdc; --s-res: #b98a0c; --s-use: #6b7684; --s-cut: #d63a3a;
+  .dash { display: contents;
     --heat-lo: #f6e9f4; --heat-mid: #c58bbd; --heat-hi: #5e1a56; --heat-ink: #0a0a0a; --d-border: #d9dfe7; --d-fill: #eef1f5; --d-text: #1a2029; --d-muted: #667282; color: var(--d-text); }
   .dash .card { border-color: var(--d-border); border-radius: 12px; box-shadow: 0 1px 2px rgba(24, 32, 43, .06), 0 4px 14px rgba(24, 32, 43, .04); }
   .dash .card-h { border-bottom-color: var(--d-border); }
@@ -141,6 +145,11 @@
   .h-blue { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
   .h-plain { color: var(--ink); background: #fff; border-color: var(--line); }
   .h-ns { color: var(--muted-ink); background: #fff; border: 1px dashed var(--ns); font-weight: 500; }
+  /* status pills, same colours as the core cells and the Dashboard */
+  .st-free { color: var(--s-free-ink); background: #ecf8f3; border-color: var(--s-free); }
+  .st-req { color: var(--s-req-ink); background: var(--blue-bg); border-color: var(--s-req); }
+  .st-res { color: var(--s-res-ink); background: #fdf6e3; border-color: var(--s-res); }
+  .st-use { color: var(--use); background: #f2f4f6; border-color: var(--s-use); }
 
   .chip { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
   .chip b { font-weight: 700; }
@@ -171,10 +180,11 @@
 .core .ic { justify-self: end; }
 .core-available { cursor: pointer; }
 .core-available:hover { border-color: var(--ink); }
-.core-available .ic { color: var(--muted-ink); }
-.core-reserved { background: var(--res) repeating-linear-gradient(45deg, var(--res) 0 5px, #3f444c 5px 6px); border-color: var(--res); color: #fff; }
+.core-available { border-color: var(--s-free); }
+.core-available .ic { color: var(--s-free-ink); }
+.core-reserved { background: #fdf6e3 repeating-linear-gradient(45deg, #fdf6e3 0 5px, #f0dfae 5px 6px); border-color: var(--s-res); color: var(--s-res-ink); }
 .core-inuse { background: var(--use); border-color: var(--use); color: #fff; }
-.core-requested { background: var(--amber-bg) repeating-linear-gradient(135deg, var(--amber-bg) 0 5px, #f3d9b8 5px 6.5px); border: 1px dashed var(--amber); color: var(--amber); }
+.core-requested { background: var(--blue-bg) repeating-linear-gradient(135deg, var(--blue-bg) 0 5px, #cfe0f7 5px 6.5px); border: 1px dashed var(--s-req); color: var(--s-req-ink); }
 .core:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; z-index: 1; }
 /* legend swatches reuse the cell classes */
 .sw { width: 22px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 0; }

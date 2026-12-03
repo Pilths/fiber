@@ -5,17 +5,18 @@ export type CoreStatus = components["schemas"]["CoreDetail"]["status"];
 
 // Icon + word per status; the cell pattern lives in index.css (.core-*). Never colour alone.
 export const STATUS: Record<CoreStatus, { icon: IconName; cls: string; tone: string }> = {
-  Available: { icon: "av", cls: "core-available", tone: "text-muted-foreground" },
-  Requested: { icon: "rq", cls: "core-requested", tone: "text-amber" },
-  Reserved: { icon: "rs", cls: "core-reserved", tone: "text-foreground" },
+  Available: { icon: "av", cls: "core-available", tone: "text-[var(--s-free-ink)]" },
+  Requested: { icon: "rq", cls: "core-requested", tone: "text-[var(--s-req-ink)]" },
+  Reserved: { icon: "rs", cls: "core-reserved", tone: "text-[var(--s-res-ink)]" },
   "In use": { icon: "iu", cls: "core-inuse", tone: "text-use" },
 };
 // Display order of the four statuses and the label for a segment with no region.
 export const STATUSES: CoreStatus[] = ["Available", "Requested", "Reserved", "In use"];
 export const NO_REGION = "No region";
 
-// The API and the data keep "In use"; the screens say "In service".
-export const statusLabel = (status: string) => (status === "In use" ? "In service" : status);
+// The API and the data keep "Available" and "In use"; the screens say "Free" and "In service".
+const SHOWN_WORD: Record<string, string> = { Available: "Free", "In use": "In service" };
+export const statusLabel = (status: string) => SHOWN_WORD[status] ?? status;
 
 export type SegmentHealth = components["schemas"]["SegmentSummary"]["health"];
 type Health = { cls: string; word: string; value: string };

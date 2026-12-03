@@ -59,7 +59,7 @@ function KmzLayerRow({ state }: { state: NetworkMapState }) {
     <label className="lrow">
       <input type="checkbox" checked={state.kmzOn} onChange={(event) => state.setKmzOn(event.target.checked)} />
       <i className="slot" aria-hidden="true"><i className="ll k" /></i>
-      KMZ elements
+      KMZ drawings
     </label>
   );
 }
@@ -91,6 +91,7 @@ export function MapFilterPanel({ state, region }: { state: NetworkMapState; regi
   return (
     <div role="group" aria-label="Map filters" data-testid="map-filters" className={FILTERS_CLASS}>
       {region}
+      <p className="text-xs text-muted-foreground">Number on a line = free cores</p>
       <div className="grid grid-cols-2 gap-x-3">
         <div>
           <RouteLayerRows state={state} />

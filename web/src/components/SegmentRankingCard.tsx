@@ -16,7 +16,7 @@ function barColor(percent: number): string {
 }
 
 const MODES: { mode: Mode; label: string }[] = [
-  { mode: "spare", label: "Fewest available" },
+  { mode: "spare", label: "Fewest free" },
   { mode: "used", label: "Most utilized" },
 ];
 
@@ -63,7 +63,7 @@ export function SegmentRankingCard({ segments, focus, customerId, customerName, 
             <tr className="sticky top-0 z-10 bg-white text-left text-xs text-[var(--d-muted)]">
               <th scope="col" className="w-6 py-1.5 font-medium">#</th>
               <th scope="col" className="py-1.5 font-medium">Segment</th>
-              <th scope="col" className="py-1.5 text-right font-medium">Available</th>
+              <th scope="col" className="py-1.5 text-right font-medium">Free</th>
               <th scope="col" className="py-1.5 pl-4 font-medium">Used</th>
               <th scope="col" className="py-1.5 text-right font-medium">%</th>
             </tr>

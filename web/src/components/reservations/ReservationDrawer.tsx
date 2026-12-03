@@ -173,7 +173,7 @@ function DrawerBody({ reservation, admin, events, error, onChanged, onClose, not
           </blockquote>
         )}
         <dl className="grid grid-cols-6 gap-x-8 gap-y-5">
-          <Fact label="SRF" span={3}>{reservation.srf_id ?? "-"}</Fact>
+          <Fact label="SRF ID" span={3}>{reservation.srf_id ?? "-"}</Fact>
           <Fact label="Customer" span={3}>
             {reservation.customer}{reservation.is_new_customer && " (new customer)"}
           </Fact>
@@ -196,14 +196,14 @@ function DrawerBody({ reservation, admin, events, error, onChanged, onClose, not
             <table className="tbl [&_td]:h-11 [&_td]:px-2 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-2">
               <colgroup>
                 {ticking && <col className="w-10" />}
-                <col className="w-12" /><col /><col className="w-[84px]" /><col className="w-[84px]" />
+                <col className="w-12" /><col /><col className="w-[104px]" /><col className="w-[104px]" />
                 <col className="w-[100px]" />
               </colgroup>
               <thead>
                 <tr>
                   {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
                   <th scope="col">Core</th><th scope="col">Ports</th>
-                  <th scope="col">Calculated</th><th scope="col">Measured</th><th scope="col">Status</th>
+                  <th scope="col">Calculated loss</th><th scope="col">Measured loss</th><th scope="col">Status</th>
                 </tr>
               </thead>
               {groups.map(([segment, cores]) => (

@@ -124,13 +124,13 @@ test("Reserve on a sufficient route sends one request (then withdrawn)", async (
   // Each segment: select it, tick its first Available core; the pill reads 1 of 1
   for (let i = 0; i < legs; i++) {
     await segs.nth(i).click();
-    const list = box.getByRole("table", { name: "Available cores" });
+    const list = box.getByRole("table", { name: "Free cores" });
     await list.getByRole("checkbox").first().check();
     await expect(list.getByRole("checkbox", { checked: false }).first()).toBeDisabled(); // N reached: others locked
     await expect(box.getByTestId("leg-count").nth(i)).toHaveText("1 of 1");
   }
-  await box.getByLabel("Search customers").fill("DEV Telco Alpha");
-  await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("Search customers").fill("Meranti Telecom Sdn Bhd");
+  await box.getByRole("button", { name: "Meranti Telecom Sdn Bhd", exact: true }).click();
   await box.getByLabel("SRF ID").fill("SRF-E2E");
   await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   const sent = page.waitForRequest((q) => q.method() === "POST" && q.url().endsWith("/api/reservations"));

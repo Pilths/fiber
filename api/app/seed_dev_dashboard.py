@@ -14,8 +14,8 @@ from app.environment import require_development
 from app.loss.service import calculated_loss_db
 
 TAG = "DEV-DASH"
-CUSTOMERS = ["DEV Cloud Alpha", "DEV Cloud Beta", "DEV Cloud Gamma", "DEV Telco Delta", "DEV Telco Epsilon",
-             "DEV Media Zeta", "DEV Bank Eta"]
+CUSTOMERS = ["Awan Biru Cloud Sdn Bhd", "Langit Data Sdn Bhd", "Gemilang Cloud Sdn Bhd", "Merbau Telecom Sdn Bhd",
+             "Tembusu Fibre Sdn Bhd", "Kenari Media Sdn Bhd", "Delima Bank Berhad"]
 LOSS_FACTORS = [0.95, 1.0, 1.04, 1.08]
 
 SELECT_SEGMENTS = "SELECT id, survey_cores, distance_km FROM segments WHERE survey_cores > 0 ORDER BY id"

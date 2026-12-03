@@ -164,6 +164,9 @@ export function RouteSearch({ planner, filters }: { planner: RoutePlanner; filte
         </datalist>
       </form>
       <RouteOptions planner={planner} />
+      {planner.index == null && !message && (
+        <p className="empty mt-3 text-muted-foreground">Pick Site A and Site B, or click a segment on the map.</p>
+      )}
       {filters}
     </section>
   );

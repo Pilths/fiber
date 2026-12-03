@@ -243,7 +243,7 @@ function CoreList({ available, loss, ticked, full, toggle }: {
   const calculatedOf = (core: Core) => lossOf(core)?.calculated_db ?? loss?.calculated_db ?? null;
   return (
     <table className="tbl [&_td]:h-9 [&_th]:h-9">
-      <caption className="sr-only">Available cores</caption>
+      <caption className="sr-only">Free cores</caption>
       <thead className="sticky top-0 bg-white">
         <tr>
           <th scope="col" className="w-12"><span className="sr-only">Chosen</span></th>

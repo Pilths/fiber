@@ -1,5 +1,5 @@
 import { type ReservationFilter, type Sort } from "@/lib/useReservationFilter";
-import { type Shown, STATUS_LABEL } from "@/components/reservations/reservation";
+import { filterLabel, type Shown } from "@/components/reservations/reservation";
 
 const STATUSES: Shown[] = ["pending", "approved", "stale", "release", "inservice", "ended", "rejected", "withdrawn"];
 const SORTS: [Sort, string][] = [["newest", "Newest first"], ["oldest", "Oldest first"], ["planned", "Planned date"]];
@@ -12,7 +12,7 @@ export function FilterBar({ filter, showPlanner }: { filter: ReservationFilter; 
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input type="search" className="field min-w-64 flex-1" aria-label="Filter this list"
-          placeholder="Search by SRF, customer or route" value={view.q}
+          placeholder="Search by SRF ID, customer or route" value={view.q}
           onChange={(event) => set({ q: event.target.value })} />
         {showPlanner && (
           <select className="field w-auto" aria-label="Planner" value={view.planner}
@@ -24,7 +24,7 @@ export function FilterBar({ filter, showPlanner }: { filter: ReservationFilter; 
         <select className="field w-auto" aria-label="Status" value={view.status}
           onChange={(event) => set({ status: event.target.value as "" | Shown })}>
           <option value="">All statuses</option>
-          {STATUSES.map((name) => <option key={name} value={name}>{STATUS_LABEL[name]}</option>)}
+          {STATUSES.map((name) => <option key={name} value={name}>{filterLabel(name)}</option>)}
         </select>
         <select className="field w-auto" aria-label="Sort" value={view.sort}
           onChange={(event) => set({ sort: event.target.value as Sort })}>

@@ -13,7 +13,7 @@ test("Reserve box: Cores needed 3 is the target, tick 3, customer, Reserve; succ
   await signIn(page, "planner2");
   const box = await openReserve(page, A, B, 3);
   await expect(box.getByTestId("reserve-n")).toHaveText("3");
-  const list = box.getByRole("table", { name: "Available cores" });
+  const list = box.getByRole("table", { name: "Free cores" });
   await expect(list.locator("thead th")).toHaveText(["Chosen", "Core", "Ports", "Calculated loss", "Measured loss"]);
   await expect(list.locator("tbody")).not.toContainText(/In service|Reserved|Requested/); // Available cores only
   const ticks = list.getByRole("checkbox");
@@ -28,8 +28,8 @@ test("Reserve box: Cores needed 3 is the target, tick 3, customer, Reserve; succ
   await ticks.nth(2).check();
   await box.getByRole("button", { name: "Reserve 3 cores" }).click();
   await expect(box.getByRole("alert").filter({ hasText: "Choose a customer" })).toBeVisible();
-  await box.getByLabel("Search customers").fill("DEV Telco Alpha");
-  await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("Search customers").fill("Meranti Telecom Sdn Bhd");
+  await box.getByRole("button", { name: "Meranti Telecom Sdn Bhd", exact: true }).click();
   await box.getByRole("button", { name: "Reserve 3 cores" }).click();
   await expect(box.getByRole("alert")).toContainText("Enter the SRF ID and Opportunity ID");
   await box.getByLabel("SRF ID").fill("SRF-E2E");
@@ -80,8 +80,8 @@ test("Reserve box: a 409 shows inside the box and the box stays open", async ({ 
   await signIn(page);
   const box = await openReserve(page, A, B);
   await box.getByRole("checkbox").first().check();
-  await box.getByLabel("Search customers").fill("DEV Telco Alpha");
-  await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("Search customers").fill("Meranti Telecom Sdn Bhd");
+  await box.getByRole("button", { name: "Meranti Telecom Sdn Bhd", exact: true }).click();
   await box.getByLabel("SRF ID").fill("SRF-E2E");
   await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await box.getByRole("button", { name: "Reserve 1 core" }).click();
@@ -111,7 +111,7 @@ test("count-only reservation shows on the segment and in My reservations", async
   await page.getByRole("button", { name: /Reservations/ }).click();
   const counted = page.getByTestId("reservation").filter({ hasText: "DEV Cyberjaya DC → DEV Bukit Jalil" });
   await expect(counted.locator("td.num").getByText(/^3$/).first()).toBeVisible(); // the Cores column
-  const pendingChip = page.getByRole("button", { name: /^Pending approval \d+$/ });
+  const pendingChip = page.getByRole("button", { name: /^Needs approval \d+$/ });
   await pendingChip.click();
   await expect(pendingChip).toHaveAttribute("aria-pressed", "true");
   const mine = page.getByRole("region", { name: "Reservations" });
@@ -120,7 +120,7 @@ test("count-only reservation shows on the segment and in My reservations", async
   const pendingCount = Number((await pendingChip.innerText()).replace(/\D/g, ""));
   await expect(mine.getByTestId("reservation")).toHaveCount(pendingCount);
   for (const card of await mine.getByTestId("reservation").all()) {
-    await expect(card).toContainText("Pending approval");
+    await expect(card).toContainText("Requested");
   }
 });
 
@@ -129,14 +129,14 @@ test("planner request shows as Pending in My reservations; admin sees it waiting
   await signIn(planner, "planner2");
   const box = await openReserve(planner, "DEV Bukit Jalil TOC", "DEV Kuantan Hut");
   await box.getByRole("checkbox").first().check();
-  await box.getByLabel("Search customers").fill("DEV Telco Alpha");
-  await box.getByRole("button", { name: "DEV Telco Alpha", exact: true }).click();
+  await box.getByLabel("Search customers").fill("Meranti Telecom Sdn Bhd");
+  await box.getByRole("button", { name: "Meranti Telecom Sdn Bhd", exact: true }).click();
   await box.getByLabel("SRF ID").fill("SRF-E2E");
   await box.getByLabel("Opportunity ID").fill("OPP-E2E");
   await box.getByRole("button", { name: "Reserve 1 core" }).click();
   await expect(planner.getByTestId("request-sent")).toBeVisible();
   await planner.getByRole("button", { name: /Reservations/ }).click();
-  await expect(planner.getByTestId("reservation").first()).toContainText("Pending approval");
+  await expect(planner.getByTestId("reservation").first()).toContainText("Requested");
   await planner.getByRole("button", { name: "Withdraw" }).first().click(); // leave the dev data as found
   await planner.getByRole("button", { name: "Confirm withdraw" }).click(); // Withdraw cannot be undone: one confirm
   await expect(planner.getByTestId("reservation").filter({ hasText: "Withdrawn" }).first()).toBeVisible();

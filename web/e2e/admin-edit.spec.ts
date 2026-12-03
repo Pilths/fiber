@@ -24,7 +24,7 @@ test("core drawer: opens from a taken core with history, no Keep while not stale
   await expect(d).toBeVisible();
   await expect(d.getByRole("heading", { level: 2 })).toHaveText("Core 1 on DEV Kuala Lumpur DC - DEV Cyberjaya DC");
   await expect(d.getByTestId("core-status")).toContainText("Reserved");
-  await expect(d).toContainText("DEV Telco Alpha");
+  await expect(d).toContainText("Meranti Telecom Sdn Bhd");
   const hist = d.getByRole("list", { name: "Core history, newest first" });
   await expect(hist).toContainText("Requested by DEV planner1");
   await expect(hist).toContainText("Approved by DEV admin1");
@@ -43,7 +43,7 @@ test("planner sees no Keep on others' cores and no edit buttons", async ({ page 
   await pick(page, KLCJ);
   await openCore(page, 1);
   const d = drawer(page);
-  await expect(d).toContainText("DEV Telco Alpha");
+  await expect(d).toContainText("Meranti Telecom Sdn Bhd");
   await expect(d.getByText(/^DEV planner1, reservation #\d+$/)).toBeVisible(); // Reserved by: from GET /api/cores/{id}
   await expect(d).toContainText("No events on this core that you can see"); // another planner's reservation
   await expect(d.getByRole("button", { name: "Keep" })).toHaveCount(0);
@@ -270,8 +270,8 @@ test("reservation History disclosure lists events in order", async ({ page }) =>
   await page.getByRole("button", { name: /Reservations/ }).click();
   const card = page.getByRole("region", { name: "Reservations" })
     .getByTestId("reservation")
-    .filter({ hasText: "DEV Telco Alpha" })
-    .filter({ hasText: "Approved" })
+    .filter({ hasText: "Meranti Telecom Sdn Bhd" })
+    .filter({ hasText: "Reserved" })
     .first();
   await card.click();
   const drawer = page.getByRole("dialog");
@@ -346,7 +346,7 @@ test("one Unassigned row per reservation; admin assign dialog limits the choice"
   await rows.first().getByRole("button", { name: "Assign cores" }).click();
   const dlg = page.getByRole("dialog", { name: /^Assign cores to / });
   await expect(dlg).toContainText(`Choose up to ${remaining}`);
-  const cores = dlg.getByRole("group", { name: "Available cores" }).getByRole("button");
+  const cores = dlg.getByRole("group", { name: "Free cores" }).getByRole("button");
   test.skip(await cores.count() <= remaining, "Not enough Available cores on this segment to test the limit.");
   for (let i = 0; i < remaining; i++) {
     await cores.nth(i).click();

@@ -14,7 +14,7 @@ test("Utilization shows four region donuts, the legend and the route type switch
   for (const region of ["North", "Central", "South", "East Coast"]) {
     const donut = card.getByRole("button", { name: new RegExp(`^${region}`) });
     await expect(donut).toBeVisible();
-    for (const word of ["Available", "Requested", "Reserved", "Avg loss/km"]) {
+    for (const word of ["Free", "Requested", "Reserved", "Avg loss/km"]) {
       await expect(donut.getByText(word)).toBeVisible();
     }
   }
@@ -24,7 +24,7 @@ test("Utilization shows four region donuts, the legend and the route type switch
   }
 });
 
-test("Top cards: Available, Requested and Reserved show their share of total cores", async ({ page }) => {
+test("Top cards: Free, Requested and Reserved show their share of total cores", async ({ page }) => {
   await openDashboard(page);
   const cards = page.locator(".dash > div").first().locator(".card");
   const count = async (index: number) => Number((await cards.nth(index).innerText()).match(/\n(\d+)\n/)?.[1]);

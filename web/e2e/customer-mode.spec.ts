@@ -3,7 +3,7 @@ import { signIn } from "./helpers";
 
 // Header search, customer result: the map highlights only that customer's segments and their chips show the
 // customer's used cores (Reserved + In service) in a grey pill. Read only: uses the DEV seed reservations.
-const CUSTOMER = "DEV Telco Alpha";
+const CUSTOMER = "Meranti Telecom Sdn Bhd";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -114,12 +114,12 @@ test("customer search highlights its segments with used cores; the toolbar chip 
 });
 
 // Request picker: a customer with 2 or more requests that use cores can narrow the highlight to one request; a
-// request with 0 used cores (Requested only) is not listed. The DEV seed gives DEV Telco Alpha only one request,
-// so its usage response is mocked with three (two using cores, one Requested only); DEV Bank Gamma stays real.
+// request with 0 used cores (Requested only) is not listed. The DEV seed gives Meranti Telecom Sdn Bhd only one request,
+// so its usage response is mocked with three (two using cores, one Requested only); Seroja Bank Berhad stays real.
 test("request picker narrows customer mode to one request and All requests restores it", async ({ page }) => {
   await signIn(page);
-  const single = await usageOf(page, "DEV Bank Gamma");
-  expect(single.reservations.length, "DEV Bank Gamma has one request").toBe(1);
+  const single = await usageOf(page, "Seroja Bank Berhad");
+  expect(single.reservations.length, "Seroja Bank Berhad has one request").toBe(1);
   const real = await usageOf(page, CUSTOMER);
   const usage: Usage = {
     ...real,

@@ -85,7 +85,7 @@ export function ReleaseBox({ reservation, onClose, onChanged, notify }: {
   return (
     <Dialog title={`#${reservation.id} ${reservation.customer}`} onClose={onClose} wide>
       <div className="mt-3 space-y-3 text-body" data-testid="release-box">
-        {!waiting && <p className="font-medium">No request</p>}
+        {!waiting && <p className="font-medium">No release request from the planner</p>}
         {reservation.release_request_remarks && <p>Remarks: {reservation.release_request_remarks}</p>}
         {groups.map((group) => (
           <fieldset key={group.segment}>

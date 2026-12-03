@@ -10,7 +10,7 @@ const START: ListView = { q: "", status: "", sort: "newest", chip: "all", planne
 const CHIPS: Record<ChipKey, { label: string; test: (reservation: Reservation) => boolean }> = {
   all: { label: "All", test: () => true },
   needs: { label: "Needs approval", test: (reservation) => ["pending", "release"].includes(shownStatus(reservation)) },
-  pending: { label: "Pending approval", test: (reservation) => shownStatus(reservation) === "pending" },
+  pending: { label: "Needs approval", test: (reservation) => shownStatus(reservation) === "pending" },
   stale: { label: "Stale", test: (reservation) => shownStatus(reservation) === "stale" },
 };
 

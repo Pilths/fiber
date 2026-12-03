@@ -38,7 +38,7 @@ export function DashboardView({ version }: { version: number }) {
           <span className="text-sm tabular-nums">Avg loss {loss ? `${loss} dB/km` : "-"}</span>
         </div>
         <div className={KPI}>
-          <span className="flex items-center gap-2 text-sm"><span className={`${DOT_CLASS} bg-[var(--s-free)]`} aria-hidden="true" />Available</span>
+          <span className="flex items-center gap-2 text-sm"><span className={`${DOT_CLASS} bg-[var(--s-free)]`} aria-hidden="true" />Free</span>
           <span className="text-3xl font-semibold text-[var(--s-free)] tabular-nums">{totals.available}</span>
           <span className="text-sm tabular-nums">{shareOf(totals.available)} of total cores</span>
         </div>

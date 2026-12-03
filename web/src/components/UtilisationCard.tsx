@@ -11,7 +11,7 @@ const CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 const SLICE_GAP = 2;
 
 const SLICES: { label: string; color: string; pick: (totals: Totals) => number }[] = [
-  { label: "Available", color: DASH_COLOR.Available, pick: (totals) => totals.available },
+  { label: "Free", color: DASH_COLOR.Available, pick: (totals) => totals.available },
   { label: "Requested", color: DASH_COLOR.Requested, pick: (totals) => totals.requested },
   { label: "Reserved", color: DASH_COLOR.Reserved, pick: (totals) => totals.reserved },
   { label: "In service", color: DASH_COLOR["In use"], pick: (totals) => totals.in_use },
