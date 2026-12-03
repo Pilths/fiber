@@ -30,7 +30,6 @@ APPEND_ONLY_TABLES = ("reservations", "reservation_events", "reservation_cores",
 class Demo:
     srf: str
     planner: str  # username
-    customer: str
     cores: int
     planned: str
     state: str  # pending, approved, stale, release, service_all, service_part, ended, rejected
@@ -42,18 +41,18 @@ class Demo:
 
 
 DEMOS = [
-    Demo("DEMO-10482", "planner1", "Awan Biru Cloud Sdn Bhd", 3, "2026-12-18", "pending", 3),
-    Demo("DEMO-10483", "planner2", "Merbau Telecom Sdn Bhd", 2, "2027-01-12", "pending", 1),
-    Demo("DEMO-10410", "planner1", "Kenari Media Sdn Bhd", 4, "2026-12-28", "approved", 20, 19),
-    Demo("DEMO-10411", "planner2", "Delima Bank Berhad", 2, "2027-02-03", "approved", 12, 11),
-    Demo("DEMO-10397", "planner1", "Langit Data Sdn Bhd", 3, "2026-09-10", "stale", 151, 150),
-    Demo("DEMO-10381", "planner2", "Tembusu Fibre Sdn Bhd", 4, "2026-12-12", "release", 40, 39, 2,
+    Demo("DEMO-10482", "planner1", 3, "2026-12-18", "pending", 3),
+    Demo("DEMO-10483", "planner2", 2, "2027-01-12", "pending", 1),
+    Demo("DEMO-10410", "planner1", 4, "2026-12-28", "approved", 20, 19),
+    Demo("DEMO-10411", "planner2", 2, "2027-02-03", "approved", 12, 11),
+    Demo("DEMO-10397", "planner1", 3, "2026-09-10", "stale", 151, 150),
+    Demo("DEMO-10381", "planner2", 4, "2026-12-12", "release", 40, 39, 2,
          "Customer cancelled the upgrade.", 0),
-    Demo("DEMO-10372", "admin1", "Gemilang Cloud Sdn Bhd", 2, "2026-11-30", "service_all", 35, 34, 6, None, 2),
-    Demo("DEMO-10366", "planner1", "Langit Data Sdn Bhd", 4, "2026-12-05", "service_part", 33, 32, 6, None, 2),
-    Demo("DEMO-10301", "admin1", "Awan Biru Cloud Sdn Bhd", 2, "2026-09-18", "ended", 120, 119, 52,
+    Demo("DEMO-10372", "admin1", 2, "2026-11-30", "service_all", 35, 34, 6, None, 2),
+    Demo("DEMO-10366", "planner1", 4, "2026-12-05", "service_part", 33, 32, 6, None, 2),
+    Demo("DEMO-10301", "admin1", 2, "2026-09-18", "ended", 120, 119, 52,
          "Service closed by customer."),
-    Demo("DEMO-10355", "planner1", "Delima Bank Berhad", 3, "2026-11-05", "rejected", 29, 28, 0,
+    Demo("DEMO-10355", "planner1", 3, "2026-11-05", "rejected", 29, 28, 0,
          "Cores are held for another request."),
 ]
 
@@ -182,11 +181,11 @@ def add_reading(db: Session, segment, core, position: int) -> None:
                                "days": 9 + 3 * position, "team": FIELD_TEAM})
 
 
-def add_demo(db: Session, demo: Demo, index: int, users: dict[str, int], customers: dict[str, int],
+def add_demo(db: Session, demo: Demo, index: int, users: dict[str, int], customer_id: int,
              segments: list, taken: set[int]) -> None:
     owner, admin = users[demo.planner], users["admin1"]
     reservation = db.execute(text(INSERT_RESERVATION), {
-        "customer": customers[demo.customer], "planner": owner, "planned": demo.planned, "srf": demo.srf,
+        "customer": customer_id, "planner": owner, "planned": demo.planned, "srf": demo.srf,
         "opportunity": f"OP-{demo.srf[len(PREFIX):]}", "days": demo.requested_days_ago}).scalar_one()
     segment, cores = pick_cores(db, segments, taken, demo.cores, index * 3)
     taken.update(core.id for core in cores)
@@ -240,16 +239,16 @@ def add_all() -> None:
             return
         users = {row.username: row.id for row in db.execute(
             text("SELECT id, username FROM users WHERE username IN ('planner1','planner2','admin1')"))}
-        customers = {row.name: row.id for row in db.execute(text("SELECT id, name FROM customers"))}
+        # Whatever customers exist, round robin by id; this script never creates a customer.
+        customer_ids = list(db.execute(text("SELECT id FROM customers ORDER BY id")).scalars())
         missing = {name for name in ("planner1", "planner2", "admin1") if name not in users}
-        missing |= {demo.customer for demo in DEMOS if demo.customer not in customers}
-        if missing:
-            sys.exit(f"not found in the DEV data: {sorted(missing)}; run app.seed_dev and app.seed_dev_dashboard first")
+        if missing or not customer_ids:
+            sys.exit(f"not found in the DEV data: {sorted(missing) or 'customers'}; run app.seed_dev first")
         segments = list(db.execute(text(SEGMENTS)).mappings())
         print(f"will add {len(DEMOS)} reservations")
         taken: set[int] = set()
         for index, demo in enumerate(DEMOS):
-            add_demo(db, demo, index, users, customers, segments, taken)
+            add_demo(db, demo, index, users, customer_ids[index % len(customer_ids)], segments, taken)
         db.commit()
     print(f"added {len(DEMOS)} demo reservations ({PREFIX}...)")
 
