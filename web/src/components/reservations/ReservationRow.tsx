@@ -43,8 +43,8 @@ export function ReservationTable({ showPlanner, children }: { showPlanner: boole
 }
 
 // Text cells keep one line and show the full text on hover, so every row stays 48px.
-function Clip({ text }: { text: string }) {
-  return <span className="block truncate" title={text}>{text}</span>;
+function Clip({ text, title }: { text: string; title?: string }) {
+  return <span className="block truncate" title={title ?? text}>{text}</span>;
 }
 
 // One table row of main facts; the drawer holds the rest. Only Keep runs at once; Withdraw asks to confirm first.
@@ -85,12 +85,7 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
         <td><Clip text={reservation.customer} /></td>
         {showPlanner && <td><Clip text={reservation.planner} /></td>}
         <td>
-          <span className="flex min-w-0 justify-center gap-1" title={path.hops.map(hopText).join(", ")}>
-            <span className="truncate">{route}</span>
-            {path.hops.length > 1 && (
-              <span className="shrink-0 text-muted-foreground">{path.hops.length} segments</span>
-            )}
-          </span>
+          <Clip text={route} title={path.hops.map(hopText).join(", ")} />
         </td>
         <td className="num">{cores}</td>
         <td><StatusBadge reservation={reservation} /></td>
