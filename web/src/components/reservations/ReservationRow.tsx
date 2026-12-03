@@ -26,7 +26,7 @@ const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Plan
 // Fixed widths in px, Route takes the rest.
 const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[120px]", "w-[190px]"];
 const ALIGN: Record<string, string> = {
-  SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-right px-0",
+  SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-left px-0",
 };
 // The first cell starts at the card's content edge (same x as the title), the last ends at the right edge.
 const EDGES = "first:pl-0 last:pr-0";
@@ -103,7 +103,7 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
         <td className="num px-2">{cores}</td>
         <td className="px-2"><StatusBadge reservation={reservation} /></td>
         <td className="num">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</td>
-        <td className="px-0 text-right">
+        <td className="px-0 text-left">
           <span className="inline-flex gap-2">
             {primary && !confirming && (
               <button type="button" className="btn btn-sm" disabled={action.busy} onClick={stop(press)}>
