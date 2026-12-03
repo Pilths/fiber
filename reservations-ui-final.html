@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiber Ops reservations</title>
+<style>
+:root {
+  --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg: #f4f6fb; --surface: #ffffff; --surface-soft: #f8f9fc; --border: #e5e8f0;
+  --text: #1b2333; --muted: #6a7487;
+  --primary: #2f6bed; --primary-hover: #2459d1; --primary-soft: #e8effd;
+  --radius: 14px; --radius-sm: 9px;
+  --shadow: 0 1px 2px rgba(27,35,51,.04), 0 6px 20px rgba(27,35,51,.05);
+  --requested: #2f6bed; --requested-soft: #e8effd;
+  --reserved: #a8650a;  --reserved-soft: #fdf1dc;
+  --stale: #8a3d12;     --stale-soft: #fde6d3;
+  --release: #5b4bb5;   --release-soft: #efecfb;
+  --service: #2b4a5e;   --service-soft: #e3edf2;
+  --ended: #6a7487;     --ended-soft: #eef0f5;
+  --rejected: #b23a33;  --rejected-soft: #fbe7e5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.page { max-width: 1240px; margin: 0 auto; padding: 16px 20px 64px; }
+.muted { color: var(--muted); }
+
+.mock-controls { display: flex; align-items: center; gap: 14px; justify-content: flex-end; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+.role-switch { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; }
+.role-switch button { border: 0; background: none; padding: 5px 13px; border-radius: 999px; cursor: pointer; color: var(--muted); font-weight: 500; }
+.role-switch button[aria-pressed="true"] { background: var(--text); color: #fff; }
+
+.app-bar { display: flex; align-items: center; gap: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 10px 16px; margin-bottom: 26px; }
+.brand { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.brand i { width: 26px; height: 26px; border-radius: 8px; background: var(--primary); display: inline-block; }
+.nav { display: flex; gap: 4px; }
+.nav span { padding: 7px 12px; border-radius: 9px; color: var(--muted); font-weight: 500; display: inline-flex; gap: 7px; align-items: center; }
+.nav span.on { background: var(--text); color: #fff; }
+.nav .badge { background: var(--primary); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; line-height: 17px; font-style: normal; cursor: pointer; }
+.gsearch { margin-left: auto; position: relative; width: 340px; max-width: 100%; }
+.gsearch input { width: 100%; padding: 9px 14px 9px 34px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-soft); }
+.ico { position: absolute; left: 13px; top: 50%; width: 9px; height: 9px; border: 2px solid var(--muted); border-radius: 50%; transform: translateY(-65%); pointer-events: none; }
+.ico::after { content: ""; position: absolute; left: 7px; top: 8px; width: 5px; height: 2px; background: var(--muted); transform: rotate(45deg); }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-hover); display: grid; place-items: center; font-weight: 600; font-size: 12px; flex: none; }
+
+h1 { font-size: 24px; margin: 0 0 16px; letter-spacing: -.01em; }
+.count-pill { font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+.tabs { display: none; gap: 4px; border-bottom: 1px solid var(--border); margin: -4px 0 14px; }
+.tabs.show { display: flex; }
+.tabs button { border: 0; background: none; padding: 9px 14px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button b { font-weight: 500; background: var(--ended-soft); border-radius: 999px; padding: 0 7px; margin-left: 6px; font-size: 12px; }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
+.tabs button[aria-selected="true"] b { background: var(--primary-soft); color: var(--primary-hover); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+.filter-bar { padding: 14px 16px; display: grid; gap: 12px; margin-bottom: 14px; }
+.filter-bar .line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search { flex: 1 1 260px; position: relative; }
+.search input { width: 100%; padding: 9px 12px 9px 34px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-soft); }
+.search input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+select { padding: 9px 30px 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 12px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.chip b { font-weight: 600; color: var(--muted); }
+.chip[aria-pressed="true"] { background: var(--primary-soft); border-color: #c5d6fa; color: var(--primary-hover); }
+.chip[aria-pressed="true"] b { color: var(--primary-hover); }
+.result-line { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 13px; }
+.link-btn { background: none; border: 0; color: var(--primary); cursor: pointer; padding: 0; font-weight: 500; }
+.link-btn:hover { text-decoration: underline; }
+#plannerSel { display: none; }
+.admin-all #plannerSel { display: inline-block; }
+
+.reservation-list { overflow: hidden; }
+.reservation-head, .reservation-row { display: grid; align-items: center; column-gap: 14px; grid-template-columns: 104px 130px minmax(160px, 1.2fr) 54px 150px 104px 232px; padding: 14px 18px; }
+.admin-all .reservation-head, .admin-all .reservation-row { grid-template-columns: 100px 120px 106px minmax(150px, 1.1fr) 54px 150px 104px 232px; }
+.reservation-head { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface-soft); border-bottom: 1px solid var(--border); padding-top: 10px; padding-bottom: 10px; }
+.c-planner { display: none; }
+.admin-all .c-planner { display: block; }
+.reservation-row { border-bottom: 1px solid var(--border); cursor: pointer; }
+.reservation-row:last-child { border-bottom: 0; }
+.reservation-row:hover { background: #fbfcfe; }
+.reservation-row.active { background: var(--primary-soft); }
+.srf { font-weight: 600; }
+.route small { display: block; color: var(--muted); font-size: 12px; }
+.cores { font-variant-numeric: tabular-nums; font-weight: 500; }
+.planned { font-variant-numeric: tabular-nums; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+
+.status-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.status-badge.pending   { background: var(--requested-soft); color: var(--requested); }
+.status-badge.approved  { background: var(--reserved-soft);  color: var(--reserved); }
+.status-badge.stale     { background: var(--stale-soft);     color: var(--stale); }
+.status-badge.release   { background: var(--release-soft);   color: var(--release); }
+.status-badge.inservice { background: var(--service-soft);   color: var(--service); }
+.status-badge.ended, .status-badge.withdrawn { background: var(--ended-soft); color: var(--ended); }
+.status-badge.rejected  { background: var(--rejected-soft);  color: var(--rejected); }
+
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 7px 13px; cursor: pointer; font-weight: 500; white-space: nowrap; }
+.btn:hover { background: var(--surface-soft); }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn.primary:hover { background: var(--primary-hover); }
+.btn.danger { color: var(--rejected); border-color: #f0c9c6; }
+.btn.small { padding: 4px 10px; font-size: 12.5px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.empty { padding: 44px 20px; text-align: center; color: var(--muted); display: none; }
+.empty b { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+
+.overlay { position: fixed; inset: 0; background: rgba(27,35,51,.34); opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 40; }
+.overlay.open { opacity: 1; pointer-events: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); background: var(--surface); box-shadow: -12px 0 40px rgba(27,35,51,.16); transform: translateX(102%); transition: transform .22s ease; z-index: 50; display: flex; flex-direction: column; }
+.drawer.open { transform: none; }
+.d-head { padding: 16px 22px 14px; border-bottom: 1px solid var(--border); }
+.d-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; min-height: 30px; }
+.pager { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.icon-btn { border: 1px solid var(--border); background: var(--surface); border-radius: 9px; width: 30px; height: 30px; cursor: pointer; font-size: 16px; line-height: 1; color: var(--muted); }
+.icon-btn:hover:not([disabled]) { background: var(--surface-soft); }
+.icon-btn[disabled] { opacity: .4; cursor: default; }
+#dClose { margin-left: auto; font-size: 18px; }
+.d-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.d-body { padding: 18px 22px 24px; overflow: auto; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; }
+.d-foot { border-top: 1px solid var(--border); padding: 14px 22px; background: var(--surface-soft); display: grid; gap: 10px; }
+.d-foot:empty { display: none; }
+.d-foot textarea { width: 100%; resize: vertical; min-height: 60px; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.d-foot textarea.err { border-color: var(--rejected); outline: 2px solid var(--rejected-soft); }
+.err-text { color: var(--rejected); font-size: 12.5px; margin-top: -4px; display: none; }
+.err-text.show { display: block; }
+.d-foot .row { display: flex; gap: 8px; justify-content: flex-end; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; }
+.sec-title { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; margin: 0; }
+.quote { border-left: 3px solid var(--release); background: var(--release-soft); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; padding: 10px 12px; }
+.quote small { display: block; color: var(--muted); margin-top: 2px; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 22px; margin: 0; }
+.kv .wide { grid-column: 1 / -1; }
+.kv dt { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.kv dd { margin: 0; font-weight: 500; }
+.core-scroll { max-height: 250px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.core-table { width: 100%; border-collapse: collapse; }
+.core-table th { position: sticky; top: 0; background: var(--surface-soft); text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.core-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; white-space: nowrap; }
+.core-table tr:last-child td { border-bottom: 0; }
+.core-table .cn { font-weight: 600; }
+.core-table input { width: 16px; height: 16px; accent-color: var(--primary); }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.timeline li { position: relative; padding: 0 0 14px 20px; }
+.timeline li::before { content: ""; position: absolute; left: 0; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.timeline li::after { content: ""; position: absolute; left: 4px; top: 17px; bottom: -2px; width: 1px; background: var(--border); }
+.timeline li:last-child::after { display: none; }
+.timeline .when { color: var(--muted); font-size: 12px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--text); color: #fff; padding: 10px 16px; border-radius: 10px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 60; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 900px) {
+  .app-bar { flex-wrap: wrap; gap: 12px; }
+  .nav { order: 3; width: 100%; overflow-x: auto; }
+  .gsearch { order: 2; width: auto; flex: 1 1 200px; margin-left: 0; }
+  .reservation-head { display: none; }
+  .reservation-row, .admin-all .reservation-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "id state" "customer customer" "planner planner" "route route" "cores planned" "actions actions";
+    row-gap: 8px; padding: 16px;
+  }
+  .reservation-row > .c-id { grid-area: id; } .reservation-row > .c-customer { grid-area: customer; font-weight: 600; }
+  .reservation-row > .c-planner { grid-area: planner; color: var(--muted); font-size: 12.5px; }
+  .reservation-row > .c-route { grid-area: route; } .reservation-row > .c-state { grid-area: state; justify-self: end; }
+  .reservation-row > .c-cores { grid-area: cores; } .reservation-row > .c-planned { grid-area: planned; justify-self: end; }
+  .reservation-row > .c-actions { grid-area: actions; justify-content: flex-start; flex-wrap: wrap; }
+  .c-cores::after { content: " cores"; } .c-planned::before { content: "Planned "; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+
+  <div class="mock-controls">
+    <button class="link-btn" id="resetDemo">Reset demo data</button>
+    <span>Viewing as</span>
+    <div class="role-switch" role="group" aria-label="Viewing as">
+      <button id="roleP" aria-pressed="true">Planner</button>
+      <button id="roleA" aria-pressed="false">Admin</button>
+    </div>
+  </div>
+
+  <header class="app-bar">
+    <div class="brand"><i></i> Fiber Ops</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="gsearch"><span class="ico"></span><input placeholder="Search segments or customers" autocomplete="off"></div>
+    <div class="avatar" id="avatar">AP</div>
+  </header>
+
+  <h1><span id="title">My reservations</span> <span class="count-pill" id="totalPill"></span></h1>
+
+  <div class="tabs" id="tabs" role="tablist">
+    <button role="tab" id="tabAll" aria-selected="true">All reservations <b id="nAll"></b></button>
+    <button role="tab" id="tabMine" aria-selected="false">My reservations <b id="nMine"></b></button>
+  </div>
+
+  <section class="card filter-bar" aria-label="Filters">
+    <div class="line">
+      <div class="search"><span class="ico"></span><input id="q" type="search" placeholder="Filter this list by SRF, customer or route"></div>
+      <select id="plannerSel" aria-label="Planner"></select>
+      <select id="statusSel" aria-label="Status">
+        <option value="all">All statuses</option>
+        <option value="pending">Pending approval</option>
+        <option value="approved">Approved</option>
+        <option value="stale">Stale</option>
+        <option value="release">Release requested</option>
+        <option value="inservice">In service</option>
+        <option value="ended">Ended</option>
+        <option value="rejected">Rejected</option>
+        <option value="withdrawn">Withdrawn</option>
+      </select>
+      <select id="sortSel" aria-label="Sort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="planned">Planned date</option>
+      </select>
+    </div>
+    <div class="line"><div class="chips" id="chips"></div></div>
+    <div class="result-line"><span id="resultLine"></span><button class="link-btn" id="reset">Reset view</button></div>
+  </section>
+
+  <section class="card reservation-list" id="list" aria-label="Reservations">
+    <div class="reservation-head">
+      <div>SRF</div><div>Customer</div><div class="c-planner">Planner</div><div>Route</div><div>Cores</div><div>Status</div><div>Planned</div><div style="text-align:right">Action</div>
+    </div>
+    <div id="rows"></div>
+    <div class="empty" id="empty"><b>Nothing here</b><span>No reservations match this view. <button class="link-btn" id="reset2">Reset view</button></span></div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Reservation details">
+  <div class="d-head">
+    <div class="d-nav">
+      <div class="pager" id="pager"><button class="icon-btn" id="prev" aria-label="Previous">‹</button><span id="pos"></span><button class="icon-btn" id="next" aria-label="Next">›</button></div>
+      <button class="icon-btn" id="dClose" aria-label="Close">×</button>
+    </div>
+    <div class="d-title" id="dTitle"></div>
+  </div>
+  <div class="d-body" id="dBody"></div>
+  <div class="d-foot" id="dFoot"></div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<script>
+const ME = { planner: "A. Planner", admin: "M. Admin" };
+const CORE_NUMS = [1,2,3,5,7,8,9,11,12,14,15,16,18,19,21,22];
+const INIT = [
+  { id:10482, customer:"NorthLink",     planner:"A. Planner", a:"Kuala Lumpur · KL12", b:"Shah Alam · SA08",    cores:12, status:"pending",   planned:"2026-12-04", opp:"OP-1031", km:8.4,
+    ev:[[3,"Requested by A. Planner"]] },
+  { id:10410, customer:"MetroCom",      planner:"B. Planner", a:"Johor Bahru · JB03",  b:"Pasir Gudang · PG11", cores:8,  status:"approved",  planned:"2026-11-28", opp:"OP-0987", km:14.2,
+    ev:[[20,"Requested by B. Planner"],[19,"Approved by M. Admin"]] },
+  { id:10397, customer:"FiberOne",      planner:"A. Planner", a:"Penang · PG07",       b:"Butterworth · BW02",  cores:5,  status:"approved",  stale:true, planned:"2026-12-09", opp:"OP-0912", km:6.1,
+    ev:[[104,"Requested by A. Planner"],[103,"Approved by M. Admin"]] },
+  { id:10381, customer:"City Networks", planner:"C. Planner", a:"Ipoh · IP04",         b:"Taiping · TP09",      cores:16, status:"approved",  release:true, planned:"2026-12-12", opp:"OP-0955", km:31.0,
+    ev:[[40,"Requested by C. Planner"],[39,"Approved by M. Admin"],[2,"Release requested by C. Planner","Customer cancelled the upgrade."]] },
+  { id:10372, customer:"Skyline Data",  planner:"M. Admin",   a:"Kuala Lumpur · KL05", b:"Cyberjaya · CJ02",    cores:4,  status:"approved",  planned:"2027-01-15", opp:"OP-1002", km:29.5,
+    ev:[[15,"Requested by M. Admin"],[15,"Approved by M. Admin"]] },
+  { id:10366, customer:"Cloudline",     planner:"A. Planner", a:"Petaling Jaya · PJ02",b:"Subang · SB05",       cores:6,  status:"approved",  planned:"2026-11-30", opp:"OP-0971", km:7.3, inSvc:2,
+    ev:[[35,"Requested by A. Planner"],[34,"Approved by M. Admin"],[6,"2 cores marked in service by M. Admin"]] },
+  { id:10355, customer:"Westline",      planner:"A. Planner", a:"Seremban · SE02",     b:"Nilai · NL06",        cores:10, status:"rejected",  planned:"2026-11-05", opp:"OP-0940", km:18.6,
+    ev:[[29,"Requested by A. Planner"],[28,"Rejected by M. Admin","Cores are held for another request."]] },
+  { id:10340, customer:"Apex Telco",    planner:"B. Planner", a:"Melaka · MK01",       b:"Ayer Keroh · AY03",   cores:4,  status:"inservice", planned:"2026-10-30", opp:"OP-0890", km:12.8,
+    ev:[[60,"Requested by B. Planner"],[59,"Approved by M. Admin"],[33,"4 cores marked in service by M. Admin"]] },
+  { id:10301, customer:"Harbor Net",    planner:"M. Admin",   a:"Klang · KG04",        b:"Port Klang · PK01",   cores:6,  status:"ended",     planned:"2026-09-18", opp:"OP-0821", km:9.7,
+    ev:[[120,"Requested by M. Admin"],[119,"Approved by M. Admin"],[52,"Released by M. Admin","Service closed by customer."]] }
+];
+let DATA;
+function load() {
+  DATA = JSON.parse(JSON.stringify(INIT));
+  DATA.forEach(r => { r.srf = String(r.id); r.nums = CORE_NUMS.slice(0, r.cores); r.svc = r.nums.map((_, i) => r.status === "inservice" ? true : (r.inSvc ? i < r.inSvc : false)); });
+}
+const LABEL = { pending:"Pending approval", approved:"Approved", stale:"Stale", release:"Release requested", inservice:"In service", ended:"Ended", rejected:"Rejected", withdrawn:"Withdrawn" };
+const allSvc = r => r.svc.length > 0 && r.svc.every(Boolean);
+function shown(r) {
+  if (r.release) return "release";
+  if (r.status === "approved" || r.status === "inservice") return allSvc(r) ? "inservice" : (r.stale ? "stale" : "approved");
+  return r.status;
+}
+
+const TODAY = new Date("2026-12-02T00:00:00");
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const fmt = d => `${String(d.getDate()).padStart(2,"0")} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const fmtISO = iso => fmt(new Date(iso + "T00:00:00"));
+const ago = n => { const d = new Date(TODAY); d.setDate(d.getDate() - n); return d; };
+const $ = id => document.getElementById(id);
+const byId = id => DATA.find(x => x.id === id);
+const reqAge = r => Math.max(...r.ev.map(e => e[0]));
+
+let role = "planner", scope = "all", currentId = null;
+const view = { q:"", status:"all", sort:"newest", chip:"all", planner:"all" };
+const adminAll = () => role === "admin" && scope === "all";
+
+function baseRows() {
+  if (role === "planner") return DATA.filter(r => r.planner === ME.planner);
+  return scope === "all" ? DATA : DATA.filter(r => r.planner === ME.admin);
+}
+function chipDefs() {
+  const c = [{ key:"all", label:"All", test: () => true }];
+  if (adminAll()) c.push({ key:"needs", label:"Needs approval", test: r => ["pending","release"].includes(shown(r)) });
+  else c.push({ key:"pending", label:"Pending approval", test: r => shown(r) === "pending" });
+  c.push({ key:"stale", label:"Stale", test: r => shown(r) === "stale" });
+  return c;
+}
+function matches(r, ignoreChip) {
+  const hay = [r.srf, r.customer, r.a, r.b, r.planner].join(" ").toLowerCase();
+  if (view.q && !hay.includes(view.q.toLowerCase())) return false;
+  if (view.status !== "all" && shown(r) !== view.status) return false;
+  if (adminAll() && view.planner !== "all" && r.planner !== view.planner) return false;
+  if (!ignoreChip) { const c = chipDefs().find(c => c.key === view.chip); if (c && !c.test(r)) return false; }
+  return true;
+}
+const visible = () => baseRows().filter(r => matches(r)).sort((x, y) =>
+  view.sort === "newest" ? reqAge(x) - reqAge(y) : view.sort === "oldest" ? reqAge(y) - reqAge(x) : x.planned.localeCompare(y.planned));
+
+/* ---- row actions: only Keep runs at once, the rest open the panel ---- */
+function primaryAction(r) {
+  const s = shown(r);
+  if (role === "planner") {
+    if (s === "pending") return { label:"Withdraw", cls:"" };
+    if (s === "stale") return { label:"Keep for 3 months", cls:"primary", instant:true };
+    if (s === "approved" || s === "inservice") return { label:"Request release", cls:"" };
+  } else {
+    if (s === "pending") return { label:"Review", cls:"primary" };
+    if (s === "release") return { label:"Review release", cls:"primary" };
+    if (s === "stale") return { label:"Keep for 3 months", cls:"primary", instant:true };
+    if (s === "approved") return { label:"Mark in service", cls:"" };
+    if (s === "inservice") return { label:"Release", cls:"" };
+  }
+  return null;
+}
+function rowHtml(r) {
+  const s = shown(r), act = primaryAction(r);
+  const main = act ? `<button class="btn ${act.cls}" ${act.instant ? "data-instant" : ""}>${act.label}</button>` : "";
+  return `<div class="reservation-row ${r.id === currentId ? "active" : ""}" data-id="${r.id}">
+    <div class="c-id srf">${r.srf}</div><div class="c-customer">${r.customer}</div><div class="c-planner">${r.planner}</div>
+    <div class="c-route route">${r.a}<small>to ${r.b}</small></div><div class="c-cores cores">${r.cores}</div>
+    <div class="c-state"><span class="status-badge ${s}">${LABEL[s]}</span></div>
+    <div class="c-planned planned">${fmtISO(r.planned)}</div>
+    <div class="c-actions actions">${main}<button class="btn">Details</button></div></div>`;
+}
+
+function render() {
+  const base = baseRows(), list = visible();
+  $("list").classList.toggle("admin-all", adminAll()); $("page").classList.toggle("admin-all", adminAll());
+  $("rows").innerHTML = list.map(rowHtml).join("");
+  $("empty").style.display = list.length ? "none" : "block";
+  $("chips").innerHTML = chipDefs().map(c => `<button class="chip" data-chip="${c.key}" aria-pressed="${view.chip === c.key}">${c.label} <b>${base.filter(r => matches(r, true) && c.test(r)).length}</b></button>`).join("");
+  $("resultLine").textContent = `Showing ${list.length} of ${base.length} reservations`;
+  $("totalPill").textContent = `${base.length} total`;
+  $("nAll").textContent = DATA.length; $("nMine").textContent = DATA.filter(r => r.planner === ME.admin).length;
+  setNav();
+}
+function setNav() {
+  const n = role === "admin" ? DATA.filter(r => ["pending","release"].includes(shown(r))).length
+                             : DATA.filter(r => r.planner === ME.planner && shown(r) === "stale").length;
+  const items = role === "admin" ? ["Inventory","Reservations","Users"] : ["Inventory","Reservations"];
+  $("nav").innerHTML = items.map(t => t === "Reservations"
+    ? `<span class="on">Reservations${n ? `<i class="badge" id="navBadge" title="${role === "admin" ? "Needs approval" : "Stale"}">${n}</i>` : ""}</span>` : `<span>${t}</span>`).join("");
+  $("avatar").textContent = role === "admin" ? "MA" : "AP";
+}
+function buildPlannerSelect() { $("plannerSel").innerHTML = `<option value="all">All planners</option>` + [...new Set(DATA.map(r => r.planner))].map(n => `<option>${n}</option>`).join(""); }
+function resetView() { Object.assign(view, { q:"", status:"all", sort:"newest", chip:"all", planner:"all" }); $("q").value = ""; $("statusSel").value = "all"; $("sortSel").value = "newest"; $("plannerSel").value = "all"; render(); }
+function setScopeTabs() {
+  $("tabAll").setAttribute("aria-selected", scope === "all"); $("tabMine").setAttribute("aria-selected", scope === "mine");
+  $("title").textContent = (role === "planner" || scope === "mine") ? "My reservations" : "Reservations";
+}
+function setRole(next) {
+  role = next; scope = "all";
+  $("roleP").setAttribute("aria-pressed", next === "planner"); $("roleA").setAttribute("aria-pressed", next === "admin");
+  $("tabs").classList.toggle("show", next === "admin");
+  $("toast").classList.remove("show");
+  setScopeTabs(); closeDrawer(true); resetView();
+}
+
+/* ---- details drawer ---- */
+const CORE_CLASS = { "Requested":"pending", "Reserved":"approved", "In service":"inservice", "Released":"ended", "Not held":"rejected" };
+function coresFor(r) {
+  return r.nums.map((n, i) => {
+    const calc = r.km * 0.3, meas = (i + r.id) % 3 !== 0 ? calc * (0.94 + ((i * 7 + r.id) % 9) / 100) : null;
+    let st;
+    if (r.status === "pending") st = "Requested"; else if (r.status === "ended") st = "Released";
+    else if (r.status === "rejected" || r.status === "withdrawn") st = "Not held"; else st = r.svc[i] ? "In service" : "Reserved";
+    return { i, n:String(n).padStart(2,"0"), ports:`FDF ${n} to FDF ${n + 7}`, calc:calc.toFixed(2) + " dB", meas: meas ? meas.toFixed(2) + " dB" : "Not tested", st };
+  });
+}
+function footerFor(r) {
+  const s = shown(r);
+  if (role === "planner") {
+    if (s === "pending") return { btns:[["Withdraw","withdraw",""]] };
+    if (s === "stale") return { btns:[["Request release","request-release",""],["Keep for 3 months","keep","primary"]] };
+    if (s === "approved" || s === "inservice") return { btns:[["Request release","request-release",""]] };
+    return { btns:[] };
+  }
+  if (s === "pending") return { remark:"Remark (required to reject)", btns:[["Reject","reject","danger"],["Approve","approve","primary"]] };
+  if (s === "release") return { remark:"Remark (optional)", btns:[["Decline release","decline",""],[`Release ${r.cores} cores`,"release","primary","relBtn"]] };
+  if (s === "stale") return { btns:[["Release","release-all",""],["Keep for 3 months","keep","primary"]] };
+  if (s === "approved") return { btns:[["Release","release-all",""],["Mark all in service","mark-all","primary"]] };
+  if (s === "inservice") return { btns:[["Set back to Reserved","set-back",""],["Release","release-all","primary"]] };
+  return { btns:[] };
+}
+function openDrawer(id) {
+  const r = byId(id); if (!r) return closeDrawer();
+  currentId = id; const s = shown(r);
+  const list = visible(), idx = list.findIndex(x => x.id === id);
+  $("pager").style.display = role === "admin" && idx >= 0 ? "inline-flex" : "none";
+  $("pos").textContent = `${idx + 1} of ${list.length}`; $("prev").disabled = idx <= 0; $("next").disabled = idx < 0 || idx >= list.length - 1;
+  $("dTitle").innerHTML = `<span>${r.srf} · ${r.customer}</span><span class="status-badge ${s}">${LABEL[s]}</span>`;
+
+  const isRel = role === "admin" && s === "release";
+  const ctl = role === "admin" && !r.release && ["approved","inservice"].includes(r.status);
+  const relEv = r.release ? [...r.ev].reverse().find(e => e[1].startsWith("Release requested")) : null;
+  const rows = coresFor(r).map(c => `<tr>${isRel ? `<td><input type="checkbox" checked data-i="${c.i}" aria-label="Release core ${c.n}"></td>` : ""}
+    <td class="cn">${c.n}</td><td>${c.ports}</td><td>${c.calc}</td><td class="${c.meas === "Not tested" ? "muted" : ""}">${c.meas}</td>
+    <td><span class="status-badge ${CORE_CLASS[c.st]}">${c.st}</span></td>
+    ${ctl ? `<td>${c.st === "Reserved" ? `<button class="btn small" data-core="${c.i}">Mark in service</button>` : c.st === "In service" ? `<button class="btn small" data-core="${c.i}">Set back</button>` : ""}</td>` : ""}</tr>`).join("");
+  const history = [...r.ev].sort((x, y) => y[0] - x[0]).map(e => `<li><div>${e[1]}</div>${e[2] ? `<div class="muted">${e[2]}</div>` : ""}<div class="when">${fmt(ago(e[0]))}</div></li>`).join("");
+
+  $("dBody").innerHTML = `
+    ${relEv && relEv[2] ? `<div class="quote"><b>${relEv[2]}</b><small>Planner remark</small></div>` : ""}
+    <dl class="kv">
+      <div class="wide"><dt>Route</dt><dd>${r.a} to ${r.b}</dd></div>
+      <div><dt>Cores</dt><dd>${r.nums.length}</dd></div><div><dt>Planned date</dt><dd>${fmtISO(r.planned)}</dd></div>
+      <div><dt>Planner</dt><dd>${r.planner}</dd></div><div><dt>Opportunity ID</dt><dd>${r.opp}</dd></div>
+      <div><dt>Requested on</dt><dd>${fmt(ago(reqAge(r)))}</dd></div>
+    </dl>
+    <section><div class="sec-head"><h3 class="sec-title">Cores</h3><button class="link-btn">View in Core inventory</button></div>
+      <div class="core-scroll"><table class="core-table"><thead><tr>${isRel ? "<th></th>" : ""}<th>Core</th><th>Ports</th><th>Calculated</th><th>Measured</th><th>Status</th>${ctl ? "<th></th>" : ""}</tr></thead><tbody>${rows}</tbody></table></div></section>
+    <section><div class="sec-head"><h3 class="sec-title">History</h3></div><ul class="timeline">${history}</ul></section>`;
+
+  const f = footerFor(r);
+  $("dFoot").innerHTML = (f.remark ? `<textarea id="remark" placeholder="${f.remark}"></textarea><div class="err-text" id="errText">Add a remark to reject this request.</div>` : "") +
+    (f.btns.length ? `<div class="row">${f.btns.map(([t, k, c, i]) => `<button class="btn ${c}" data-do="${k}" ${i ? `id="${i}"` : ""}>${t}</button>`).join("")}</div>` : "");
+  if (isRel) $("dBody").querySelectorAll(".core-table input").forEach(cb => cb.addEventListener("change", syncRelease));
+  $("drawer").classList.add("open"); $("overlay").classList.add("open"); $("drawer").setAttribute("aria-hidden", "false");
+  $("dBody").scrollTop = 0; document.querySelectorAll(".reservation-row").forEach(el => el.classList.toggle("active", Number(el.dataset.id) === id));
+}
+function syncRelease() {
+  const n = $("dBody").querySelectorAll(".core-table input:checked").length, b = $("relBtn");
+  b.textContent = n ? `Release ${n} core${n > 1 ? "s" : ""}` : "Release cores"; b.disabled = n === 0;
+}
+function closeDrawer(silent) { currentId = null; $("drawer").classList.remove("open"); $("overlay").classList.remove("open"); $("drawer").setAttribute("aria-hidden", "true"); if (!silent) render(); }
+function step(d) { const list = visible(), i = list.findIndex(x => x.id === currentId); if (list[i + d]) openDrawer(list[i + d].id); }
+
+/* ---- actions change the data, so the whole flow can be shown live ---- */
+let tt; function toast(t) { $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("show"), 2200); }
+const push = (r, text, remark) => r.ev.push(remark ? [0, text, remark] : [0, text]);
+function apply(kind, id) {
+  const r = byId(id); if (!r) return;
+  const actor = role === "admin" ? ME.admin : ME.planner;
+  const remark = $("remark") ? $("remark").value.trim() : "";
+  if (kind === "reject" && !remark) { $("remark").classList.add("err"); $("errText").classList.add("show"); $("remark").focus(); return; }
+  const prevIdx = visible().findIndex(x => x.id === id);
+  let msg = "";
+  if (kind === "approve") { r.status = "approved"; push(r, `Approved by ${actor}`, remark); msg = "approved"; }
+  else if (kind === "reject") { r.status = "rejected"; push(r, `Rejected by ${actor}`, remark); msg = "rejected"; }
+  else if (kind === "withdraw") { r.status = "withdrawn"; push(r, `Withdrawn by ${actor}`); msg = "withdrawn"; }
+  else if (kind === "request-release") { r.release = true; push(r, `Release requested by ${actor}`); msg = "release requested"; }
+  else if (kind === "keep") { r.stale = false; push(r, `Kept for 3 more months by ${actor}`); msg = "kept for 3 months"; }
+  else if (kind === "decline") { r.release = false; push(r, `Release declined by ${actor}`, remark); msg = "release declined"; }
+  else if (kind === "mark-all") { r.svc = r.svc.map(() => true); push(r, `All cores marked in service by ${actor}`); msg = "marked in service"; }
+  else if (kind === "set-back") { r.svc = r.svc.map(() => false); push(r, `Cores set back to Reserved by ${actor}`); msg = "set back to Reserved"; }
+  else if (kind === "release-all") { r.status = "ended"; r.release = false; push(r, `Released by ${actor}`); msg = "released"; }
+  else if (kind === "release") {
+    const picked = [...$("dBody").querySelectorAll(".core-table input:checked")].map(cb => Number(cb.dataset.i));
+    r.nums = r.nums.filter((_, i) => !picked.includes(i)); r.svc = r.svc.filter((_, i) => !picked.includes(i)); r.cores = r.nums.length; r.release = false;
+    push(r, `${picked.length} core${picked.length > 1 ? "s" : ""} released by ${actor}`, remark);
+    if (!r.nums.length) r.status = "ended"; msg = "released";
+  }
+  toast(`${r.srf} ${msg}`); render();
+  if (!$("drawer").classList.contains("open")) return;
+  const list = visible();
+  if (list.some(x => x.id === id)) openDrawer(id);
+  else { const nxt = list[Math.min(prevIdx, list.length - 1)]; nxt ? openDrawer(nxt.id) : closeDrawer(); }
+}
+
+$("chips").addEventListener("click", e => { const b = e.target.closest("[data-chip]"); if (b) { view.chip = b.dataset.chip; render(); } });
+$("q").addEventListener("input", e => { view.q = e.target.value; render(); });
+$("statusSel").addEventListener("change", e => { view.status = e.target.value; render(); });
+$("sortSel").addEventListener("change", e => { view.sort = e.target.value; render(); });
+$("plannerSel").addEventListener("change", e => { view.planner = e.target.value; render(); });
+$("reset").addEventListener("click", resetView); $("reset2").addEventListener("click", resetView);
+$("resetDemo").addEventListener("click", () => { $("toast").classList.remove("show"); load(); buildPlannerSelect(); closeDrawer(true); resetView(); });
+$("roleP").addEventListener("click", () => setRole("planner")); $("roleA").addEventListener("click", () => setRole("admin"));
+$("tabAll").addEventListener("click", () => { scope = "all"; setScopeTabs(); closeDrawer(true); resetView(); });
+$("tabMine").addEventListener("click", () => { scope = "mine"; setScopeTabs(); closeDrawer(true); resetView(); });
+$("nav").addEventListener("click", e => { if (e.target.id === "navBadge") { scope = "all"; setScopeTabs(); resetView(); view.chip = role === "admin" ? "needs" : "stale"; render(); } });
+$("rows").addEventListener("click", e => {
+  const row = e.target.closest(".reservation-row"); if (!row) return;
+  const id = Number(row.dataset.id);
+  if (e.target.closest("[data-instant]")) return apply("keep", id);
+  openDrawer(id);
+});
+$("overlay").addEventListener("click", () => closeDrawer());
+$("dClose").addEventListener("click", () => closeDrawer());
+$("prev").addEventListener("click", () => step(-1)); $("next").addEventListener("click", () => step(1));
+$("dFoot").addEventListener("click", e => { const b = e.target.closest("[data-do]"); if (b) apply(b.dataset.do, currentId); });
+$("dFoot").addEventListener("input", () => { if ($("remark")) { $("remark").classList.remove("err"); $("errText").classList.remove("show"); } });
+$("dBody").addEventListener("click", e => {
+  const b = e.target.closest("[data-core]"); if (!b) return;
+  const r = byId(currentId), i = Number(b.dataset.core); r.svc[i] = !r.svc[i];
+  push(r, `Core ${String(r.nums[i]).padStart(2,"0")} ${r.svc[i] ? "marked in service" : "set back to Reserved"} by ${ME.admin}`); render(); openDrawer(currentId);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeDrawer();
+  if (!$("drawer").classList.contains("open") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || role !== "admin") return;
+  if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1);
+});
+
+load(); buildPlannerSelect(); setRole("planner");
+</script>
+</body>
+</html>
