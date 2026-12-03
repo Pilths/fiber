@@ -23,13 +23,11 @@ export function StatusBadge({ reservation }: { reservation: Reservation }) {
 }
 
 const COLUMNS = ["SRF", "Customer", "Planner", "Route", "Cores", "Status", "Planned date", "Action"];
-// Fixed widths in px, Route takes the rest.
-const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "", "w-[64px]", "w-[140px]", "w-[120px]", "w-[190px]"];
-const ALIGN: Record<string, string> = {
-  SRF: "text-left", Customer: "text-left", Planner: "text-left", Route: "text-left", Cores: "px-2", Status: "px-2", Action: "text-left px-0",
-};
-// The first cell starts at the card's content edge (same x as the title), the last ends at the right edge.
-const EDGES = "first:pl-0 last:pr-0";
+// Fixed widths in px. Every column is centred; the Action header has no text but keeps its column.
+const WIDTHS = ["w-[160px]", "w-[170px]", "w-[120px]", "w-[364px]", "w-[80px]", "w-[140px]", "w-[120px]", "w-[190px]"];
+// Header band 44px, rows 48px, 12px headers, 13px body.
+const TABLE_CLASS = "tbl [&_thead_th]:h-11 [&_thead_th]:border-b-line [&_thead_th]:bg-raised [&_thead_th]:py-3 " +
+  "[&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-foreground [&_td]:h-12 [&_td]:text-[13px]";
 
 // The table every reservation list uses: one header, one set of column widths. Planner shows only when asked.
 export function ReservationTable({ showPlanner, children }: { showPlanner: boolean; children: React.ReactNode }) {
@@ -37,13 +35,15 @@ export function ReservationTable({ showPlanner, children }: { showPlanner: boole
     (column) => showPlanner || column.name !== "Planner",
   );
   return (
-    <table className="tbl">
+    <table className={TABLE_CLASS}>
       <caption className="sr-only">Reservations</caption>
       <colgroup>{shown.map((column) => <col key={column.name} className={column.width} />)}</colgroup>
       <thead>
         <tr>
           {shown.map((column) => (
-            <th key={column.name} scope="col" className={`${ALIGN[column.name] ?? ""} ${EDGES}`}>{column.name}</th>
+            <th key={column.name} scope="col">
+              {column.name === "Action" ? <span className="sr-only">Action</span> : column.name}
+            </th>
           ))}
         </tr>
       </thead>
@@ -52,7 +52,7 @@ export function ReservationTable({ showPlanner, children }: { showPlanner: boole
   );
 }
 
-// Text cells keep one line and show the full text on hover, so every row stays 40px.
+// Text cells keep one line and show the full text on hover, so every row stays 48px.
 function Clip({ text }: { text: string }) {
   return <span className="block truncate" title={text}>{text}</span>;
 }
@@ -91,19 +91,19 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
     <>
       <tr className="cursor-pointer hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
         data-testid="reservation" tabIndex={0} onClick={onOpen} onKeyDown={openOnKey}>
-        <td className={`text-left font-semibold ${EDGES}`}><Clip text={reservation.srf_id ?? "-"} /></td>
-        <td className="text-left"><Clip text={reservation.customer} /></td>
-        {showPlanner && <td className="text-left"><Clip text={reservation.planner} /></td>}
-        <td className="text-left">
-          <span className="flex gap-1" title={names.join(", ")}>
+        <td className="font-semibold"><Clip text={reservation.srf_id ?? "-"} /></td>
+        <td><Clip text={reservation.customer} /></td>
+        {showPlanner && <td><Clip text={reservation.planner} /></td>}
+        <td>
+          <span className="flex min-w-0 justify-center gap-1" title={names.join(", ")}>
             <span className="truncate">{route}</span>
             {names.length > 1 && <span className="shrink-0 text-muted-foreground">+{names.length - 1} more</span>}
           </span>
         </td>
-        <td className="num px-2">{cores}</td>
-        <td className="px-2"><StatusBadge reservation={reservation} /></td>
+        <td className="num">{cores}</td>
+        <td><StatusBadge reservation={reservation} /></td>
         <td className="num">{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</td>
-        <td className="px-0 text-left">
+        <td>
           <span className="inline-flex gap-2">
             {primary && !confirming && (
               <button type="button" className="btn btn-sm" disabled={action.busy} onClick={stop(press)}>
