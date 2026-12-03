@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { type Reservation, segmentNames, type Shown, shownStatus } from "@/components/reservations/reservation";
+import { type Reservation, reservationRoute, type Shown, shownStatus } from "@/components/reservations/reservation";
+import { hopText } from "@/lib/routeChain";
 
 export type Sort = "newest" | "oldest" | "planned";
 export type ChipKey = "all" | "needs" | "pending" | "stale";
@@ -21,7 +22,7 @@ function chipKeys(allPlanners: boolean): ChipKey[] {
 
 // The one filter: chip counts call it without the chip, the list calls it with the chip.
 function matches(reservation: Reservation, view: ListView, withChip: boolean): boolean {
-  const text = [reservation.srf_id, reservation.customer, reservation.planner, ...segmentNames(reservation)]
+  const text = [reservation.srf_id, reservation.customer, reservation.planner, ...reservationRoute(reservation).hops.map(hopText)]
     .join(" ").toLowerCase();
   const found = !view.q || text.includes(view.q.trim().toLowerCase());
   const status = !view.status || shownStatus(reservation) === view.status;

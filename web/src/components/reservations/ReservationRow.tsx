@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { hopText, routeEnds } from "@/lib/routeChain";
 import { formatDate } from "@/lib/format";
 import { errorCls } from "@/lib/status";
 import {
-  coreCount, rowAction, type Reservation, segmentNames, shownStatus, STATUS_CLASS, STATUS_LABEL, useReservationAction,
+  coreCount, rowAction, type Reservation, reservationRoute, shownStatus, STATUS_CLASS, STATUS_LABEL, useReservationAction,
 } from "@/components/reservations/reservation";
 
 // One label per reservation; the word carries the status, colour only backs it up.
@@ -53,8 +54,8 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
 }) {
   const action = useReservationAction(reservation.id, onChanged, (word) => notify(`${reservation.srf_id}: ${word}`));
   const [confirming, setConfirming] = useState(false);
-  const names = segmentNames(reservation);
-  const route = names[0]?.replace(" - ", " → ");
+  const path = reservationRoute(reservation);
+  const route = routeEnds(path);
   const cores = coreCount(reservation);
   const primary = rowAction(reservation);
   const stop = (then: () => void) => (event: React.MouseEvent) => {
@@ -84,9 +85,11 @@ export function ReservationRow({ reservation, showPlanner, onOpen, onChanged, no
         <td><Clip text={reservation.customer} /></td>
         {showPlanner && <td><Clip text={reservation.planner} /></td>}
         <td>
-          <span className="flex min-w-0 justify-center gap-1" title={names.join(", ")}>
+          <span className="flex min-w-0 justify-center gap-1" title={path.hops.map(hopText).join(", ")}>
             <span className="truncate">{route}</span>
-            {names.length > 1 && <span className="shrink-0 text-muted-foreground">+{names.length - 1} more</span>}
+            {path.hops.length > 1 && (
+              <span className="shrink-0 text-muted-foreground">{path.hops.length} segments</span>
+            )}
           </span>
         </td>
         <td className="num">{cores}</td>

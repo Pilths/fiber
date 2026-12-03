@@ -2,12 +2,14 @@ import { useState } from "react";
 import { DRAWER_CLASS } from "@/components/CoreDrawer";
 import { Dialog } from "@/components/upload-parts";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { hopText } from "@/lib/routeChain";
 import { db, errorCls, inputCls } from "@/lib/status";
 import { HistoryBody, useReservationEvents } from "@/components/reservations/ReservationHistory";
 import { ReleaseBox } from "@/components/reservations/ReleaseBox";
 import { StatusBadge } from "@/components/reservations/ReservationRow";
 import {
-  coreCount, coreStatus, groupCores, listedCores, type Reservation, segmentNames, shownStatus, useReservationAction,
+  coreCount, coreStatus, groupCores, listedCores, type Reservation, reservationRoute, shownStatus,
+  useReservationAction,
 } from "@/components/reservations/reservation";
 
 type Core = Reservation["cores"][number];
@@ -25,10 +27,12 @@ function Fact({ label, children, span }: { label: string; children: React.ReactN
   );
 }
 
-function CoreRow({ reservation, core, ticking, ticked, onTick }: {
-  reservation: Reservation; core: Core; ticking: boolean; ticked: boolean; onTick: () => void;
+function CoreRow({ reservation, core, flip, ticking, ticked, onTick }: {
+  reservation: Reservation; core: Core; flip: boolean; ticking: boolean; ticked: boolean; onTick: () => void;
 }) {
   const status = coreStatus(reservation, core);
+  // Ports read along the route: a segment that runs against the path shows its far end first.
+  const [near, far] = flip ? [core.port_b, core.port_a] : [core.port_a, core.port_b];
   return (
     <tr>
       {ticking && (
@@ -40,8 +44,8 @@ function CoreRow({ reservation, core, ticking, ticked, onTick }: {
       )}
       <td className="num">{core.number}</td>
       <td className="whitespace-nowrap text-xs text-muted-foreground">
-        <span className="block">{core.port_a ?? "-"}</span>
-        <span className="block">{core.port_b ?? "-"}</span>
+        <span className="block">{near ?? "-"}</span>
+        <span className="block">{far ?? "-"}</span>
       </td>
       <td className="num">{core.calculated_db == null ? "-" : db(core.calculated_db)}</td>
       <td className="num">{core.measured_db == null ? "Not tested" : db(core.measured_db)}</td>
@@ -158,9 +162,17 @@ function DrawerBody({ reservation, admin, events, error, onChanged, onClose, not
   }
 
   const listed = listedCores(reservation);
-  const groups = groupCores({ ...reservation, cores: listed });
+  const route = reservationRoute(reservation);
+  // One card per segment in route order; the card number is the number of the Route line.
+  const stored = new Map(groupCores({ ...reservation, cores: listed }));
+  const cards = route.hops.map((hop, index) => {
+    const forward = stored.get(`${hop.from} - ${hop.to}`);
+    const backward = stored.get(`${hop.to} - ${hop.from}`);
+    return { hop, number: index + 1, cores: forward ?? backward ?? [], flip: !forward && Boolean(backward) };
+  }).filter((card) => card.cores.length > 0);
   const first = listed[0] ?? reservation.cores[0];
-  const columns = ticking ? 6 : 5;
+  // "Release requested" is the longest core pill: give Status room for it, the loss columns wrap their headers.
+  const wideStatus = listed.some((core) => coreStatus(reservation, core).label === "Release requested");
   // Footer only when there is something to do (a button, an open form or a message).
   const hasFooter = Boolean(left || right || remarkLabel !== "" || requesting || missing || action.message);
   return (
@@ -180,7 +192,12 @@ function DrawerBody({ reservation, admin, events, error, onChanged, onClose, not
           <Fact label="Opportunity ID" span={3}>{reservation.opportunity_id ?? "-"}</Fact>
           <Fact label="Planner" span={3}>{reservation.planner}</Fact>
           <Fact label="Route" span={6}>
-            {segmentNames(reservation).map((name) => <span key={name} className="block">{name.replace(" - ", " → ")}</span>)}
+            {route.hops.map((hop, index) => (
+              <span key={hopText(hop)} className="block">
+                {route.hops.length > 1 && <span className="mr-3 text-muted-foreground">{index + 1}</span>}
+                {hopText(hop)}
+              </span>
+            ))}
           </Fact>
           <Fact label="Cores" span={2}>{coreCount(reservation)}</Fact>
           <Fact label="Planned date" span={2}>{reservation.planned_date ? formatDate(reservation.planned_date) : "-"}</Fact>
@@ -191,33 +208,39 @@ function DrawerBody({ reservation, admin, events, error, onChanged, onClose, not
           {listed.length === 0 && reservation.status === "ended" && (
             <p className="mt-2 text-muted-foreground">All cores released.</p>
           )}
-          {listed.length > 0 && (
-            <div className="tbox mt-3">
-            <table className="tbl [&_td]:h-11 [&_td]:px-2 [&_td]:py-2 [&_td]:text-[13px] [&_th]:px-2">
-              <colgroup>
-                {ticking && <col className="w-10" />}
-                <col className="w-12" /><col /><col className="w-[104px]" /><col className="w-[104px]" />
-                <col className="w-[100px]" />
-              </colgroup>
-              <thead>
-                <tr>
-                  {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
-                  <th scope="col">Core</th><th scope="col">Ports</th>
-                  <th scope="col">Calculated loss</th><th scope="col">Measured loss</th><th scope="col">Status</th>
-                </tr>
-              </thead>
-              {groups.map(([segment, cores]) => (
-                <tbody key={segment}>
-                  {groups.length > 1 && (
-                    <tr><td colSpan={columns} className="text-left font-normal text-muted-foreground">{segment}</td></tr>
+          {cards.length > 0 && (
+            <div className="mt-3 space-y-4">
+              {cards.map((card) => (
+                <div key={card.number} className="tbox">
+                  {route.hops.length > 1 && (
+                    <div className="border-b border-border bg-raised px-3 py-2 text-xs font-semibold">
+                      Segment {card.number} · {hopText(card.hop)}
+                    </div>
                   )}
-                  {cores.map((core) => (
-                    <CoreRow key={core.core_id} reservation={reservation} core={core} ticking={ticking}
-                      ticked={ticks.has(core.core_id)} onTick={() => tick(core.core_id)} />
-                  ))}
-                </tbody>
+                  <table className={`tbl [&_td]:h-11 [&_td]:py-2 [&_td]:text-[13px] [&_th]:whitespace-normal ${
+                    wideStatus ? "[&_td]:px-1 [&_th]:px-1" : "[&_td]:px-2 [&_th]:px-2"}`}>
+                    <colgroup>
+                      {ticking && <col className={wideStatus ? "w-9" : "w-10"} />}
+                      <col className={wideStatus ? "w-10" : "w-12"} /><col />
+                      <col className={wideStatus ? "w-[72px]" : "w-[104px]"} /><col className={wideStatus ? "w-[72px]" : "w-[104px]"} />
+                      <col className={wideStatus ? "w-[140px]" : "w-[100px]"} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        {ticking && <th scope="col"><span className="sr-only">Release</span></th>}
+                        <th scope="col">Core</th><th scope="col">Ports</th>
+                        <th scope="col">Calculated loss</th><th scope="col">Measured loss</th><th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {card.cores.map((core) => (
+                        <CoreRow key={core.core_id} reservation={reservation} core={core} flip={card.flip}
+                          ticking={ticking} ticked={ticks.has(core.core_id)} onTick={() => tick(core.core_id)} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ))}
-            </table>
             </div>
           )}
           {reservation.remaining_unassigned > 0 && (

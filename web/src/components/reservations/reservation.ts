@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { errorText, resAction, type Action } from "@/api/client";
 import type { components } from "@/api/schema";
+import { orderRoute } from "@/lib/routeChain";
 import { EVENT_WORD } from "@/lib/status";
 
 export type Reservation = components["schemas"]["ReservationOut"];
@@ -102,6 +103,15 @@ export function segmentNames(reservation: Reservation): string[] {
   return names;
 }
 
+// The one route of a reservation: its segments in path order, each read along the path (see routeChain.ts).
+export function reservationRoute(reservation: Reservation) {
+  const links = segmentNames(reservation).map((name) => {
+    const [from, to] = name.split(" - ");
+    return { from, to };
+  });
+  return orderRoute(links);
+}
+
 // Label of the last event's remarks: "Rejected: ...", "Declined: ...", else "Remarks: ...".
 export function lastRemarksLabel(reservation: Reservation) {
   if (reservation.last_event === "rejected") {
@@ -132,13 +142,24 @@ const ACTION_WORD: Record<Action, string> = {
   "undo-in-service": "Set back to Reserved",
 };
 
-// One core's state word and pill class on a reservation.
+// One core's state word and pill class: it follows the reservation (Rejected, Withdrawn), a released core says
+// Released, and in a release request the cores the planner asked to free say Release requested.
 export function coreStatus(reservation: Reservation, core: Reservation["cores"][number]): { label: string; cls: string } {
+  const quiet = "border-border text-muted-foreground";
   if (reservation.status === "pending") {
     return { label: "Requested", cls: "st-req" };
   }
+  if (reservation.status === "rejected") {
+    return { label: "Rejected", cls: "h-red" };
+  }
+  if (reservation.status === "withdrawn") {
+    return { label: "Withdrawn", cls: quiet };
+  }
   if (!core.held) {
-    return { label: reservation.status === "ended" ? "Released" : "Not held", cls: "border-border text-muted-foreground" };
+    return { label: "Released", cls: quiet };
+  }
+  if (reservation.awaiting === "release" && reservation.release_requested_cores.includes(core.core_id)) {
+    return { label: "Release requested", cls: "h-blue" };
   }
   return core.in_service ? { label: "In service", cls: "st-use" } : { label: "Reserved", cls: "st-res" };
 }
