@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.auth.users import log_user_edit
 from app.db import engine
 from app.environment import require_development
 from app.loss.service import calculated_loss_db
@@ -102,17 +103,26 @@ RENAME_CUSTOMER = """
 UPDATE customers SET name = :new WHERE name = :old AND NOT EXISTS (SELECT 1 FROM customers WHERE name = :new)
 """
 # reservations left behind by e2e runs (SRF-E2E..., "E2E Customer ..." uploads, old dashboard requests made before
-# SRF ID was required: no SRF, not imported) and by rehearsals of docs/handover-workflow.md (SRF-HANDOVER...)
+# SRF ID was required: no SRF, not imported), by rehearsals of docs/handover-workflow.md (SRF-HANDOVER...) and the
+# pending requests of the older dev seeds (SRF-DASH-..., SRF-DEV-002), which would crowd the Needs approval badge
 TEST_LEFTOVER_IDS = """
 SELECT r.id FROM reservations r JOIN customers c ON c.id = r.customer_id
+JOIN reservation_state_v s ON s.reservation_id = r.id
 WHERE r.srf_id LIKE 'SRF-E2E%' OR r.srf_id LIKE 'SRF-HANDOVER%' OR c.name LIKE 'E2E Customer%'
    OR (r.srf_id IS NULL AND NOT r.imported)
+   OR (s.status = 'pending' AND (r.srf_id LIKE 'SRF-DASH-%' OR r.srf_id = 'SRF-DEV-002'))
 """
 DELETE_UNUSED_TEST_CUSTOMERS = """
 DELETE FROM customers c WHERE c.name LIKE 'E2E Customer%'
   AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.customer_id = c.id)
   AND NOT EXISTS (SELECT 1 FROM reservation_events e WHERE e.customer_id = c.id)
 """
+
+# e2e accounts (usernames e2e + digits) made by the UI tests; users are deactivated, never deleted
+ACTIVE_E2E_USERS = "SELECT id FROM users WHERE username ~ '^e2e[0-9]+$' AND active"
+DEACTIVATE_USERS = "UPDATE users SET active = false WHERE id = ANY(CAST(:ids AS bigint[]))"
+DELETE_USER_SESSIONS = "DELETE FROM sessions WHERE user_id = ANY(CAST(:ids AS bigint[]))"
+FIRST_ADMIN = "SELECT id FROM users WHERE username = 'admin1'"
 
 # removal
 DEMO_IDS = "SELECT id FROM reservations WHERE srf_id LIKE :prefix"
@@ -274,8 +284,22 @@ def remove_test_leftovers() -> None:
         customers = db.execute(text(DELETE_UNUSED_TEST_CUSTOMERS)).rowcount
         for old, new in OLD_CUSTOMER_NAMES.items():
             db.execute(text(RENAME_CUSTOMER), {"old": old, "new": new})
+        users = deactivate_test_users(db)
         db.commit()
-    print(f"removed {len(ids)} e2e leftover reservations and {customers} e2e customers")
+    print(f"removed {len(ids)} e2e leftover reservations and {customers} e2e customers; deactivated {users} e2e users")
+
+
+def deactivate_test_users(db: Session) -> int:
+    """Deactivate the e2e accounts, with a history row each (as an admin does it); the real accounts are not touched."""
+    user_ids = list(db.execute(text(ACTIVE_E2E_USERS)).scalars())
+    if not user_ids:
+        return 0
+    admin_id = db.execute(text(FIRST_ADMIN)).scalar_one()
+    db.execute(text(DEACTIVATE_USERS), {"ids": user_ids})
+    db.execute(text(DELETE_USER_SESSIONS), {"ids": user_ids})
+    for user_id in user_ids:
+        log_user_edit(db, user_id, admin_id, "active", "true", "false", "dev reset: e2e test account")
+    return len(user_ids)
 
 
 def remove_reservations(db: Session, ids: list[int]) -> None:

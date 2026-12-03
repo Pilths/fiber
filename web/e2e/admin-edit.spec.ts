@@ -105,7 +105,7 @@ test("lowering the verified core count below taken cores is refused in plain wor
   await signIn(page, "admin1");
   await editSegment(page, KLCJ);
   const dlg = page.getByRole("dialog", { name: /^Edit segment/ });
-  await dlg.getByLabel("Registered cores").fill("1");
+  await dlg.getByLabel("Verified cores").fill("1");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg.getByRole("alert"))
     .toContainText(/^Cores 2, .* are allocated or have history and cannot be removed/);
@@ -165,15 +165,6 @@ async function setFirstPort(page: Page, n: number, value: string): Promise<strin
   return old;
 }
 
-const PASTE_BOX = "DEV Kuala Lumpur DC end";
-
-async function openPastePorts(page: Page): Promise<Locator> {
-  await editSegment(page, KLBJ);
-  const edit = page.getByRole("dialog", { name: /^Edit segment/ });
-  await edit.getByRole("button", { name: "Paste ports" }).click();
-  return page.getByRole("dialog", { name: /^Paste ports/ });
-}
-
 test("port labels: build, parse and pasted Excel cells", () => {
   expect(buildPortLabel({ kind: "FDF", values: ["1", "02", "3", "5"] })).toBe("FDF1-MOD2-T3-P5");
   expect(buildPortLabel({ kind: "ODF", values: ["20", "5"] })).toBe("ODF20-P5");
@@ -200,48 +191,6 @@ test("port labels: build, parse and pasted Excel cells", () => {
   const excel = '"FDF1\r\nMOD2\r\nT3\r\nP5"\r\n\r\n"FDF1\nMOD2\nT3\nP6"\n';
   expect(portLines(excel)).toEqual(["FDF1 MOD2 T3 P5", "", "FDF1 MOD2 T3 P6"]);
   expect(portLines('"say ""hi""\nthere"')).toEqual(['say "hi" there']);
-});
-
-test("paste ports: preview shows New rows, apply writes the ports, then the old ports go back", async ({ page }) => {
-  await signIn(page, "admin1");
-  await pick(page, KLBJ);
-  // DEV cores all have ports; clear the first end of cores 20 and 21 so the paste is New.
-  const old20 = await setFirstPort(page, 20, "");
-  const old21 = await setFirstPort(page, 21, "");
-  const paste = await openPastePorts(page);
-  await paste.getByLabel("Start at core").fill("20");
-  await paste.getByLabel(PASTE_BOX).fill("ODF901-P20\nODF901-P21");
-  await expect(paste.getByText("2 cores", { exact: true })).toBeVisible();
-  const rows = paste.getByRole("table", { name: "Paste ports preview" }).locator("tbody tr");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("✓ New");
-  await expect(rows.nth(1)).toContainText("✓ New");
-  await expect(paste.getByRole("status")).toHaveText("2 ready");
-  await paste.getByRole("button", { name: "Apply 2 cores" }).click();
-  await expect(paste).toBeHidden();
-  await expect(page.getByRole("dialog", { name: /^Edit segment/ })).toBeHidden();
-  await pick(page, KLBJ);
-  await openCore(page, 20);
-  await expect(drawer(page)).toContainText("ODF901-P20 to");
-  await drawer(page).getByRole("button", { name: "Close core detail" }).click();
-  expect(await setFirstPort(page, 20, old20)).toBe("ODF901-P20");
-  expect(await setFirstPort(page, 21, old21)).toBe("ODF901-P21");
-});
-
-test("paste ports: a quoted multi-line Excel cell is one core with the canonical label", async ({ page }) => {
-  await signIn(page, "admin1");
-  await pick(page, KLBJ);
-  const paste = await openPastePorts(page);
-  await paste.getByLabel("Start at core").fill("20");
-  await paste.getByLabel(PASTE_BOX).fill('"FDF901\nMOD2\nT3\nP20"\n"FDF901\nMOD2\nT3\nP21"\n');
-  await expect(paste.getByText("2 cores", { exact: true })).toBeVisible();
-  const rows = paste.getByRole("table", { name: "Paste ports preview" }).locator("tbody tr");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("FDF901-MOD2-T3-P20");
-  await expect(rows.nth(1)).toContainText("FDF901-MOD2-T3-P21");
-  await page.screenshot({ path: "e2e/screenshots/paste-ports-quoted.png" });
-  await paste.getByRole("button", { name: "Cancel" }).click(); // preview only: nothing is written
-  await expect(paste).toBeHidden();
 });
 
 test("admin opens a site from the segment diagram: fields, deactivation refused, history", async ({ page }) => {

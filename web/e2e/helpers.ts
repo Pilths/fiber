@@ -118,6 +118,7 @@ export async function editSegment(page: Page, name: RegExp | string) {
   expect(full, `segment ${name}`).toBeTruthy();
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Upload", exact: true }).click();
   await page.getByRole("tab", { name: "Segments" }).click();
-  await page.getByLabel("Search segments").fill(full!);
-  await page.getByRole("button", { name: `Edit segment ${full}`, exact: true }).click();
+  const listed = full!.replace(" - ", "-"); // the Segments list writes the name as A-B
+  await page.getByLabel("Search segments").fill(listed);
+  await page.getByRole("button", { name: `Edit segment ${listed}`, exact: true }).click();
 }
