@@ -301,40 +301,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/approvals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Approvals */
-        get: operations["approvals_api_approvals_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/needs-review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Needs Review */
-        get: operations["needs_review_api_needs_review_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/bell": {
         parameters: {
             query?: never;
@@ -556,23 +522,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/loss/segments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Segments */
-        get: operations["segments_api_loss_segments_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/loss/segments/{segment_id}": {
         parameters: {
             query?: never;
@@ -582,40 +531,6 @@ export interface paths {
         };
         /** Segment */
         get: operations["segment_api_loss_segments__segment_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/loss/coverage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Coverage */
-        get: operations["coverage_api_loss_coverage_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/loss/route": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Route */
-        get: operations["route_api_loss_route_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -848,63 +763,6 @@ export interface paths {
         patch: operations["patch_group_api_admin_kmz_groups__group_id__patch"];
         trace?: never;
     };
-    "/api/admin/kmz/segments/{segment_id}/routes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Segment Routes
-         * @description The segment's visible route lines. Remove and Undo are PATCH /groups/{id} with hidden true / false.
-         */
-        get: operations["segment_routes_api_admin_kmz_segments__segment_id__routes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/kmz/uploads/{upload_id}/segments/{segment_id}/lines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Segment Line Statuses
-         * @description Each staged line against this segment's stored routes. Saves nothing.
-         */
-        get: operations["segment_line_statuses_api_admin_kmz_uploads__upload_id__segments__segment_id__lines_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/kmz/groups/{group_id}/kmz": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Group Kmz */
-        get: operations["group_kmz_api_admin_kmz_groups__group_id__kmz_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/uploads": {
         parameters: {
             query?: never;
@@ -916,23 +774,6 @@ export interface paths {
         put?: never;
         /** Upload */
         post: operations["upload_api_admin_uploads_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/uploads/{upload_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Preview */
-        get: operations["preview_api_admin_uploads__upload_id__get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1001,23 +842,6 @@ export interface paths {
         put?: never;
         /** Close */
         post: operations["close_api_admin_reservation_import_close_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get History */
-        get: operations["get_history_api_admin_history_get"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1234,28 +1058,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/routes/pick": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Pick
-         * @description The cores a route reservation would take: the first free cores on each segment.
-         *
-         *     The UI sends them to POST /api/reservations.
-         */
-        get: operations["pick_api_routes_pick_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/map/segments": {
         parameters: {
             query?: never;
@@ -1282,23 +1084,6 @@ export interface paths {
         };
         /** Sites */
         get: operations["sites_api_map_sites_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/map/kmz-elements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Kmz Elements */
-        get: operations["kmz_elements_api_map_kmz_elements_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1722,26 +1507,6 @@ export interface components {
             planned_date?: string | null;
             /** Cores */
             cores?: number[] | null;
-        };
-        /** Count */
-        Count: {
-            /** Measured */
-            measured: number;
-            /** Total */
-            total: number;
-        };
-        /** Coverage */
-        Coverage: {
-            /** Measured */
-            measured: number;
-            /** Total */
-            total: number;
-            /** By Region */
-            by_region: {
-                [key: string]: components["schemas"]["Count"];
-            };
-            /** Routes */
-            routes: components["schemas"]["RouteCount"][];
         };
         /** Created */
         Created: {
@@ -2218,17 +1983,6 @@ export interface components {
             /** Core Number */
             core_number?: number | null;
         };
-        /** NeedsReviewItem */
-        NeedsReviewItem: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "stale" | "release_requested" | "fiber_cut";
-            /** Detail */
-            detail: string;
-            reservation: components["schemas"]["ReservationOut"];
-        };
         /** OverrideIn */
         OverrideIn: {
             /**
@@ -2264,36 +2018,6 @@ export interface components {
             verified_cores?: number | null;
             /** Total Cores */
             total_cores?: number | null;
-        };
-        /** PreviewOut */
-        PreviewOut: {
-            /** Upload Id */
-            upload_id: number;
-            /** Filename */
-            filename: string;
-            /** Status */
-            status: string;
-            /** Counts */
-            counts: {
-                [key: string]: number;
-            };
-            /** Warnings */
-            warnings: components["schemas"]["WarningOut"][];
-            /** Switch Closed */
-            switch_closed: boolean;
-            /** Ignored Sheets */
-            ignored_sheets: string[];
-            /** Applied */
-            applied: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /** Confirmed At */
-            confirmed_at: string | null;
         };
         /** ReleaseRequestBody */
         ReleaseRequestBody: {
@@ -2422,28 +2146,6 @@ export interface components {
             used_cores: number;
             /** Segments */
             segments: components["schemas"]["SegmentUsage"][];
-        };
-        /** RouteCount */
-        RouteCount: {
-            /** Measured */
-            measured: number;
-            /** Total */
-            total: number;
-            /** Route Id */
-            route_id: number;
-            /** Name */
-            name: string;
-        };
-        /** RouteLoss */
-        RouteLoss: {
-            /** Segments */
-            segments: components["schemas"]["SegmentLoss"][];
-            /** Total Calculated Db */
-            total_calculated_db: number | null;
-            /** Total Measured Db */
-            total_measured_db: number | null;
-            /** Level */
-            level: ("green" | "amber" | "red" | "off_scale") | null;
         };
         /** RowItem */
         RowItem: {
@@ -2624,13 +2326,6 @@ export interface components {
             /** History */
             history: components["schemas"]["HistoryRow"][];
         };
-        /** SegmentLineStatusOut */
-        SegmentLineStatusOut: {
-            /** Lines */
-            lines: components["schemas"]["StagedLineStatus"][];
-            /** Stored */
-            stored: number[][][];
-        };
         /** SegmentListRow */
         SegmentListRow: {
             /** Id */
@@ -2657,52 +2352,6 @@ export interface components {
             cable_size: number;
             /** Kmz Route Count */
             kmz_route_count: number;
-        };
-        /** SegmentLoss */
-        SegmentLoss: {
-            /** Segment Id */
-            segment_id: number;
-            /** Segment Name */
-            segment_name: string;
-            /** Region */
-            region: string | null;
-            /** Route Type */
-            route_type: string | null;
-            /** Distance Km */
-            distance_km: string | null;
-            /** Calculated Db */
-            calculated_db: number | null;
-            /** Measured Db */
-            measured_db: number | null;
-            /** Difference Db */
-            difference_db: number | null;
-            /** Deviation Pct */
-            deviation_pct: number | null;
-            /** Level */
-            level: ("green" | "amber" | "red" | "off_scale") | null;
-            /** Last Test Date */
-            last_test_date: string | null;
-            /** Test Method */
-            test_method: string | null;
-            /** Field Team */
-            field_team: string | null;
-            /** Worst Core Number */
-            worst_core_number?: number | null;
-            /**
-             * Measured Cores
-             * @default 0
-             */
-            measured_cores: number;
-            /**
-             * Total Cores
-             * @default 0
-             */
-            total_cores: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "measured" | "calculated_only" | "no_distance";
         };
         /** SegmentLossDetail */
         SegmentLossDetail: {
@@ -2753,24 +2402,6 @@ export interface components {
             history: components["schemas"]["MeasurementOut"][];
             /** Cores */
             cores: components["schemas"]["CoreLoss"][];
-        };
-        /** SegmentRouteOut */
-        SegmentRouteOut: {
-            /** Id */
-            id: number;
-            /** Folder */
-            folder: string;
-            /** Name */
-            name: string;
-            /** Distance Km */
-            distance_km: number;
-            /** File */
-            file: string;
-            /**
-             * Uploaded
-             * Format: date
-             */
-            uploaded: string;
         };
         /** SegmentSummary */
         SegmentSummary: {
@@ -2951,18 +2582,6 @@ export interface components {
             row_number: number | null;
             /** Reason */
             reason: string | null;
-        };
-        /** StagedLineStatus */
-        StagedLineStatus: {
-            /** Key */
-            key: string;
-            /** Distance Km */
-            distance_km: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "same" | "replaces route" | "new";
         };
         /** StagedOut */
         StagedOut: {
@@ -4028,72 +3647,6 @@ export interface operations {
             };
         };
     };
-    approvals_api_approvals_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReservationOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    needs_review_api_needs_review_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NeedsReviewItem"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     bell_api_bell_get: {
         parameters: {
             query?: never;
@@ -4579,43 +4132,6 @@ export interface operations {
             };
         };
     };
-    segments_api_loss_segments_get: {
-        parameters: {
-            query?: {
-                segment_id?: number | null;
-                region?: string | null;
-                route_type?: string | null;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SegmentLoss"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     segment_api_loss_segments__segment_id__get: {
         parameters: {
             query?: never;
@@ -4638,75 +4154,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SegmentLossDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    coverage_api_loss_coverage_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Coverage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    route_api_loss_route_get: {
-        parameters: {
-            query: {
-                /** @description Comma-separated segment ids, in route order */
-                segment_ids: string;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RouteLoss"];
                 };
             };
             /** @description Validation Error */
@@ -5201,110 +4648,6 @@ export interface operations {
             };
         };
     };
-    segment_routes_api_admin_kmz_segments__segment_id__routes_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                segment_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SegmentRouteOut"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    segment_line_statuses_api_admin_kmz_uploads__upload_id__segments__segment_id__lines_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                upload_id: number;
-                segment_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SegmentLineStatusOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    group_kmz_api_admin_kmz_groups__group_id__kmz_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                group_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     upload_api_admin_uploads_post: {
         parameters: {
             query?: never;
@@ -5329,41 +4672,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StagedOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    preview_api_admin_uploads__upload_id__get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                upload_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PreviewOut"];
                 };
             };
             /** @description Validation Error */
@@ -5512,42 +4820,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportStateOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_history_api_admin_history_get: {
-        parameters: {
-            query: {
-                entity: "core" | "segment" | "site" | "kmz_group";
-                id: number;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HistoryRow"][];
                 };
             };
             /** @description Validation Error */
@@ -6109,44 +5381,6 @@ export interface operations {
             };
         };
     };
-    pick_api_routes_pick_get: {
-        parameters: {
-            query: {
-                segment_ids: number[];
-                cores_needed: number;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     segments_api_map_segments_get: {
         parameters: {
             query?: never;
@@ -6183,41 +5417,6 @@ export interface operations {
         };
     };
     sites_api_map_sites_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    kmz_elements_api_map_kmz_elements_get: {
         parameters: {
             query?: never;
             header?: {

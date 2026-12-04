@@ -61,7 +61,6 @@ def test_checks():
     assert checks.split_nodes("AABB-BBCC") == ("AABB", "BBCC", False)
     assert checks.split_nodes("aabb-bbcc (Additional CORE)") == ("aabb", "bbcc", True)
     assert checks.split_nodes("AABB") is None and checks.split_nodes(None) is None
-    assert checks.duplicate_names(["a", "b", "a"]) == {"a"}
     assert checks.check_known_sites(["A", "B"], {"A"}) and not checks.check_known_sites(["A"], None)
 
 

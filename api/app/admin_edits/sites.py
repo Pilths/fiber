@@ -37,7 +37,7 @@ WHERE id = :site_id
 SITE_IN_SEGMENT_SQL = "SELECT 1 FROM segments WHERE site_a_id = :site_id OR site_b_id = :site_id LIMIT 1"
 SET_SITE_ACTIVE_SQL = "UPDATE sites SET active = :active WHERE id = :site_id"
 SITE_FOR_UPDATE_SQL = SITE_SQL + " FOR UPDATE"
-SITE_KINDS = ("site", "building", "data_center", "toc")
+SITE_KINDS = ("site", "data_center", "toc")
 SET_SITE_KIND_SQL = "UPDATE sites SET kind = :kind WHERE id = :site_id"
 SET_SITE_TEXT_SQL = {column: f"UPDATE sites SET {column} = :value WHERE id = :site_id" for column in ("state", "city")}
 SITE_LIST_SQL = """

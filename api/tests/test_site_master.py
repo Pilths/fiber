@@ -412,10 +412,10 @@ def test_dashboard_edited_kind_is_protected(client, admin, db):
 
 def test_sheet_without_type_column_leaves_kinds_alone(client, admin, db):
     seed_sites(db, ["AAAA"], kind="toc")
-    seed_sites(db, ["BBBB"], kind="building")
+    seed_sites(db, ["BBBB"], kind="data_center")
     uid = post(client, workbook([site("AAAA"), site("BBBB"), site("NEWW")], None)).json()["upload_id"]
     apply(client, uid)
-    assert [kind_of(db, n) for n in ("AAAA", "BBBB", "NEWW")] == ["toc", "building", "site"]
+    assert [kind_of(db, n) for n in ("AAAA", "BBBB", "NEWW")] == ["toc", "data_center", "site"]
 
 
 PLACE_HEAD = ["SITE_NAME", "LATITUDE_IN_DECIMAL", "LONGITUDE_IN_DECIMAL", "Type", "State", "City"]

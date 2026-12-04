@@ -4,7 +4,7 @@ import test_reservation_upload as tru
 import test_site_master as tsm
 from sqlalchemy import text
 from test_auth import mkuser
-from test_reservations import H, act, book, build, one
+from test_reservations import H, act, book, build, one, review_items
 from test_reservations import count_only as tru_count_only
 
 
@@ -189,7 +189,7 @@ def test_planner_gets_403_on_every_admin_edit_endpoint(client, w, db):
         (f"sites/{a}", {"name": "Z", "remarks": "x"}),
     ]:
         assert post(client, path, user="planner1", **body).status_code == 403
-    for path in ("history?entity=core&id=1", f"segments/{w['s1']}", f"sites/{a}", "sites?q=A"):
+    for path in (f"segments/{w['s1']}", f"sites/{a}", "sites?q=A"):
         assert client.get(f"/api/admin/{path}", headers=H("planner1")).status_code == 403
     assert db.execute(text("SELECT count(*) FROM data_edits")).scalar_one() == 0
 
@@ -198,11 +198,10 @@ def test_history_endpoint_newest_first_with_user_and_remarks(client, w, db):
     s = w["s1"]
     for i, (f, v) in enumerate([("cable_size", 96), ("cable_size", 48)]):
         post(client, f"segments/{s}", **{f: v}, remarks=f"edit {i}")
-    rows = client.get("/api/admin/history", params={"entity": "segment", "id": s}, headers=H("admin1")).json()
+    rows = client.get(f"/api/admin/segments/{s}", headers=H("admin1")).json()["history"]
     assert [r["remarks"] for r in rows] == ["edit 1", "edit 0"]  # same time: newest id first
     assert rows[0]["field"] == "cable_size" and (rows[0]["old_value"], rows[0]["new_value"]) == ("96", "48")
     assert rows[0]["user"] == "admin1" and rows[0]["user_id"] == w["admin1"] and rows[0]["at"]
-    assert client.get("/api/admin/history", params={"entity": "bogus", "id": s}, headers=H("admin1")).status_code == 422
 
 
 # ---------- reservation and core history (TASK-077, TEST-021) ----------
@@ -500,16 +499,16 @@ def test_fiber_cut_needs_review_and_existing_actions_not_blocked(client, w, db):
     rid = approved(client, w, [w["c1"][1], w["c2"][1]])
     pending = book(client, w, [w["c1"][2]]).json()["id"]
     counted = tru_count_only(db, w, 1)
-    assert client.get("/api/needs-review", headers=H("planner1")).json() == []
+    assert review_items(db, w) == []
     cut(client, w["s2"])
-    items = client.get("/api/needs-review", headers=H("planner1")).json()
-    assert sorted((i["kind"], i["reservation"]["id"], i["detail"]) for i in items) == [
+    items = review_items(db, w)
+    assert sorted((i.kind, i.reservation.id, i.detail) for i in items) == [
         ("fiber_cut", rid, "Fiber cut: B - C"),
         ("fiber_cut", counted, "Fiber cut: B - C"),
     ]
     assert act(client, pending, "approve").status_code == 200  # approve, release not blocked
     assert act(client, rid, "release", cores=[w["c2"][1]]).status_code == 200
-    assert [i["reservation"]["id"] for i in client.get("/api/needs-review", headers=H("planner1")).json()] == [counted]
+    assert [i.reservation.id for i in review_items(db, w)] == [counted]
 
 
 

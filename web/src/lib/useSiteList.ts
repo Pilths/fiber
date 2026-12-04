@@ -5,8 +5,8 @@ import { LIST_PAGE_SIZE } from "@/components/ListPager";
 
 export type SiteRow = components["schemas"]["SiteListRow"];
 
-export const SITE_KINDS = [["site", "Site"], ["building", "Building"], ["data_center", "DC"], ["toc", "TOC"]] as const;
-export const KIND_LABEL: Record<string, string> = { site: "Site", building: "Building", data_center: "DC", toc: "TOC" };
+export const SITE_KINDS = [["site", "Site"], ["data_center", "DC"], ["toc", "TOC"]] as const;
+export const KIND_LABEL: Record<string, string> = { site: "Site", data_center: "DC", toc: "TOC" };
 
 // All sites once, filtered and paged here (a few hundred rows at most).
 export function useSiteList() {

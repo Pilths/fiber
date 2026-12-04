@@ -10,8 +10,7 @@ export const STATUS: Record<CoreStatus, { icon: IconName; cls: string; tone: str
   Reserved: { icon: "rs", cls: "core-reserved", tone: "text-[var(--s-res-ink)]" },
   "In use": { icon: "iu", cls: "core-inuse", tone: "text-use" },
 };
-// Display order of the four statuses and the label for a segment with no region.
-export const STATUSES: CoreStatus[] = ["Available", "Requested", "Reserved", "In use"];
+// The label for a segment with no region.
 export const NO_REGION = "No region";
 
 // The API and the data keep "Available" and "In use"; the screens say "Free" and "In service".

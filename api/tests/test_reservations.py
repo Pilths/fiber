@@ -4,6 +4,7 @@ from threading import Barrier
 
 import pytest
 from app.db import get_db
+from app.reservations import service
 from app.main import app
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -184,8 +185,8 @@ def test_002_approve_then_reject_with_remarks(client, w, db):
 def test_approvals_are_admin_only_oldest_first(client, w, db):
     first = book(client, w, [w["c1"][1]]).json()["id"]
     second = book(client, w, [w["c1"][2]], user="planner2").json()["id"]
-    assert client.get("/api/approvals", headers=H("planner1")).status_code == 403
-    assert [r["id"] for r in client.get("/api/approvals", headers=H("admin1")).json()] == [first, second]
+    with Session(bind=db) as session:
+        assert [r.id for r in service.approvals(session, viewer(w, "admin1"))] == [first, second]
     bell = client.get("/api/bell", headers=H("admin1")).json()
     assert bell == {"approvals": 2, "needs_review": 0, "total": 2}
     assert client.get("/api/bell", headers=H("planner1")).json()["approvals"] == 0
@@ -215,8 +216,9 @@ def test_004_partial_release_of_route_reservation(client, w, db):
     assert act(client, rid, "request-release", user="planner1", cores=[w["c1"][5]]).status_code == 422  # not its core
     r = act(client, rid, "request-release", user="planner1", cores=s1c).json()
     assert r["awaiting"] == "release" and sorted(r["release_requested_cores"]) == sorted(s1c)
-    assert [i["kind"] for i in client.get("/api/needs-review", headers=H("planner1")).json()] == ["release_requested"]
-    assert {x["id"] for x in client.get("/api/approvals", headers=H("admin1")).json()} == {rid}
+    assert [i.kind for i in review_items(db, w)] == ["release_requested"]
+    with Session(bind=db) as session:
+        assert {x.id for x in service.approvals(session, viewer(w, "admin1"))} == {rid}
     assert status(db, s1c[0]) == "Reserved"  # still Reserved until an admin releases
 
     r = act(client, rid, "decline-release", remarks="Customer confirmed the order").json()
@@ -280,30 +282,42 @@ def old_reservation(db, w, months, imported=False, planned_date=None):
     return rid
 
 
-def review(client, user="planner1"):
-    return [(i["kind"], i["reservation"]["id"]) for i in client.get("/api/needs-review", headers=H(user)).json()]
+def viewer(w, user):
+    from app.auth.deps import CurrentUser
+
+    role = "admin" if user.startswith("admin") else "planner"
+    return CurrentUser(id=w[user], username=user, display_name=user, role=role)
+
+
+def review_items(db, w, user="planner1"):
+    with Session(bind=db) as session:
+        return service.needs_review(session, viewer(w, user))
+
+
+def review(db, w, user="planner1"):
+    return [(i.kind, i.reservation.id) for i in review_items(db, w, user)]
 
 
 def test_005_stale_keep_and_undated_import(client, w, db):
     fresh, stale = old_reservation(db, w, 1), old_reservation(db, w, 4)
-    assert review(client) == [("stale", stale)]
+    assert review(db, w) == [("stale", stale)]
     assert client.get("/api/bell", headers=H("planner1")).json() == {"approvals": 0, "needs_review": 1, "total": 1}
-    assert review(client, "planner2") == []  # planners see only their own
-    assert review(client, "admin1") == [("stale", stale)]
+    assert review(db, w, "planner2") == []  # planners see only their own
+    assert review(db, w, "admin1") == [("stale", stale)]
     assert act(client, fresh, "keep", user="planner1").status_code == 409  # Keep only once stale
     assert act(client, stale, "keep", user="planner2").status_code == 403
     assert act(client, stale, "keep", user="planner1").status_code == 200
-    assert review(client) == []
+    assert review(db, w) == []
     assert fresh and event_types(db, stale)[-1] == "kept"
 
     undated = old_reservation(db, w, 5, imported=True)  # import date = its approved event
-    assert review(client) == [("stale", undated)]
+    assert review(db, w) == [("stale", undated)]
     r = act(client, undated, "correct", remarks="typo", planned_date="2027-01-01")
     assert r.status_code == 409  # its date cannot be corrected
     assert act(client, undated, "correct", remarks="rename", customer_id=w["cust2"]).status_code == 200  # customer can
 
     dated = old_reservation(db, w, 0, imported=True, planned_date="2020-01-01")  # reserved date starts the clock
-    assert ("stale", dated) in review(client)
+    assert ("stale", dated) in review(db, w)
 
 
 def test_old_core_status_edit_is_not_in_needs_review(client, w, db):
@@ -311,7 +325,7 @@ def test_old_core_status_edit_is_not_in_needs_review(client, w, db):
     act(client, rid, "approve")
     db.execute(text("INSERT INTO data_edits (entity, entity_id, field, new_value, remarks, user_id) "
                     "VALUES ('core', :c, 'status', 'Faulty', 'OTDR', :u)"), {"c": w["c1"][1], "u": w["admin1"]})
-    assert client.get("/api/needs-review", headers=H("planner1")).json() == []
+    assert review_items(db, w) == []
     assert "faulty_held" not in client.get("/openapi.json").text
 
 

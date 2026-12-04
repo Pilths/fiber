@@ -26,7 +26,7 @@ erDiagram
     sites {
         bigint id PK
         text name UK "not null, no dash"
-        text kind "not null, CHECK site/building/data_center/toc"
+        text kind "not null, CHECK site/data_center/toc"
         geometry_Point geom "null, 4326, GiST"
         jsonb details "null"
         bigint lrd_site_id FK "null, self"
@@ -282,7 +282,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 
 | Table | Area | Purpose |
 |---|---|---|
-| `sites` | network | A place (site, building, data center or TOC) with a unique name and a map point. |
+| `sites` | network | A place (site, data center or TOC) with a unique name and a map point. |
 | `segments` | network | One fiber link between two sites; the unit that is booked and routed. At most one per site pair. |
 | `cores` | network | One verified core of a segment, with its two end ports and an in-service flag (`in_use`, **seeded/legacy**: see Known gaps). |
 | `ports` | network | A labelled patch port at a site (`FDF1-MOD2-T3-P5` or `ODF1-P5`). Racks and trays live only in this label. |
@@ -316,7 +316,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Reservation display status (UI words) | Requested, Reserved, In service, Stale, Release requested, Released, Rejected, Withdrawn | Derived in the web app (`reservation.ts`) | No |
 | Core status | `Available`, `Requested`, `Reserved`, `In use` (UI: Free, Requested, Reserved, In service) | Derived in `core_status_v`; `cores.in_use` boolean is the only stored part | No |
 | User role | `planner`, `admin` | `users.role`, CHECK `users_role_ck` | No |
-| Site kind | `site`, `building`, `data_center`, `toc` | `sites.kind`, CHECK `sites_kind_ck` | No |
+| Site kind | `site`, `data_center`, `toc` (`building` removed by migration 0002) | `sites.kind`, CHECK `sites_kind_ck` | No |
 | Segment region | `North`, `Central`, `South`, `East Coast` | `segments.region`, CHECK `segments_region_ck` (NULL allowed) | No |
 | Route type | Trunk, Metro, DC-DC, DC-TOC | Derived from end-site kinds on every read; no column | No |
 | Fiber cut | true / false | `segments.fiber_cut` boolean | No |

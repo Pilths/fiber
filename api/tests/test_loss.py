@@ -57,20 +57,14 @@ def measure(db, segment, loss, at="now()"):
 
 
 def test_loss_requires_sign_in(client, segments):
-    for url in (
-        "/api/loss/segments",
-        f"/api/loss/segments/{segments[0]}",
-        "/api/loss/coverage",
-        "/api/loss/route?segment_ids=1",
-    ):
-        assert client.get(url).status_code == 401
+    assert client.get(f"/api/loss/segments/{segments[0]}").status_code == 401
 
 
 def test_latest_measurement_wins_and_statuses(client, db, segments):
     a, b, c = segments
     measure(db, a, 3.75, "now() - interval '2 days'")
     measure(db, a, 4.12, "now() - interval '1 day'")  # 4.12 vs 3.75 = +9.87% -> red
-    rows = {r["segment_id"]: r for r in client.get("/api/loss/segments", headers=H()).json()}
+    rows = {x: client.get(f"/api/loss/segments/{x}", headers=H()).json() for x in (a, b, c)}
     assert rows[a]["measured_db"] == 4.12 and rows[a]["level"] == "red" and rows[a]["deviation_pct"] == 9.9
     assert rows[a]["calculated_db"] == 3.75 and rows[a]["status"] == "measured" and rows[a]["difference_db"] == 0.37
     assert rows[a]["segment_name"] == "A - B" and rows[a]["test_method"] == "OTDR"
@@ -79,7 +73,6 @@ def test_latest_measurement_wins_and_statuses(client, db, segments):
     d = client.get(f"/api/loss/segments/{a}", headers=H()).json()
     assert [h["loss_db"] for h in d["history"]] == [4.12, 3.75]
     assert client.get("/api/loss/segments/999999", headers=H()).status_code == 404
-    assert [r["segment_id"] for r in client.get("/api/loss/segments?region=South", headers=H()).json()] == [c]
 
 
 def test_latest_is_newest_test_date_not_recorded_time(client, db, segments):
@@ -93,32 +86,9 @@ def test_latest_is_newest_test_date_not_recorded_time(client, db, segments):
             ),
             {"s": a, "l": loss, "d": day},
         )
-    rows = {r["segment_id"]: r for r in client.get("/api/loss/segments", headers=H()).json()}
-    assert rows[a]["measured_db"] == 3.3 and str(rows[a]["last_test_date"]) == "2026-10-24"
+    row = client.get(f"/api/loss/segments/{a}", headers=H()).json()
+    assert row["measured_db"] == 3.3 and str(row["last_test_date"]) == "2026-10-24"
     assert [h["loss_db"] for h in client.get(f"/api/loss/segments/{a}", headers=H()).json()["history"]] == [3.3, 3.0]
-
-
-def test_coverage_counts(client, db, segments):
-    measure(db, segments[0], 3.0)
-    cov = client.get("/api/loss/coverage", headers=H()).json()
-    assert (cov["measured"], cov["total"]) == (1, 3)
-    assert cov["by_region"]["North"] == {"measured": 1, "total": 2}
-    assert cov["by_region"]["South"] == {"measured": 0, "total": 1}
-
-
-def test_route_totals_and_worst_level(client, db, segments):
-    a, b, c = segments
-    measure(db, a, 3.75)  # green
-    url = f"/api/loss/route?segment_ids={b},{a}"
-    r = client.get(url, headers=H()).json()
-    assert [x["segment_id"] for x in r["segments"]] == [b, a]
-    assert r["total_calculated_db"] == 10.25 and r["total_measured_db"] is None and r["level"] == "green"
-    measure(db, b, 7.6)  # +16.9% off_scale
-    r = client.get(url, headers=H()).json()
-    assert r["total_measured_db"] == 11.35 and r["level"] == "off_scale"
-    r = client.get(f"/api/loss/route?segment_ids={a},{c}", headers=H()).json()
-    assert r["total_calculated_db"] is None  # a segment with no distance never counts as 0
-    assert client.get("/api/loss/route?segment_ids=999999", headers=H()).status_code == 404
 
 
 # ---- loss per core ----
@@ -143,7 +113,7 @@ def test_worst_core_wins_and_detail_cores(client, db, segments):
     measure_core(db, a, c1, 3.6, "now() - interval '3 days'")  # old, superseded
     measure_core(db, a, c1, 3.75, "now() - interval '1 day'")
     measure_core(db, a, c2, 4.0)  # +6.7% amber, the worst latest
-    row = {r["segment_id"]: r for r in client.get("/api/loss/segments", headers=H()).json()}[a]
+    row = client.get(f"/api/loss/segments/{a}", headers=H()).json()
     assert row["measured_db"] == 4.0 and row["level"] == "amber" and row["worst_core_number"] == 2
     assert row["measured_cores"] == 2 and row["total_cores"] == 4
     d = client.get(f"/api/loss/segments/{a}", headers=H()).json()
@@ -164,7 +134,6 @@ def test_null_core_measurement_still_works(client, db, segments):
     measure_core(db, a, c1, 3.9)  # worse than the anonymous one
     row = client.get(f"/api/loss/segments/{a}", headers=H()).json()
     assert row["measured_db"] == 3.9 and row["worst_core_number"] == 1 and row["measured_cores"] == 1
-    assert client.get(f"/api/loss/route?segment_ids={a}", headers=H()).json()["total_measured_db"] == 3.9
 
 
 def test_measurement_core_column_and_index(db):

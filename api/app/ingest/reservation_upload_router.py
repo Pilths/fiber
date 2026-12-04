@@ -49,11 +49,6 @@ class StagedOut(BaseModel):
     applied: dict[str, Any] | None
 
 
-class PreviewOut(StagedOut):
-    created_at: datetime
-    confirmed_at: datetime | None
-
-
 class RowOut(BaseModel):
     id: int
     row_number: int | None
@@ -98,13 +93,6 @@ def upload(db: DB, admin: Admin, file: UploadFile) -> StagedOut:
     name, data = read_upload(file, ".xlsx")
     results, ignored = parse_or_422(parse_reservation_workbook, io.BytesIO(data), show_value_error_text=True)
     return StagedOut(**ru.stage(db, admin.id, name, results, ignored))
-
-
-@router.get("/uploads/{upload_id}")
-def preview(db: DB, upload_id: int) -> PreviewOut:
-    u = get_upload(db, upload_id, "excel")
-    return PreviewOut(upload_id=u["id"], filename=u["filename"], status=u["status"], created_at=u["created_at"],
-                      confirmed_at=u["confirmed_at"], **u["summary"])
 
 
 @router.get("/uploads/{upload_id}/rows")

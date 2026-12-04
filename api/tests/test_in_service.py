@@ -57,14 +57,14 @@ def test_in_service_cores_do_not_go_stale(client, w, db):
         ids = {"r": rid, "c": core}
         db.execute(text("INSERT INTO reservation_cores (reservation_id, core_id) VALUES (:r,:c)"), ids)
         db.execute(text("INSERT INTO core_holds (core_id, reservation_id) VALUES (:c,:r)"), ids)
-    assert review(client) == [("stale", rid)]
+    assert review(db, w) == [("stale", rid)]
     assert act(client, rid, "mark-in-service", cores=[w["c1"][1]]).status_code == 200
-    assert review(client) == [("stale", rid)]  # one core still Reserved: it can go stale
+    assert review(db, w) == [("stale", rid)]  # one core still Reserved: it can go stale
     assert act(client, rid, "mark-in-service", cores=[w["c1"][2]]).status_code == 200
-    assert review(client) == []
+    assert review(db, w) == []
     assert client.get("/api/bell", headers=H("admin1")).json()["needs_review"] == 0
     assert act(client, rid, "undo-in-service", cores=[w["c1"][2]]).status_code == 200
-    assert review(client) == []  # the undo restarts the 3-month clock
+    assert review(db, w) == []  # the undo restarts the 3-month clock
 
 
 def test_undone_core_goes_stale_three_months_after_the_undo(client, w, db):
@@ -77,4 +77,4 @@ def test_undone_core_goes_stale_three_months_after_the_undo(client, w, db):
         db.execute(text("INSERT INTO reservation_events (reservation_id, type, user_id, created_at) VALUES "
                         "(:r, 'service_undone', (SELECT id FROM users WHERE username = 'admin1'), "
                         "now() - make_interval(months => :m))"), ids)
-    assert review(client) == [("stale", old)]  # 2 months after the undo: fine; 4 months after: stale
+    assert review(db, w) == [("stale", old)]  # 2 months after the undo: fine; 4 months after: stale

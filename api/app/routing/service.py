@@ -11,9 +11,8 @@ import networkx as nx
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.errors import Conflict, Invalid, ServiceError
+from app.errors import Invalid, ServiceError
 from app.inventory import service as inventory
-from app.inventory.capacity import check_booking
 from app.loss import service as loss
 from app.routing.graph import get_graph
 
@@ -142,23 +141,3 @@ def find_routes(db: Session, frm: int, to: int, cores_needed: int, sort: str) ->
         first_ok["best_match"] = True
     return {"options": options, "message": None}
 
-
-def pick(db: Session, segment_ids: list[int], cores_needed: int) -> dict[str, Any]:
-    """First `cores_needed` Available cores (lowest number first) on each segment. 409 naming the first short segment.
-
-    Available already excludes held cores; free_to_reserve (count-only holds) is the same figure the segment list shows.
-    Not a lock: POST /api/reservations re-checks and locks, and answers 409 if someone was first.
-    """
-    out = []
-    for sid in segment_ids:
-        s = next(iter(inventory.list_segments(db, None, None, None, sid)), None)
-        if s is None:
-            raise Invalid(f"Unknown segment {sid}")
-        check_booking(s, cores_needed, segment_id=sid)
-        label = f"{s['site_a']} - {s['site_b']}"
-        rows = db.execute(text(
-            "SELECT c.id AS core_id, c.number FROM cores c JOIN core_status_v v ON v.core_id = c.id "
-            "WHERE c.segment_id = :s AND v.status = 'Available' AND c.number <= :n ORDER BY c.number LIMIT :k"),
-            {"s": sid, "n": s["survey_cores"], "k": cores_needed}).mappings().all()
-        out.append({"segment_id": sid, "name": label, "cores": [dict(r) for r in rows]})
-    return {"segments": out, "core_ids": [c["core_id"] for s in out for c in s["cores"]]}

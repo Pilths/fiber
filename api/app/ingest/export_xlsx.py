@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.load_data import SEGMENTS, SITES
 
-KIND_TO_TYPE = {"site": "Trunk", "building": "Trunk", "data_center": "DC", "toc": "TOC"}
+KIND_TO_TYPE = {"site": "Trunk", "data_center": "DC", "toc": "TOC"}
 SELECT_SITES = """
     SELECT name, ST_Y(geom) AS lat, ST_X(geom) AS lon, kind, state, city FROM sites WHERE active ORDER BY name
 """

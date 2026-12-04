@@ -1,18 +1,16 @@
-"""Shared admin-edit helpers: the data_edits log, history rows, and the GET /history route.
+"""Shared admin-edit helpers: the data_edits log and history rows.
 
 Every changed field is its own data_edits row (old, new, remarks, user). Field names match what the upload
 modules compare for protection.
 """
 from typing import Any, Literal
 
-from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.auth.deps import DB, CurrentUser
+from app.auth.deps import CurrentUser
 
-router = APIRouter()
 Entity = Literal["core", "segment", "site", "kmz_group"]
 HISTORY_SHOWN = 10  # history rows returned with an item, newest first
 
@@ -82,9 +80,4 @@ def log_edits_for_user(db: Session, user_id: int, entity: str, entity_id: int, e
 def bool_text(value: Any) -> str:
     """data_edits stores booleans as 'true' / 'false'."""
     return str(value).lower()
-
-
-@router.get("/history")
-def get_history(db: DB, entity: Entity, id: int) -> list[HistoryRow]:
-    return history(db, entity, id)
 

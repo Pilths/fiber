@@ -73,7 +73,7 @@ class User(Base):
 class Site(Base):
     __tablename__ = "sites"
     __table_args__ = (
-        _in("kind", ("site", "building", "data_center", "toc"), "sites_kind_ck"),
+        _in("kind", ("site", "data_center", "toc"), "sites_kind_ck"),
         Index("sites_geom_gix", "geom", postgresql_using="gist"),
         Index("sites_name_trgm_ix", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"}),
         Index("sites_lrd_site_id_ix", "lrd_site_id"),

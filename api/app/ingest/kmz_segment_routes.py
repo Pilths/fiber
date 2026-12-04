@@ -36,11 +36,6 @@ FROM staged
 """
 
 
-def stored_routes(db: Session, segment_id: int) -> list[dict]:
-    rows = db.execute(text(STORED_ROUTES_SQL), {"segment_id": segment_id}).mappings()
-    return [{**row, "distance_km": round(float(row["distance_km"]), 1)} for row in rows]
-
-
 def stored_shapes(db: Session, segment_id: int) -> list[dict]:
     return [json.loads(shape) for shape in db.execute(text(STORED_SHAPES_SQL), {"segment_id": segment_id}).scalars()]
 

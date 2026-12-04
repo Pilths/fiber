@@ -153,29 +153,28 @@ def test_graph_invalidated_after_segment_edit(client, g, db):
 
 
 def test_routes_need_sign_in(client, g):
-    for url in ("/api/routes/endpoints", f"/api/routes?from={g['site']['A']}&to={g['site']['D']}&cores_needed=1",
-                f"/api/routes/pick?segment_ids={g['AB']}&cores_needed=1"):
+    for url in ("/api/routes/endpoints", f"/api/routes?from={g['site']['A']}&to={g['site']['D']}&cores_needed=1"):
         assert client.get(url).status_code in (401, 403)
         assert client.get(url, headers=H()).status_code == 200
 
 
-def test_pick_takes_first_free_cores_and_posts_one_reservation(client, g, db):
-    ids = f"segment_ids={g['AB']}&segment_ids={g['AC']}"
-    p = client.get(f"/api/routes/pick?{ids}&cores_needed=2", headers=H())
-    assert p.status_code == 200
-    body = p.json()
-    assert [[c["number"] for c in s["cores"]] for s in body["segments"]] == [[1, 2], [1, 2]]
-    reserve = {"customer_id": g["cust"], "cores": body["core_ids"], "srf_id": "S", "opportunity_id": "O"}
+def first_free_cores(db, segment_id, count):
+    sql = ("SELECT id FROM cores WHERE segment_id = :s AND id NOT IN (SELECT core_id FROM core_holds) "
+           "ORDER BY number LIMIT :n")
+    return list(db.execute(text(sql), {"s": segment_id, "n": count}).scalars())
+
+
+def test_first_free_cores_post_one_reservation(client, g, db):
+    core_ids = first_free_cores(db, g["AB"], 2) + first_free_cores(db, g["AC"], 2)
+    reserve = {"customer_id": g["cust"], "cores": core_ids, "srf_id": "S", "opportunity_id": "O"}
     r = client.post("/api/reservations", json=reserve, headers=H())
     assert r.status_code == 200 and len(r.json()["cores"]) == 4
     assert {c["segment_id"] for c in r.json()["cores"]} == {g["AB"], g["AC"]}
     assert one(db, "SELECT count(*) FROM reservations") == 1
     assert list(db.execute(text("SELECT type FROM reservation_events ORDER BY id")).scalars()) == ["requested"]
-    nxt = client.get(f"/api/routes/pick?segment_ids={g['AB']}&cores_needed=2", headers=H()).json()  # next free cores
-    assert [c["number"] for c in nxt["segments"][0]["cores"]] == [3, 4]
 
 
-def test_pick_respects_count_only_holds_and_409_names_short_segment(client, g, db):
+def test_count_only_holds_block_booking_with_409(client, g, db):
     rid = one(
         db,
         "INSERT INTO reservations (customer_id, planner_id, imported, unassigned_cores, unassigned_segment_id) "
@@ -187,14 +186,11 @@ def test_pick_respects_count_only_holds_and_409_names_short_segment(client, g, d
     for kind in ("requested", "approved"):
         db.execute(text("INSERT INTO reservation_events (reservation_id, type, user_id) VALUES (:r,:t,:u)"),
                    {"r": rid, "t": kind, "u": g["admin1"]})
-    r = client.get(f"/api/routes/pick?segment_ids={g['AB']}&segment_ids={g['AC']}&cores_needed=2", headers=H())
-    assert r.status_code == 409
-    assert "A - C" in r.json()["detail"]["message"]
-    assert r.json()["detail"]["segment_id"] == g["AC"]
-    assert client.get(f"/api/routes/pick?segment_ids={g['AC']}&cores_needed=1", headers=H()).status_code == 200
-    # not surveyed
-    r = client.get(f"/api/routes/pick?segment_ids={g['AD']}&cores_needed=1", headers=H())
-    assert r.status_code == 409 and "no verified core count" in r.json()["detail"]["message"]
+    reserve = {"customer_id": g["cust"], "srf_id": "S", "opportunity_id": "O"}
+    two = {**reserve, "cores": first_free_cores(db, g["AC"], 2)}
+    assert client.post("/api/reservations", json=two, headers=H()).status_code == 409  # AC has 3 cores, 2 held
+    one_core = {**reserve, "cores": first_free_cores(db, g["AC"], 1)}
+    assert client.post("/api/reservations", json=one_core, headers=H()).status_code == 200
 
 
 def test_endpoints_ordered_by_section(client, g, db):

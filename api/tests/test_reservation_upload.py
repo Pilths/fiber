@@ -114,7 +114,6 @@ def test_009_validation_and_nothing_saved(client, db, admin):
     assert "unknown site ZZZZ" in reasons[4]
     blank_customer = [i for i in rows_of(client, uid, "needs_review") if i["row_number"] == 3][0]
     assert "Customer is blank" in blank_customer["reason"] and blank_customer["raw"]["Customer"] == " "
-    assert client.get(f"{URL}/{uid}", headers=ADMIN).json()["counts"] == j["counts"]
     for t in ("reservations", "ports", "customers", "measurements"):
         assert n(db, f"SELECT count(*) FROM {t}") == 0, t
     assert n(db, f"SELECT count(*) FROM upload_rows WHERE upload_id = {uid} AND entity <> 'segment'") == 4
@@ -254,7 +253,7 @@ def test_planner_forbidden(client, db, admin):
     P = {"X-Dev-User": "plan"}
     f = {"file": ("a.xlsx", workbook(row()))}
     assert client.post(URL, files=f, headers=P).status_code == 403
-    for method, url in [("get", f"{URL}/1"), ("get", f"{URL}/1/rows?group=new"), ("post", f"{URL}/1/confirm"),
+    for method, url in [("get", f"{URL}/1/rows?group=new"), ("post", f"{URL}/1/confirm"),
                         ("get", SWITCH), ("post", f"{SWITCH}/close")]:
         assert (
             getattr(client, method)(

@@ -72,7 +72,7 @@ def test_new_user_forced_to_change_password(client, db):
     mkuser(db, "newbie", must_change=True)
     assert login(client, "newbie").json()["must_change_password"] is True
     assert client.get("/api/me").json()["must_change_password"] is True
-    r = client.get("/api/needs-review")
+    r = client.get("/api/bell")
     assert r.status_code == 403
     assert r.json() == {"detail": "Password change required", "code": "password_change_required"}
     body = {"current_password": PW, "new_password": PW}
@@ -84,7 +84,7 @@ def test_new_user_forced_to_change_password(client, db):
     assert (
         client.post("/api/auth/change-password", json={**body, "new_password": "a-brand-new-pass"}).status_code == 204
     )
-    assert client.get("/api/needs-review").status_code == 200  # same session still works
+    assert client.get("/api/bell").status_code == 200  # same session still works
     client.cookies.clear()
     assert login(client, "newbie", "a-brand-new-pass").status_code == 200
 

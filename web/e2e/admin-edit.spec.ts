@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { buildPortLabel, parsePortLabel, portLines, type PortKind } from "../src/lib/portLabel";
+import { buildPortLabel, parsePortLabel, type PortKind } from "../src/lib/portLabel";
 import { editSegment, openCore, pickSegment, signIn } from "./helpers";
 
 // Session 8: core detail drawer, admin edits (TEST-011) and reservation history (TEST-021).
@@ -151,7 +151,7 @@ async function fillEnd(dialog: Locator, end: string, label: string) {
   }
 }
 
-test("port labels: build, parse and pasted Excel cells", () => {
+test("port labels: build and parse", () => {
   expect(buildPortLabel({ kind: "FDF", values: ["1", "02", "3", "5"] })).toBe("FDF1-MOD2-T3-P5");
   expect(buildPortLabel({ kind: "ODF", values: ["20", "5"] })).toBe("ODF20-P5");
   expect(buildPortLabel({ kind: "FDF", values: ["a", "b", "c", "012"] })).toBe("FDFA-MODB-TC-P12");
@@ -172,11 +172,6 @@ test("port labels: build, parse and pasted Excel cells", () => {
   expect(parsePortLabel("ODFABCDE-P7")).toBeNull();
   expect(parsePortLabel("FDF1-M2-T3-P5")).toBeNull();
   expect(parsePortLabel("E2E-KL-21")).toBeNull();
-  expect(portLines("")).toBeNull();
-  expect(portLines("ODF1-P1\n\nODF1-P3\n")).toEqual(["ODF1-P1", "", "ODF1-P3"]);
-  const excel = '"FDF1\r\nMOD2\r\nT3\r\nP5"\r\n\r\n"FDF1\nMOD2\nT3\nP6"\n';
-  expect(portLines(excel)).toEqual(["FDF1 MOD2 T3 P5", "", "FDF1 MOD2 T3 P6"]);
-  expect(portLines('"say ""hi""\nthere"')).toEqual(['say "hi" there']);
 });
 
 test("admin opens a site from the segment diagram: fields, deactivation refused, history", async ({ page }) => {

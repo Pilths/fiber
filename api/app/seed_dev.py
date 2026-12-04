@@ -1,5 +1,4 @@
 """Synthetic dev data (interim, until the real seed from the mock Excel). Run: python -m app.seed_dev"""
-import os
 import random
 import sys
 from typing import Any
@@ -18,7 +17,7 @@ SITES = [
     ("CJ", "DEV Cyberjaya DC", "data_center", (101.6500, 2.9213)),
     ("BJ", "DEV Bukit Jalil TOC", "toc", (101.6990, 3.0580)),
     ("IPH", "DEV Ipoh Exchange", "site", (101.0901, 4.5975)),
-    ("PEN", "DEV Penang Tower", "building", (100.3327, 5.4164)),
+    ("PEN", "DEV Penang Tower", "site", (100.3327, 5.4164)),
     ("KTN", "DEV Kuantan Hut", "site", None),
 ]
 # FAKE state and city per DEV site name: dev data only, not real site data.

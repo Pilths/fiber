@@ -58,24 +58,3 @@ class SegmentLossDetail(SegmentLoss):
     history: list[MeasurementOut]
     cores: list[CoreLoss]
 
-
-class Count(BaseModel):
-    measured: int
-    total: int
-
-
-class RouteCount(Count):
-    route_id: int
-    name: str
-
-
-class Coverage(Count):
-    by_region: dict[str, Count]
-    routes: list[RouteCount]
-
-
-class RouteLoss(BaseModel):
-    segments: list[SegmentLoss]
-    total_calculated_db: Db | None
-    total_measured_db: Db | None
-    level: Level | None

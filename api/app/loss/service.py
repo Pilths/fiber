@@ -41,11 +41,6 @@ def warning_level(deviation: Decimal | None) -> Level | None:
     return "off_scale"
 
 
-def worst(levels: list[Level | None]) -> Level | None:
-    known = [lv for lv in levels if lv]
-    return max(known, key=LEVELS.index) if known else None
-
-
 _ROWS = """
 SELECT s.id AS segment_id, a.name || ' - ' || b.name AS segment_name, s.region,
        @@ROUTE_TYPE@@ AS route_type, s.distance_km,
@@ -121,36 +116,3 @@ def core_losses(db: Session, segment_id: int, calculated: Decimal | None) -> lis
                     "test_method": latest["test_method"], "field_team": latest["field_team"], "history": hs})
     return sorted(out, key=lambda c: c["core_number"])
 
-
-def coverage(db: Session) -> dict:
-    segments = db.execute(text(
-        "SELECT s.id, s.region, EXISTS (SELECT 1 FROM measurements WHERE segment_id = s.id) AS measured FROM segments s"
-    )).mappings().all()
-
-    def count(rows) -> dict:
-        return {"measured": sum(r["measured"] for r in rows), "total": len(rows)}
-
-    segs = db.execute(text(
-        "SELECT g.id AS route_id, a.name || ' - ' || b.name AS name, count(*) AS total, "
-        "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM measurements WHERE segment_id = ss.segment_id)) AS measured "
-        "FROM routes g JOIN sites a ON a.id = g.site_a_id JOIN sites b ON b.id = g.site_b_id "
-        "JOIN route_segments ss ON ss.route_id = g.id GROUP BY g.id, a.name, b.name ORDER BY g.id")).mappings().all()
-    return {**count(segments),
-            "by_region": {reg: count([r for r in segments if r["region"] == reg])
-                          for reg in sorted({r["region"] for r in segments if r["region"]})},
-            "routes": [dict(s) for s in segs]}
-
-
-def route(db: Session, segment_ids: list[int]) -> dict | None:
-    """Rows in the given order plus totals. None if any id is unknown."""
-    by_id = {r["segment_id"]: r for r in segment_rows(db)}
-    if any(i not in by_id for i in segment_ids):
-        return None
-    rows = [by_id[i] for i in segment_ids]
-    calc = [r["calculated_db"] for r in rows]
-    meas = [r["measured_db"] for r in rows]
-    # ponytail: totals are null (not partial sums) when any segment lacks the figure, so a gap never reads as 0 dB
-    total_calc = None if not rows or None in calc else sum(calc)
-    total_meas = None if not rows or None in meas else sum(meas)
-    return {"segments": rows, "total_calculated_db": total_calc, "total_measured_db": total_meas,
-            "level": worst([r["level"] for r in rows])}
