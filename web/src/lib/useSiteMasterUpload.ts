@@ -3,9 +3,9 @@ import { api, errorText } from "@/api/client";
 import type { components } from "@/api/schema";
 import { ignoreFailure, uploadError } from "@/lib/utils";
 
-export type Staged = components["schemas"]["app__ingest__site_master_router__UploadOut"];
+type Staged = components["schemas"]["app__ingest__site_master_router__UploadOut"];
 export type Sheet = components["schemas"]["SheetOut"];
-export type Applied = components["schemas"]["app__ingest__site_master_router__ApplyOut"];
+type Applied = components["schemas"]["app__ingest__site_master_router__ApplyOut"];
 export type Group = Exclude<keyof Sheet["counts"], "rows">;
 export type Row = components["schemas"]["RowItem"];
 export type FileInfo = components["schemas"]["UploadInfo"];

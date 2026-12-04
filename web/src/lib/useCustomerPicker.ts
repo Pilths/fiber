@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
-export type Customer = components["schemas"]["Customer"];
-export type PickedCustomer = Customer & { isNew?: boolean };
+type Customer = components["schemas"]["Customer"];
+type PickedCustomer = Customer & { isNew?: boolean };
 
 const LOOKUP_DELAY_MS = 150;
 

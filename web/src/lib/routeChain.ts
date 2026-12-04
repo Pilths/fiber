@@ -2,7 +2,7 @@
 // each segment as stored), so the chain is rebuilt: the two end sites are the ones in exactly one segment; walk
 // from one end through the shared sites and read each segment from the site we arrive at. Anything that is not a
 // simple chain keeps its stored order and direction.
-export type Hop = { from: string; to: string };
+type Hop = { from: string; to: string };
 
 export function orderRoute(links: Hop[]): { hops: Hop[]; chain: boolean } {
   if (links.length < 2) {

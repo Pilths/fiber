@@ -6,8 +6,8 @@ import { segmentName } from "@/lib/status";
 
 export type RouteLine = components["schemas"]["KmzRouteLineOut"];
 export type Group = "ready" | "check" | "skipped";
-export type SegmentInfo = { id: number; name: string; siteIds: [number, number] | null; shaped: boolean };
-export type SitePoint = { name: string; lonLat: [number, number] };
+type SegmentInfo = { id: number; name: string; siteIds: [number, number] | null; shaped: boolean };
+type SitePoint = { name: string; lonLat: [number, number] };
 type Applied = components["schemas"]["KmzApplyOut"];
 
 // Segments (all, for the dropdowns), which ones already have a line on the map, and the site points.

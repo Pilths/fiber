@@ -4,7 +4,7 @@ import type { components } from "@/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { EVENT_WORD } from "@/lib/status";
 
-export type Event = components["schemas"]["EventOut"];
+type Event = components["schemas"]["EventOut"];
 
 function EventLine({ event }: { event: Event }) {
   const nowParts = [event.customer, event.planned_date && `planned ${event.planned_date}`].filter(Boolean);

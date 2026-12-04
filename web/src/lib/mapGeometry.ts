@@ -5,7 +5,7 @@ import type { SiteLayout } from "@/lib/siteLayout";
 // Web Mercator at 512 px tiles, the same as MapLibre, so the overlay lines up with the basemap.
 
 export type Camera = { lng: number; lat: number; zoom: number };
-export type Bounds = [number, number, number, number]; // west, south, east, north
+type Bounds = [number, number, number, number]; // west, south, east, north
 export type Point = [number, number];
 export type Size = { w: number; h: number };
 

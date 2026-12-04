@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { components } from "@/api/schema";
 
-export type MapGroup = components["schemas"]["KmzGroupListed"];
-export type GroupPatch = Omit<components["schemas"]["KmzGroupPatch"], "remarks">;
-export type GroupOwner = { kind: "segment" | "site"; id: number };
+type MapGroup = components["schemas"]["KmzGroupListed"];
+type GroupPatch = Omit<components["schemas"]["KmzGroupPatch"], "remarks">;
+type GroupOwner = { kind: "segment" | "site"; id: number };
 
 function ownerQuery(owner: GroupOwner) {
   if (owner.kind === "segment") {

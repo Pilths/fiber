@@ -29,7 +29,7 @@ export function useMapData(version: number) {
 }
 
 // Map size from the card; the camera starts on Malaysia (the data fit follows once segments arrive).
-export type CameraUpdate = (current: Camera | null) => Camera | null;
+type CameraUpdate = (current: Camera | null) => Camera | null;
 
 // The box exists only while the Map sub-tab shows, so observe it when `enabled` and skip it otherwise.
 export function useMapSize(box: React.RefObject<HTMLDivElement | null>, setCamera: (update: CameraUpdate) => void, enabled: boolean) {

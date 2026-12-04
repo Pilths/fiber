@@ -24,7 +24,7 @@ function contrast(first: Rgb, second: Rgb): number {
 
 const mix = (low: Rgb, high: Rgb, at: number): Rgb => low.map((value, index) => Math.round(value + (high[index] - value) * at)) as Rgb;
 
-export type HeatCell = { background: string; color: string; ratio: number };
+type HeatCell = { background: string; color: string; ratio: number };
 
 // `at` is 0 (fewest) to 1 (most); `ink` is the dark text colour as hex.
 export function heatCell(at: number, low: string, middle: string, high: string, ink: string): HeatCell {

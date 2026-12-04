@@ -8,7 +8,7 @@ export const PORT_FIELDS: Record<PortKind, string[]> = {
   ODF: ["ODF ID", "Port"],
 };
 
-export type PortParts = { kind: PortKind; values: string[] };
+type PortParts = { kind: PortKind; values: string[] };
 
 const FDF_LABEL = /^FDF([A-Z0-9]{1,4})-MOD([A-Z0-9]{1,4})-T([A-Z0-9]{1,4})-P([A-Z0-9]{1,4})$/;
 const ODF_LABEL = /^ODF([A-Z0-9]{1,4})-P([A-Z0-9]{1,4})$/;

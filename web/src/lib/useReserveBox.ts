@@ -5,7 +5,7 @@ import { useCustomerPicker } from "@/lib/useCustomerPicker";
 
 export type Core = components["schemas"]["CoreDetail"];
 export type LossDetail = components["schemas"]["SegmentLossDetail"];
-export type LegData = { cores: Core[]; loss: LossDetail | null };
+type LegData = { cores: Core[]; loss: LossDetail | null };
 // a and b in travel order
 export type RouteLeg = { segment_id: number; free: number; a: string; b: string; km: number | null };
 
