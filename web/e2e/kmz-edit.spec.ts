@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { editSegment, pickSegment, signIn } from "./helpers";
+import { editSegment, signIn } from "./helpers";
 import { zip } from "./xlsx";
 
 // Edit segment "Map elements". Each run adds a new folder with a fresh name and leaves it hidden, so repeated runs

@@ -151,20 +151,6 @@ async function fillEnd(dialog: Locator, end: string, label: string) {
   }
 }
 
-// Sets the port at the site A end of core n in core details; returns the port it had.
-async function setFirstPort(page: Page, n: number, value: string): Promise<string> {
-  await openCore(page, n);
-  const d = drawer(page);
-  await d.getByRole("button", { name: /^(Edit|Add) ports$/ }).click();
-  const ports = page.getByRole("dialog", { name: `Ports of core ${n}` });
-  const old = await readEnd(ports, "Site A end");
-  await fillEnd(ports, "Site A end", value);
-  await ports.getByRole("button", { name: "Save" }).click();
-  await expect(ports).toBeHidden();
-  await d.getByRole("button", { name: "Close core detail" }).click();
-  return old;
-}
-
 test("port labels: build, parse and pasted Excel cells", () => {
   expect(buildPortLabel({ kind: "FDF", values: ["1", "02", "3", "5"] })).toBe("FDF1-MOD2-T3-P5");
   expect(buildPortLabel({ kind: "ODF", values: ["20", "5"] })).toBe("ODF20-P5");
