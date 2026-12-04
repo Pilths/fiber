@@ -8,7 +8,6 @@ from app.reservations.schemas import (
     Bell,
     CoreIds,
     CorrectBody,
-    NeedsReviewItem,
     ReleaseRequestBody,
     RemarksBody,
     ReservationCreate,
@@ -29,16 +28,6 @@ def create_reservation(db: DB, user: User, body: ReservationCreate) -> Reservati
 @router.get("/reservations")
 def list_reservations(db: DB, user: User, mine: bool = False, status: Status | None = None) -> list[ReservationOut]:
     return service.list_reservations(db, user, mine, status)
-
-
-@router.get("/approvals")
-def approvals(db: DB, admin: Admin) -> list[ReservationOut]:
-    return service.approvals(db, admin)
-
-
-@router.get("/needs-review")
-def needs_review(db: DB, user: User) -> list[NeedsReviewItem]:
-    return service.needs_review(db, user)
 
 
 @router.get("/bell")

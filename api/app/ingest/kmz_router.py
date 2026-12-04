@@ -3,18 +3,15 @@ import io
 import math
 from typing import Annotated, Literal
 
-from datetime import date, datetime
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 
 from app.auth.deps import DB, Admin, require_admin
-from app.ingest import kmz_edit, kmz_route_lines, kmz_segment_routes
+from app.ingest import kmz_edit
 from app.ingest.kmz import DEFAULT_FOLDER, apply_upload, folder_tree, stage_preview
 from app.ingest.upload_file import read_upload
-from app.ingest.uploads import get_upload
-from app.map.router import kmz_response
-from app.map.service import group_kml
 from app.observability import logged_apply
 from app.reservations.schemas import Remarks
 
@@ -125,26 +122,6 @@ class KmzGroupListed(BaseModel):
     hidden_at: datetime | None
     target: KmzTarget
     upload: KmzGroupUpload
-
-
-class SegmentRouteOut(BaseModel):
-    id: int  # the route group id
-    folder: str
-    name: str
-    distance_km: float
-    file: str
-    uploaded: date
-
-
-class StagedLineStatus(BaseModel):
-    key: str
-    distance_km: float
-    status: Literal["same", "replaces route", "new"]
-
-
-class SegmentLineStatusOut(BaseModel):
-    lines: list[StagedLineStatus]
-    stored: list[list[list[float]]]  # each stored route as [lon, lat] points, for the map
 
 
 class KmzApplyGroup(BaseModel):
@@ -263,29 +240,3 @@ def patch_group(db: DB, admin: Admin, group_id: int, body: KmzGroupPatch) -> Kmz
     db.commit()
     return KmzGroupListed(**group)
 
-
-@router.get("/segments/{segment_id}/routes")
-def segment_routes(db: DB, segment_id: int) -> list[SegmentRouteOut]:
-    """The segment's visible route lines. Remove and Undo are PATCH /groups/{id} with hidden true / false."""
-    rows = kmz_segment_routes.stored_routes(db, segment_id)
-    return [SegmentRouteOut(id=row["id"], folder=row["folder_path"], name=row["name"],
-                            distance_km=row["distance_km"], file=row["filename"], uploaded=row["uploaded"])
-            for row in rows]
-
-
-@router.get("/uploads/{upload_id}/segments/{segment_id}/lines")
-def segment_line_statuses(db: DB, upload_id: int, segment_id: int) -> SegmentLineStatusOut:
-    """Each staged line against this segment's stored routes. Saves nothing."""
-    upload = get_upload(db, upload_id, "kmz")
-    found = kmz_segment_routes.line_statuses(db, segment_id, upload["summary"].get("route_lines", []))
-    stored = [preview_coords(shape) for shape in kmz_segment_routes.stored_shapes(db, segment_id)]
-    return SegmentLineStatusOut(lines=found, stored=stored)
-
-
-@router.get("/groups/{group_id}/kmz", response_class=Response)
-def group_kmz(db: DB, group_id: int) -> Response:
-    found = group_kml(db, group_id)
-    if found is None:
-        raise HTTPException(404, "Route not found")
-    name, kml = found
-    return kmz_response(name, kml)

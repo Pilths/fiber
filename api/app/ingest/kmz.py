@@ -362,13 +362,6 @@ def geojson_of(kind: str, parts: list) -> dict:
     return {"type": f"Multi{names[kind]}", "coordinates": parts}
 
 
-def child_text(parent: ElementTree.Element, tag: str) -> str | None:
-    for child in parent:
-        if local_tag(child) == tag:
-            return (child.text or "").strip()
-    return None
-
-
 def direct_placemarks(parent: ElementTree.Element) -> list[ElementTree.Element]:
     """Placemarks of a folder, also inside wrappers that are not Folders. Child Folders are not entered."""
     found = []

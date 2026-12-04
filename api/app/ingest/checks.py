@@ -75,10 +75,3 @@ def check_known_sites(codes: Iterable[str], known: set[str] | None) -> str | Non
     unknown = [c for c in codes if c not in known]
     return f"unknown site code {', '.join(unknown)}" if unknown else None
 
-
-def duplicate_names(names: Iterable[str]) -> set[str]:
-    seen: set[str] = set()
-    dup: set[str] = set()
-    for n in names:
-        (dup if n in seen else seen).add(n)
-    return dup

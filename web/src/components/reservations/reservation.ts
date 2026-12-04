@@ -2,7 +2,6 @@ import { useState } from "react";
 import { errorText, resAction, type Action } from "@/api/client";
 import type { components } from "@/api/schema";
 import { orderRoute } from "@/lib/routeChain";
-import { EVENT_WORD } from "@/lib/status";
 
 export type Reservation = components["schemas"]["ReservationOut"];
 export type Me = components["schemas"]["CurrentUser"];
@@ -110,23 +109,6 @@ export function reservationRoute(reservation: Reservation) {
     return { from, to };
   });
   return orderRoute(links);
-}
-
-// Label of the last event's remarks: "Rejected: ...", "Declined: ...", else "Remarks: ...".
-export function lastRemarksLabel(reservation: Reservation) {
-  if (reservation.last_event === "rejected") {
-    return "Rejected";
-  }
-  if (reservation.last_event === "release_declined") {
-    return "Declined";
-  }
-  return "Remarks";
-}
-
-// "Last Approved · 12 d": the last event's word and its age in days.
-export function lastEventText(reservation: Reservation) {
-  const word = reservation.last_event ? (EVENT_WORD[reservation.last_event] ?? reservation.last_event) : "-";
-  return `Last ${word} · ${reservation.age_days} d`;
 }
 
 // The word the toast shows after each action.
