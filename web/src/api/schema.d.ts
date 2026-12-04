@@ -729,40 +729,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/kmz/groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Groups */
-        get: operations["list_groups_api_admin_kmz_groups_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/kmz/groups/{group_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Patch Group */
-        patch: operations["patch_group_api_admin_kmz_groups__group_id__patch"];
-        trace?: never;
-    };
     "/api/admin/uploads": {
         parameters: {
             query?: never;
@@ -1464,7 +1430,7 @@ export interface components {
             deviation_pct: number | null;
             /** Level */
             level: ("green" | "amber" | "red" | "off_scale") | null;
-            /** Tested On */
+            /** Tested Date */
             tested_date: string | null;
             /** Test Method */
             test_method: string | null;
@@ -1697,27 +1663,10 @@ export interface components {
             /** Remarks */
             remarks: string | null;
         };
-        /** KmzApplyGroup */
-        KmzApplyGroup: {
-            /** Key */
-            key: string;
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "segment" | "site" | "skip";
-            /** Target Id */
-            target_id?: number | null;
-        };
         /** KmzApplyIn */
         KmzApplyIn: {
             /** Route Segment Ids */
             route_segment_ids?: number[] | null;
-            /**
-             * Groups
-             * @default []
-             */
-            groups: components["schemas"]["KmzApplyGroup"][];
             /** Route Lines */
             route_lines?: components["schemas"]["KmzApplyRouteLine"][] | null;
         };
@@ -1727,11 +1676,6 @@ export interface components {
             upload_id: number;
             /** Shaped */
             shaped: number;
-            /**
-             * Groups Saved
-             * @default 0
-             */
-            groups_saved: number;
             /**
              * Route Lines Saved
              * @default 0
@@ -1745,13 +1689,6 @@ export interface components {
             /** Segment Id */
             segment_id: number;
         };
-        /** KmzElementOut */
-        KmzElementOut: {
-            /** Name */
-            name: string;
-            /** Kind */
-            kind: string;
-        };
         /** KmzFolder */
         KmzFolder: {
             /** Id */
@@ -1760,10 +1697,6 @@ export interface components {
             name: string;
             /** Lines */
             lines: number;
-            /** Areas */
-            areas: number;
-            /** Points */
-            points: number;
             /** Children */
             children: components["schemas"]["KmzFolder"][];
         };
@@ -1773,82 +1706,6 @@ export interface components {
             folders: components["schemas"]["KmzFolder"][];
             /** Loose Lines */
             loose_lines: number;
-        };
-        /** KmzGroupCounts */
-        KmzGroupCounts: {
-            /** Lines */
-            lines: number;
-            /** Areas */
-            areas: number;
-            /** Points */
-            points: number;
-        };
-        /** KmzGroupListed */
-        KmzGroupListed: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Folder Path */
-            folder_path: string;
-            counts: components["schemas"]["KmzGroupCounts"];
-            /** Hidden */
-            hidden: boolean;
-            /** Hidden At */
-            hidden_at: string | null;
-            target: components["schemas"]["KmzTarget"];
-            upload: components["schemas"]["KmzGroupUpload"];
-        };
-        /** KmzGroupOut */
-        KmzGroupOut: {
-            /** Key */
-            key: string;
-            /** Name */
-            name: string;
-            /** Folder Path */
-            folder_path: string;
-            counts: components["schemas"]["KmzGroupCounts"];
-            /** Elements */
-            elements: components["schemas"]["KmzElementOut"][];
-            /**
-             * Default Target
-             * @enum {string}
-             */
-            default_target: "segment" | "site" | "skip";
-            /** Default Target Id */
-            default_target_id: number | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "Ready" | "Needs review";
-            /** Reason */
-            reason: string | null;
-        };
-        /** KmzGroupPatch */
-        KmzGroupPatch: {
-            /** Name */
-            name?: string | null;
-            /** Hidden */
-            hidden?: boolean | null;
-            target?: components["schemas"]["KmzTarget"] | null;
-            /**
-             * Remarks
-             * @default
-             */
-            remarks: string;
-        };
-        /** KmzGroupUpload */
-        KmzGroupUpload: {
-            /** Id */
-            id: number;
-            /** Filename */
-            filename: string;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
         };
         /** KmzRouteLineOut */
         KmzRouteLineOut: {
@@ -1904,16 +1761,6 @@ export interface components {
             /** Reason */
             reason: string;
         };
-        /** KmzTarget */
-        KmzTarget: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "segment" | "site";
-            /** Id */
-            id: number;
-        };
         /** KmzUploadOut */
         KmzUploadOut: {
             /** Upload Id */
@@ -1932,8 +1779,6 @@ export interface components {
             shaped: components["schemas"]["KmzShaped"][];
             /** Skipped */
             skipped: components["schemas"]["KmzSkipped"][];
-            /** Groups */
-            groups: components["schemas"]["KmzGroupOut"][];
             /**
              * Route Lines
              * @default []
@@ -1952,7 +1797,7 @@ export interface components {
             /** Loss Db */
             loss_db: number | string;
             /**
-             * Tested On
+             * Tested Date
              * Format: date
              */
             tested_date: string;
@@ -1963,7 +1808,7 @@ export interface components {
         MeasurementOut: {
             /** Loss Db */
             loss_db: number;
-            /** Tested On */
+            /** Tested Date */
             tested_date: string | null;
             /**
              * Created At
@@ -2207,7 +2052,7 @@ export interface components {
             site_a_id?: number | null;
             /** Site B Id */
             site_b_id?: number | null;
-            /** Survey Cores */
+            /** Verified Cores */
             verified_cores?: number | null;
             /** Cable Size */
             cable_size?: number | null;
@@ -2260,7 +2105,7 @@ export interface components {
             status_mix: {
                 [key: string]: number;
             };
-            /** Survey Cores */
+            /** Verified Cores */
             verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
@@ -2303,7 +2148,7 @@ export interface components {
             region: string | null;
             /** Distance Km */
             distance_km: string | null;
-            /** Survey Cores */
+            /** Verified Cores */
             verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
@@ -2336,7 +2181,7 @@ export interface components {
             section: string | null;
             /** Distance Km */
             distance_km: string | null;
-            /** Survey Cores */
+            /** Verified Cores */
             verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
@@ -2419,7 +2264,7 @@ export interface components {
             status_mix: {
                 [key: string]: number;
             };
-            /** Survey Cores */
+            /** Verified Cores */
             verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
@@ -4542,81 +4387,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KmzApplyOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_groups_api_admin_kmz_groups_get: {
-        parameters: {
-            query?: {
-                segment_id?: number | null;
-                site_id?: number | null;
-            };
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path?: never;
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KmzGroupListed"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    patch_group_api_admin_kmz_groups__group_id__patch: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                group_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KmzGroupPatch"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KmzGroupListed"];
                 };
             };
             /** @description Validation Error */

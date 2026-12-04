@@ -51,7 +51,7 @@ SEGMENT_LIST_SQL = f"""
 SELECT s.id, a.name AS site_a, b.name AS site_b, s.site_a_id, s.site_b_id, {ROUTE_TYPE_SQL} AS route_type,
        s.route, s.section, s.distance_km, s.verified_cores, s.cable_size,
        (SELECT count(*) FROM kmz_elements e JOIN kmz_groups g ON g.id = e.group_id
-        WHERE g.segment_id = s.id AND g.route AND g.hidden_at IS NULL AND e.type = 'line') AS kmz_route_count
+        WHERE g.segment_id = s.id AND g.hidden_at IS NULL) AS kmz_route_count
 FROM segments s JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
 ORDER BY a.name, b.name
 """

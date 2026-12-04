@@ -1,6 +1,6 @@
 """KMZ route lines stored as drawn: each line is assigned to a segment by the admin. No joining, no cutting, no km.
 
-A route line is a kmz_groups row with route = true (on a segment) holding one 'line' kmz_elements row. A segment may
+A route line is a kmz_groups row (on a segment) holding one kmz_elements row. A segment may
 have several. The preview lists every line with a suggestion from its title, its folder or where its ends lie.
 Nothing here is saved before apply.
 """
@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 
 from app.admin_edits.history import bool_text, log_edits_for_user
 from app.errors import Invalid
-from app.ingest.kmz_groups import INSERT_ELEMENT_SQL, target_must_exist
 from app.ingest.kmz_segment_routes import line_statuses
 
 # The segment whose two sites both lie within :near metres of the two line ends (either way round); the smaller
@@ -35,14 +34,19 @@ SELECT id FROM totals WHERE total IS NOT NULL ORDER BY total, id LIMIT 1
 """
 CLOSEST_METRES = 1000
 INSERT_ROUTE_GROUP_SQL = """
-INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, route, created_by)
-VALUES (:upload_id, :name, :folder_path, :segment_id, true, :user_id)
+INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, created_by)
+VALUES (:upload_id, :name, :folder_path, :segment_id, :user_id)
 RETURNING id
 """
+INSERT_ELEMENT_SQL = """
+INSERT INTO kmz_elements (group_id, name, geom)
+VALUES (:group_id, :name, ST_SetSRID(ST_GeomFromGeoJSON(:geometry), 4326))
+"""
+SEGMENT_EXISTS_SQL = "SELECT 1 FROM segments WHERE id = :id"
 # A new import replaces the segment's route lines: the earlier ones are hidden (never deleted).
 HIDE_OLD_ROUTE_GROUPS_SQL = """
 UPDATE kmz_groups SET hidden_at = now(), hidden_by = :user_id
-WHERE segment_id = :segment_id AND route AND hidden_at IS NULL
+WHERE segment_id = :segment_id AND hidden_at IS NULL
 RETURNING id
 """
 
@@ -106,7 +110,8 @@ def check_route_lines(db: Session, staged_lines: list[dict], choices: list[dict]
         if choice["key"] in seen_keys:
             raise Invalid(f"route line {choice['key']} listed twice")
         seen_keys.add(choice["key"])
-        target_must_exist(db, "segment", choice["segment_id"])
+        if db.execute(text(SEGMENT_EXISTS_SQL), {"id": choice["segment_id"]}).first() is None:
+            raise Invalid(f"segment {choice['segment_id']} not found")
         to_save.append({"segment_id": choice["segment_id"], "line": line})
     return to_save
 
@@ -152,7 +157,6 @@ def save_route_lines(
         db.execute(text(INSERT_ELEMENT_SQL), {
             "group_id": group_id,
             "name": line["name"],
-            "kind": "line",
             "geometry": json.dumps(line["geometry"]),
         })
         edit = ("created", None, f"route line, segment {pick['segment_id']}")

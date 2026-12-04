@@ -1,6 +1,7 @@
 """KMZ route lines stored as drawn on the segment the admin assigns (ticket 08)."""
 
 from app.map.service import map_segments, segment_kml
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from test_kmz_upload import URL, admin, segments, stage  # noqa: F401 (fixtures)
 from test_load_kmz import EJH1_TO_RINI, RINI_TO_OKID, folder_xml, line_xml, one, write_kmz
@@ -54,7 +55,7 @@ def test_apply_several_lines_on_one_segment_drawn_and_exported(client, db, admin
     assert response.status_code == 200
     assert response.json()["route_lines_saved"] == 2
     assert response.json()["shaped"] == 0  # the title join is replaced
-    assert one(db, "SELECT count(*) FROM kmz_groups WHERE route AND segment_id = :s", s=segments[0]) == 2
+    assert one(db, "SELECT count(*) FROM kmz_groups WHERE segment_id = :s", s=segments[0]) == 2
     assert one(db, "SELECT count(*) FROM routes WHERE geom IS NOT NULL") == 0
     drawn = feature_lines(db, segments[0])
     assert len(drawn) == 2
@@ -74,8 +75,8 @@ def test_hidden_route_group_falls_back_to_straight_line(client, db, admin, segme
     body = preview(client, tmp_path)
     picks = [{"key": "0:0", "segment_id": segments[0]}]
     client.post(f"{URL}/uploads/{body['upload_id']}/apply", json={"route_lines": picks})
-    group_id = one(db, "SELECT id FROM kmz_groups WHERE route")
-    assert client.patch(f"{URL}/groups/{group_id}", json={"hidden": True}).status_code == 200
+    group_id = one(db, "SELECT id FROM kmz_groups")
+    db.execute(text("UPDATE kmz_groups SET hidden_at = now() WHERE id = :g"), {"g": group_id})
     only = feature_lines(db, segments[0])
     assert len(only) == 1 and len(only[0]["geometry"]["coordinates"]) == 2
     assert "shaped" not in only[0]["properties"]
@@ -95,25 +96,13 @@ def test_without_route_lines_old_title_join_still_runs(client, db, admin, segmen
     assert response.status_code == 200
     assert response.json()["shaped"] == 1
     assert response.json()["route_lines_saved"] == 0
-    assert one(db, "SELECT count(*) FROM kmz_groups WHERE route") == 0
+    assert one(db, "SELECT count(*) FROM kmz_groups") == 0
 
 
 def test_export_without_route_group_is_the_old_line(client, db, admin, segments):
     name, kml = segment_kml(Session(bind=db), segments[0])
     assert kml.count("<LineString>") == 1
     assert kml.count("<Point>") == 2
-
-
-def test_route_group_moves_only_to_a_segment(client, db, admin, segments, tmp_path):
-    body = preview(client, tmp_path)
-    picks = [{"key": "0:0", "segment_id": segments[0]}]
-    client.post(f"{URL}/uploads/{body['upload_id']}/apply", json={"route_lines": picks})
-    group_id = one(db, "SELECT id FROM kmz_groups WHERE route")
-    site_id = one(db, "SELECT site_a_id FROM segments WHERE id = :s", s=segments[0])
-    to_site = client.patch(f"{URL}/groups/{group_id}", json={"target": {"kind": "site", "id": site_id}})
-    assert to_site.status_code == 422
-    to_segment = client.patch(f"{URL}/groups/{group_id}", json={"target": {"kind": "segment", "id": segments[1]}})
-    assert to_segment.status_code == 200
 
 
 def test_preview_route_lines_carry_thinned_coords(client, admin, segments, tmp_path):
@@ -132,6 +121,6 @@ def test_new_import_hides_the_segments_earlier_route_lines(client, db, admin, se
     second = preview(client, tmp_path)
     picks = [{"key": "0:1", "segment_id": segments[0]}]
     assert client.post(f"{URL}/uploads/{second['upload_id']}/apply", json={"route_lines": picks}).status_code == 200
-    assert one(db, "SELECT count(*) FROM kmz_groups WHERE route AND hidden_at IS NULL") == 1
-    assert one(db, "SELECT count(*) FROM kmz_groups WHERE route") == 2
+    assert one(db, "SELECT count(*) FROM kmz_groups WHERE hidden_at IS NULL") == 1
+    assert one(db, "SELECT count(*) FROM kmz_groups") == 2
     assert len(feature_lines(db, segments[0])) == 1

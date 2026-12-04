@@ -18,7 +18,7 @@ export type SegmentProps = {
   shaped?: boolean;
   extra_line?: boolean; // a segment's second or later route line: drawn, no chip
 };
-export type SiteProps = {
+type SiteProps = {
   site_id: number;
   name: string;
   kind: string;

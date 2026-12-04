@@ -216,9 +216,7 @@ erDiagram
         bigint upload_id FK "not null"
         text name "not null"
         text folder_path "not null"
-        bigint segment_id FK "null"
-        bigint site_id FK "null"
-        boolean route "not null, true needs segment_id"
+        bigint segment_id FK "not null"
         timestamptz hidden_at "null"
         bigint hidden_by FK "null"
         bigint created_by FK "not null"
@@ -228,7 +226,6 @@ erDiagram
         bigint id PK
         bigint group_id FK "not null"
         text name "not null"
-        text type "not null, CHECK point/line/area"
         geometry geom "not null, 4326, GiST"
     }
     users ||--o{ uploads : "user_id"
@@ -236,11 +233,9 @@ erDiagram
     uploads ||--o{ kmz_groups : "upload_id"
     kmz_groups ||--o{ kmz_elements : "group_id"
     segments ||--o{ kmz_groups : "segment_id"
-    sites ||--o{ kmz_groups : "site_id"
     users ||--o{ kmz_groups : "created_by, hidden_by"
 ```
 
-`kmz_groups` has a CHECK `num_nonnulls(segment_id, site_id) = 1`: a group belongs to exactly one segment or one site.
 
 ### 1.4 History
 
@@ -296,8 +291,8 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `service_cores` | planning | Which cores an `in_service` / `service_undone` event covered. |
 | `uploads` | uploads | One uploaded file with kind, state and summary. |
 | `upload_rows` | uploads | Every row of an upload, raw, with status and reason (the staging layer). |
-| `kmz_groups` | geo | A folder of a KMZ upload, attached to one segment or one site; can be hidden. |
-| `kmz_elements` | geo | A point, line or area of a KMZ group, as PostGIS geometry. |
+| `kmz_groups` | geo | One KMZ route line drawn on a segment; an earlier line is hidden when a new one replaces it. |
+| `kmz_elements` | geo | The line of a KMZ route line, as PostGIS geometry. |
 | `data_edits` | history | Field-level change log for sites, segments, cores, users and KMZ groups. Append-only. |
 | `alembic_version` | system | Alembic head. |
 | `spatial_ref_sys` | system | PostGIS reference table. |
@@ -321,7 +316,6 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Upload state | `staged`, `confirmed`, `discarded` | `uploads.status`, CHECK | No |
 | Upload row group | `new`, `changed`, `conflict`, `missing`, `rejected`, `needs_review`, `unchanged` | `upload_rows.row_group`, CHECK | No |
 | Upload row status | `ready`, `needs_review`, `rejected` | `upload_rows.status`, CHECK; NULL on `missing` rows (a database row absent from the file, so there is no file row to judge) | No |
-| KMZ element kind | `point`, `line`, `area` | `kmz_elements.type`, CHECK | No |
 | Measurement test type | `OTDR` in data | `measurements.test_method`, plain text | **Yes** |
 | Data-edit entity / field | `site`, `segment`, `core`, `user`, `kmz_group`, `cluster` (old) and field names | `data_edits.entity`, `data_edits.field`, plain text | **Yes** |
 | Upload row entity | parser entity name | `upload_rows.entity`, plain text | **Yes** |
@@ -336,12 +330,11 @@ All foreign keys are `NO ACTION` on delete and update. "1:N" means one parent, m
 | `sites` | `segments` | 1:N (two FKs) | `site_a_id`, `site_b_id` | NO ACTION |
 | `sites` | `ports` | 1:N | `ports.site_id` | NO ACTION |
 | `sites` | `routes` | 1:N (two FKs) | `site_a_id`, `site_b_id` | NO ACTION |
-| `sites` | `kmz_groups` | 1:N, optional | `site_id` | NO ACTION |
 | `segments` | `cores` | 1:N | `cores.segment_id` | NO ACTION |
 | `segments` | `route_segments` | 1:N | `segment_id` | NO ACTION |
 | `segments` | `measurements` | 1:N | `segment_id` | NO ACTION |
 | `segments` | `reservations` | 1:N, optional | `unassigned_segment_id` | NO ACTION |
-| `segments` | `kmz_groups` | 1:N, optional | `segment_id` | NO ACTION |
+| `segments` | `kmz_groups` | 1:N | `segment_id` | NO ACTION |
 | `routes` | `route_segments` | 1:N | `route_id` | NO ACTION |
 | `ports` | `cores` | 1:N (two FKs, optional) | `port_a_id`, `port_b_id` | NO ACTION |
 | `cores` | `measurements` | 1:N, optional | `core_id` | NO ACTION |

@@ -1,6 +1,6 @@
 """Route lines of one segment: the stored list, and how a staged line compares with it (same / replaces route / new).
 
-Used by the per-segment "KMZ routes" card. A route line is a kmz_groups row with route = true; hidden ones are skipped.
+Used by the per-segment "KMZ routes" card. A route line is a kmz_groups row; hidden ones are skipped.
 """
 import json
 
@@ -13,14 +13,14 @@ SELECT g.id, g.folder_path, g.name, u.filename,
        (COALESCE(u.created_at, g.created_at) AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS uploaded
 FROM kmz_groups g
 JOIN uploads u ON u.id = g.upload_id
-JOIN kmz_elements e ON e.group_id = g.id AND e.type = 'line'
-WHERE g.segment_id = :segment_id AND g.route AND g.hidden_at IS NULL
+JOIN kmz_elements e ON e.group_id = g.id
+WHERE g.segment_id = :segment_id AND g.hidden_at IS NULL
 GROUP BY g.id, u.id
 ORDER BY g.id
 """
 STORED_SHAPES_SQL = """
 SELECT ST_AsGeoJSON(e.geom) FROM kmz_elements e JOIN kmz_groups g ON g.id = e.group_id
-WHERE g.segment_id = :segment_id AND g.route AND g.hidden_at IS NULL AND e.type = 'line'
+WHERE g.segment_id = :segment_id AND g.hidden_at IS NULL
 ORDER BY g.id, e.id
 """
 # One staged line against the segment's visible routes: its km, and whether a stored line has the same shape.
@@ -29,7 +29,7 @@ WITH staged AS (SELECT ST_SetSRID(ST_GeomFromGeoJSON(:geometry), 4326) AS geom)
 SELECT ST_Length(staged.geom::geography) / 1000 AS distance_km,
        EXISTS (
            SELECT 1 FROM kmz_elements e JOIN kmz_groups g ON g.id = e.group_id
-           WHERE g.segment_id = :segment_id AND g.route AND g.hidden_at IS NULL AND e.type = 'line'
+           WHERE g.segment_id = :segment_id AND g.hidden_at IS NULL
            AND ST_Equals(ST_SnapToGrid(e.geom, 1e-6), ST_SnapToGrid(staged.geom, 1e-6))
        ) AS same
 FROM staged

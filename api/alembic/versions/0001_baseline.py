@@ -181,9 +181,7 @@ CREATE TABLE public.kmz_elements (
     id bigint NOT NULL,
     group_id bigint NOT NULL,
     name text DEFAULT ''::text NOT NULL,
-    type text NOT NULL,
-    geom public.geometry(Geometry,4326) NOT NULL,
-    CONSTRAINT kmz_elements_type_ck CHECK ((type = ANY (ARRAY['point'::text, 'line'::text, 'area'::text])))
+    geom public.geometry(Geometry,4326) NOT NULL
 );
 
 
@@ -215,15 +213,11 @@ CREATE TABLE public.kmz_groups (
     upload_id bigint NOT NULL,
     name text NOT NULL,
     folder_path text NOT NULL,
-    segment_id bigint,
-    site_id bigint,
+    segment_id bigint NOT NULL,
     hidden_at timestamp with time zone,
     hidden_by bigint,
     created_by bigint NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    route boolean DEFAULT false NOT NULL,
-    CONSTRAINT kmz_groups_one_target_ck CHECK ((num_nonnulls(segment_id, site_id) = 1)),
-    CONSTRAINT kmz_groups_route_needs_segment CHECK (((NOT route) OR (segment_id IS NOT NULL)))
+    created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 
@@ -1012,13 +1006,6 @@ CREATE INDEX kmz_groups_segment_id_ix ON public.kmz_groups USING btree (segment_
 
 
 --
--- Name: kmz_groups_site_id_ix; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX kmz_groups_site_id_ix ON public.kmz_groups USING btree (site_id);
-
-
---
 -- Name: kmz_groups_upload_id_ix; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1366,14 +1353,6 @@ ALTER TABLE ONLY public.kmz_groups
 
 ALTER TABLE ONLY public.kmz_groups
     ADD CONSTRAINT kmz_groups_segment_id_fkey FOREIGN KEY (segment_id) REFERENCES public.segments(id);
-
-
---
--- Name: kmz_groups kmz_groups_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.kmz_groups
-    ADD CONSTRAINT kmz_groups_site_id_fkey FOREIGN KEY (site_id) REFERENCES public.sites(id);
 
 
 --

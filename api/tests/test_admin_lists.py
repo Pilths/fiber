@@ -19,14 +19,14 @@ def add_kmz_group(db, w, segment_id, hidden):
     hidden_at = "now()" if hidden else "NULL"
     group = one(
         db,
-        "INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, route, hidden_at, created_by) "
-        f"VALUES (:up, 'g', 'g', :s, true, {hidden_at}, :u) RETURNING id",
+        "INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, hidden_at, created_by) "
+        f"VALUES (:up, 'g', 'g', :s, {hidden_at}, :u) RETURNING id",
         up=upload, s=segment_id, u=w["admin1"],
     )
     db.execute(
         text(
-            "INSERT INTO kmz_elements (group_id, type, geom) "
-            "VALUES (:g, 'line', ST_GeomFromText('LINESTRING(101 3, 102 4)', 4326))"
+            "INSERT INTO kmz_elements (group_id, geom) "
+            "VALUES (:g, ST_GeomFromText('LINESTRING(101 3, 102 4)', 4326))"
         ),
         {"g": group},
     )
