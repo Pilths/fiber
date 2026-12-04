@@ -63,20 +63,6 @@ FROM sites s LEFT JOIN sites l ON l.id = s.lrd_site_id
 WHERE s.active
 ORDER BY s.id
 """
-# Elements of every group that is not hidden, as one GeoJSON FeatureCollection.
-KMZ_ELEMENTS_SQL = """
-SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(json_build_object(
-    'type', 'Feature',
-    'geometry', ST_AsGeoJSON(e.geom)::json,
-    'properties', json_build_object(
-        'element_id', e.id, 'element_name', e.name, 'kind', e.kind,
-        'group_id', g.id, 'group_name', g.name,
-        'target', CASE WHEN g.segment_id IS NOT NULL THEN 'segment' ELSE 'site' END)
-) ORDER BY e.id), '[]'::json))
-FROM kmz_elements e
-JOIN kmz_groups g ON g.id = e.group_id
-WHERE g.hidden_at IS NULL AND NOT g.route
-"""
 
 
 def _ok(x: float | None, y: float | None) -> bool:
@@ -190,10 +176,6 @@ def map_sites(db: Session) -> dict[str, Any]:
                 continue
         feats.append({"type": "Feature", "properties": props, "geometry": {"type": "Point", "coordinates": [x, y]}})
     return {"type": "FeatureCollection", "features": feats, "not_drawn": not_drawn}
-
-
-def map_kmz_elements(db: Session) -> dict[str, Any]:
-    return db.execute(text(KMZ_ELEMENTS_SQL)).scalar_one()
 
 
 SEGMENT_SITES_SQL = """

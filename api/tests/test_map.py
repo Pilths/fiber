@@ -151,51 +151,6 @@ def test_segment_kmz_without_coordinates_is_404(client, db):
     assert client.get(f"/api/map/segments/{sid}/kmz", headers=H()).status_code == 404
 
 
-def kmz_group(db, name, target, target_id, hidden=False):
-    user = "(SELECT id FROM users WHERE username = 'planner1')"
-    upload = one(db, f"INSERT INTO uploads (user_id, filename, kind) VALUES ({user}, 'x.kmz', 'kmz') RETURNING id")
-    hidden_at = "now()" if hidden else "NULL"
-    return one(
-        db,
-        f"INSERT INTO kmz_groups (upload_id, name, folder_path, {target}_id, hidden_at, created_by) "
-        f"VALUES (:u, :n, :n, :t, {hidden_at}, {user}) RETURNING id",
-        u=upload, n=name, t=target_id,
-    )
-
-
-def kmz_element(db, group_id, name, kind, wkt):
-    return one(
-        db,
-        "INSERT INTO kmz_elements (group_id, name, kind, geom) "
-        "VALUES (:g, :n, :k, ST_GeomFromText(:w, 4326)) RETURNING id",
-        g=group_id, n=name, k=kind, w=wkt,
-    )
-
-
-def test_kmz_elements(client, db):
-    mkuser(db)
-    assert client.get("/api/map/kmz-elements").status_code == 401
-    site_id = site(db, "Hut", xy=(101.5, 3.0))
-    area_group = kmz_group(db, "Boundary", "site", site_id)
-    area = kmz_element(db, area_group, "Area", "area", "POLYGON((101 3, 101.2 3, 101.2 3.2, 101 3.2, 101 3))")
-    site_group = kmz_group(db, "Compound", "site", site_id)
-    point = kmz_element(db, site_group, "Gate", "point", "POINT(101.5 3.0)")
-    hidden_group = kmz_group(db, "Old", "site", site_id, hidden=True)
-    kmz_element(db, hidden_group, "Gone", "line", "LINESTRING(101 3, 102 3)")
-
-    body = client.get("/api/map/kmz-elements", headers=H()).json()
-    assert body["type"] == "FeatureCollection"
-    features = {feature["properties"]["element_id"]: feature for feature in body["features"]}
-    assert set(features) == {area, point}
-    area_props = features[area]["properties"]
-    assert area_props["target"] == "site"
-    assert area_props["group_name"] == "Boundary"
-    assert features[area]["geometry"]["type"] == "Polygon"
-    point_props = features[point]["properties"]
-    assert point_props["target"] == "site"
-    assert features[point]["geometry"] == {"type": "Point", "coordinates": [101.5, 3.0]}
-
-
 def test_route_kmz_merges_segments(client, db):
     import io
     import zipfile

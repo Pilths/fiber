@@ -26,20 +26,19 @@ def first_group(db):
     return one(db, "SELECT id FROM kmz_groups ORDER BY id LIMIT 1")
 
 
-def map_group_ids(client):
-    features = client.get("/api/map/kmz-elements").json()["features"]
-    return {feature["properties"]["group_id"] for feature in features}
+def hidden_at(db, group_id):
+    return one(db, "SELECT hidden_at FROM kmz_groups WHERE id = :i", i=group_id)
 
 
 def test_hide_then_show(client, db, admin, segments, sites):
     make_groups(client, segments, sites)
     group_id = first_group(db)
-    assert group_id in map_group_ids(client)
+    assert hidden_at(db, group_id) is None
     assert client.patch(f"{URL}/groups/{group_id}", json={"hidden": True}).json()["hidden"] is True
-    assert group_id not in map_group_ids(client)
+    assert hidden_at(db, group_id) is not None
     assert one(db, "SELECT hidden_by FROM kmz_groups WHERE id = :i", i=group_id) is not None
     assert client.patch(f"{URL}/groups/{group_id}", json={"hidden": False}).json()["hidden"] is False
-    assert group_id in map_group_ids(client)
+    assert hidden_at(db, group_id) is None
     rows = edits(db, "kmz_group", group_id, "hidden")
     assert [(row.old_value, row.new_value, row.upload_id) for row in rows] == [
         ("false", "true", None), ("true", "false", None)]

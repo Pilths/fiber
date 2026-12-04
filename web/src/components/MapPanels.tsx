@@ -53,17 +53,6 @@ function RouteLayerRows({ state }: { state: NetworkMapState }) {
   );
 }
 
-// Saved KMZ elements (areas, lines and points from KMZ uploads), drawn under the segments.
-function KmzLayerRow({ state }: { state: NetworkMapState }) {
-  return (
-    <label className="lrow">
-      <input type="checkbox" checked={state.kmzOn} onChange={(event) => state.setKmzOn(event.target.checked)} />
-      <i className="slot" aria-hidden="true"><i className="ll k" /></i>
-      KMZ drawings
-    </label>
-  );
-}
-
 // Site kinds: tick boxes with their marker shape, then the key's Selected line.
 function SiteLayerRows({ state }: { state: NetworkMapState }) {
   const siteLayers = state.siteLayers;
@@ -93,10 +82,7 @@ export function MapFilterPanel({ state, region }: { state: NetworkMapState; regi
       {region}
       <p className="text-xs text-muted-foreground">Number on a line = free cores</p>
       <div className="grid grid-cols-2 gap-x-3">
-        <div>
-          <RouteLayerRows state={state} />
-          <KmzLayerRow state={state} />
-        </div>
+        <RouteLayerRows state={state} />
         <SiteLayerRows state={state} />
       </div>
     </div>
