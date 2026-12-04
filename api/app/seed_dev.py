@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db import engine
-from app.environment import dev_password
+from app.seed_dev_env import dev_password
 from app.loss.service import calculated_loss_db
 
 # code, name, kind, (lon, lat) or None

@@ -14,5 +14,3 @@ Domain terms used in code, docs and reviews. Domain rules live in `CLAUDE.md`; t
 - **Span, segment, route (naming map)**: the code and UI keep their names. Code and UI "segment" is one cable from
   site A to site B, which the owner calls a span. Code and UI "route" is several of them end to end, which the owner
   calls a segment. A later rename only has to follow this map.
-- **Events view**: `events_v`, a read-only view over `reservation_events` and `data_edits` with one shape (entity
-  type, entity ID, action, actor, time, remark, before, after). The history screens read only from it.

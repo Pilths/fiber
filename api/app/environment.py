@@ -1,7 +1,6 @@
 """Environment switches that decide how safe the running API is."""
 import logging
 import os
-import sys
 
 logger = logging.getLogger("app.environment")
 
@@ -29,10 +28,6 @@ def database_url() -> str:
     return os.environ["DATABASE_URL"]
 
 
-def dev_password() -> str:
-    return os.environ.get("DEV_PASSWORD", "dev-password-123")  # development only
-
-
 def dev_header_allowed() -> bool:
     """The X-Dev-User header logs in as any user, so it needs two switches, not one copied APP_ENV."""
     return app_env() == "development" and dev_header_flag()
@@ -44,12 +39,6 @@ def cookie_secure() -> bool:
     if explicit is not None:
         return explicit == "1"
     return app_env() == "production"
-
-
-def require_development(script_name: str) -> None:
-    """Exit with a message unless APP_ENV=development. Dev seed scripts call this first."""
-    if app_env() != "development":
-        sys.exit(f"{script_name} runs only when APP_ENV=development")
 
 
 def unsafe_settings() -> list[str]:

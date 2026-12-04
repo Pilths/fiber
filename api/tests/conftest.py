@@ -61,8 +61,10 @@ def client(db):
 @pytest.fixture(autouse=True)
 def clear_login_throttle():
     # Every test client shares one address, so failed logins would add up across tests.
-    from app.auth.router import clear_login_throttle as clear
+    from app.auth.router import _failed_logins, _failed_logins_lock
 
-    clear()
+    with _failed_logins_lock:
+        _failed_logins.clear()
     yield
-    clear()
+    with _failed_logins_lock:
+        _failed_logins.clear()

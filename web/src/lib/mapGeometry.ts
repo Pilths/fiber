@@ -10,21 +10,21 @@ export type Point = [number, number];
 export type Size = { w: number; h: number };
 
 export const MALAYSIA: Bounds = [99.5, 0.8, 119.5, 7.5];
-export const TILE = 512;
+const TILE = 512;
 export const MIN_ZOOM = 4;
 export const MAX_ZOOM = 18;
 const MAX_FIT_ZOOM = 12;
 
-export function mercatorX(lng: number): number {
+function mercatorX(lng: number): number {
   return (lng + 180) / 360;
 }
 
-export function mercatorY(lat: number): number {
+function mercatorY(lat: number): number {
   const sine = Math.sin((lat * Math.PI) / 180);
   return 0.5 - Math.log((1 + sine) / (1 - sine)) / (4 * Math.PI);
 }
 
-export function latitudeOf(y: number): number {
+function latitudeOf(y: number): number {
   return (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 }
 
@@ -74,7 +74,7 @@ export function panned(start: Camera, dx: number, dy: number): Camera {
 }
 
 // Point at half the drawn length, so a chip sits on its line even when the line is shaped.
-export function midpoint(points: Point[]): Point {
+function midpoint(points: Point[]): Point {
   const lengths = points.slice(1).map((point, i) => {
     const previous = points[i];
     return Math.hypot(point[0] - previous[0], point[1] - previous[1]);
@@ -94,7 +94,7 @@ export function midpoint(points: Point[]): Point {
 }
 
 // Greedy declutter: each box is placed only if it overlaps nothing placed before it.
-export function makePlacer(reserved: number[][]) {
+function makePlacer(reserved: number[][]) {
   const placed = [...reserved];
   const overlaps = (box: number[]) =>
     placed.some((other) => box[0] < other[2] && box[2] > other[0] && box[1] < other[3] && box[3] > other[1]);

@@ -24,7 +24,7 @@ function sameName(first: string, second: string): boolean {
 }
 
 // The id the picked name stands for, or null when no item in the list has that name.
-export function pickedId(choice: GroupChoice, lists: TargetLists | null): number | null {
+function pickedId(choice: GroupChoice, lists: TargetLists | null): number | null {
   if (choice.target === "skip" || lists == null) {
     return null;
   }
@@ -56,7 +56,7 @@ function defaultChoice(group: KmzGroup): GroupChoice {
   };
 }
 
-export async function loadTargetLists(): Promise<TargetLists> {
+async function loadTargetLists(): Promise<TargetLists> {
   const [segments, sites] = await Promise.all([
     api.get("/api/segments"),
     api.get("/api/map/sites"),

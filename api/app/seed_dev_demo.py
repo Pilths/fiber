@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.users import log_user_edit
 from app.db import engine
-from app.environment import require_development
+from app.seed_dev_env import require_development
 from app.loss.service import calculated_loss_db
 
 PREFIX = "DEMO-"

@@ -37,7 +37,7 @@ async function loadNetwork(): Promise<{ segments: Map<number, SegmentInfo>; site
 }
 
 // A line equal to a stored route, or drawn twice in the file, starts in Skipped.
-export function startsTicked(line: RouteLine): boolean {
+function startsTicked(line: RouteLine): boolean {
   return !line.same && !line.duplicate;
 }
 

@@ -93,7 +93,7 @@ export function groupCores(reservation: Reservation) {
 }
 
 // Segment names of a reservation: the named cores' segments, then the count-only segment.
-export function segmentNames(reservation: Reservation): string[] {
+function segmentNames(reservation: Reservation): string[] {
   const names = groupCores(reservation).map(([segment]) => segment);
   const counted = reservation.unassigned_segment;
   if (counted && !names.includes(counted)) {

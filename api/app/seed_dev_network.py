@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db import engine
-from app.environment import require_development
+from app.seed_dev_env import require_development
 from app.seed_dev import CORES, dev_port_label
 from app.seed_dev import SEGMENTS as OLD_SEGMENTS
 from app.seed_dev import SET_PLACE_SQL, SITE_PLACE

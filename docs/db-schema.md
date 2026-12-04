@@ -1,6 +1,6 @@
 # Database schema (as built)
 
-Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0001` (the single baseline; before it, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key).
+Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0003`: the baseline `0001` (before it, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key), `0002` dropped the `building` site kind, `0003` dropped the unused `events_v` view.
 
 Facts that shape the ERD:
 
@@ -275,7 +275,6 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `core_status_v` | view | One status word per core: `Available`, `Requested`, `Reserved`, `In use`. Uses `cores.in_use` and the last event of the holding reservation. |
 | `reservation_state_v` | view | Per reservation: `status` (`pending`, `approved`, `ended`, `rejected`, `withdrawn`), last event, `stale_since`, `is_stale` (3-month rule, Asia/Kuala_Lumpur). |
 | `reservation_unassigned_v` | view | Remaining count-only cores per reservation and segment. |
-| `events_v` | view | `reservation_events` and `data_edits` merged into one audit feed with actor name, remark and before/after. |
 | `forbid_change()` | trigger function | Raises `<table> is append-only`. Attached as `BEFORE UPDATE OR DELETE` on `reservations`, `reservation_events`, `reservation_cores`, `release_cores`, `assign_cores`, `service_cores`, `measurements` and `data_edits`. |
 
 ## 2. What each table is for

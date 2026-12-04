@@ -21,7 +21,7 @@ type Options<O, M extends Method> = {
 // build, so this is compiled out) and only after someone picks a user in the switcher. The API also ignores the
 // header unless APP_ENV=development. Signing in or out with a password clears it, so the cookie decides.
 export const DEV_USERS = ["planner1", "planner2", "admin1", "admin2"];
-export const devUser = (): string | undefined => {
+const devUser = (): string | undefined => {
   if (!import.meta.env.DEV) {
     return undefined;
   }
