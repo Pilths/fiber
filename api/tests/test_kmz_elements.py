@@ -1,4 +1,4 @@
-"""KMZ elements: parser (shapes, styles, counts), folder tree, route line apply."""
+"""KMZ elements: line parser, folder tree, route line apply."""
 import io
 import json
 import zipfile
@@ -61,47 +61,37 @@ def first_folder_elements(body):
     return elements_in_folder(folder)
 
 
-def test_polygon_with_hole_and_style_url():
-    body = folder_xml("f", placemark("Block", polygon_xml(SQUARE, HOLE), "<styleUrl>#map</styleUrl>"))
-    [element] = first_folder_elements(body)
-    assert element["kind"] == "area"
-    assert element["name"] == "Block"
-    assert element["geometry"]["type"] == "Polygon"
-    assert len(element["geometry"]["coordinates"]) == 2
-    assert element["geometry"]["coordinates"][0][0] == [101.4, 2.9]  # altitude dropped
+def line(name, points):
+    return placemark(name, f"<LineString><coordinates>{coords(points)}</coordinates></LineString>")
 
 
-def test_inline_style_point_and_degenerate_shapes():
-    inline = "<Style><LineStyle><color>ff00ff00</color></LineStyle></Style>"
+def test_only_lines_are_read_points_and_areas_are_ignored():
     body = folder_xml("f", (
-        placemark("POE", point_xml(101.5, 3.0), inline)
-        + placemark("short", f"<LineString><coordinates>{coords([(101.5, 3.0)])}</coordinates></LineString>")
-        + placemark("flat ring", ring_xml([(101.4, 2.9), (101.6, 2.9)]))
+        placemark("Block", polygon_xml(SQUARE, HOLE), "<styleUrl>#map</styleUrl>")
+        + placemark("POE", point_xml(101.5, 3.0))
+        + line("cable", [(101.4, 2.9), (101.5, 3.0)])
     ))
     [element] = first_folder_elements(body)
-    assert element["kind"] == "point"
-    assert element["geometry"] == {"type": "Point", "coordinates": [101.5, 3.0]}
+    assert element["name"] == "cable"
+    assert element["geometry"] == {"type": "LineString", "coordinates": [[101.4, 2.9], [101.5, 3.0]]}  # no altitude
 
 
-def test_multigeometry_splits_by_kind_and_linear_ring_is_area():
+def test_lines_of_one_multigeometry_become_one_multilinestring():
     multi = (
-        "<MultiGeometry>" + polygon_xml(SQUARE) + polygon_xml(HOLE) + point_xml(101.5, 3.0)
+        "<MultiGeometry>" + polygon_xml(SQUARE) + point_xml(101.5, 3.0)
         + f"<LineString><coordinates>{coords([(101.4, 2.9), (101.5, 3.0)])}</coordinates></LineString>"
+        + f"<LineString><coordinates>{coords([(101.5, 3.0), (101.6, 3.1)])}</coordinates></LineString>"
         + "</MultiGeometry>"
     )
-    body = folder_xml("f", placemark("Area", multi) + placemark("ring", ring_xml(SQUARE)))
-    elements = first_folder_elements(body)
-    kinds = [(element["name"], element["kind"], element["geometry"]["type"]) for element in elements]
-    assert kinds == [
-        ("Area", "point", "Point"), ("Area", "line", "LineString"), ("Area", "area", "MultiPolygon"),
-        ("ring", "area", "Polygon"),
-    ]
+    [element] = first_folder_elements(folder_xml("f", placemark("Two", multi)))
+    assert element["geometry"]["type"] == "MultiLineString"
+    assert len(element["geometry"]["coordinates"]) == 2
 
 
 def test_child_folders_are_not_entered_but_wrappers_are():
-    body = folder_xml("outer", placemark("a", point_xml(101.5, 3.0))
-                      + "<Wrapper>" + placemark("b", point_xml(101.5, 3.1)) + "</Wrapper>"
-                      + folder_xml("inner", placemark("c", point_xml(101.5, 3.2))))
+    body = folder_xml("outer", line("a", [(101.4, 2.9), (101.5, 3.0)])
+                      + "<Wrapper>" + line("b", [(101.4, 3.0), (101.5, 3.1)]) + "</Wrapper>"
+                      + folder_xml("inner", line("c", [(101.4, 3.1), (101.5, 3.2)])))
     assert [element["name"] for element in first_folder_elements(body)] == ["a", "b"]
 
 
