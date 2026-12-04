@@ -18,7 +18,7 @@ const FIELD: Record<string, string> = {
   site_b_id: "Site B (id)", survey_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
   route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
-export const SECTIONS = ["North to North", "North to Central", "Central to South", "South to South"];
+export const SECTIONS = ["North to North", "North to Central", "Central to Central", "Central to South", "South to South"];
 const lbl = "lbl mb-1 block text-body! text-foreground!";
 
 // Latest edits of one item as a table, newest first (same look as the reservation history).

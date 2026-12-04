@@ -320,7 +320,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Segment region | `North`, `Central`, `South`, `East Coast` | `segments.region`, CHECK `segments_region_ck` (NULL allowed) | No |
 | Route type | Trunk, Metro, DC-DC, DC-TOC | Derived from end-site kinds on every read; no column | No |
 | Fiber cut | true / false | `segments.fiber_cut` boolean | No |
-| Segment section | North to North, North to Central, Central to South, South to South (UI dropdown) | `segments.section`, plain text, **no CHECK** | **Yes** |
+| Segment section | North to North, North to Central, Central to Central, Central to South, South to South (UI dropdown) | `segments.section`, plain text, **no CHECK** | **Yes** |
 | Segment route label | R1 and so on | `segments.route`, plain text | **Yes** (by design) |
 | Upload kind | `excel`, `kmz`, `site_master`, `segment_list`, `data_file` | `uploads.kind`, CHECK | No |
 | Upload state | `staged`, `confirmed`, `discarded` | `uploads.status`, CHECK | No |
