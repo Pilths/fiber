@@ -1,15 +1,14 @@
 """baseline: the whole schema in one step
 
-Revision ID: 0017
+Revision ID: 0001
 Revises:
 
-Squashed on 4 Dec 2026 from migrations 0001-0017 (the last one was 0017_schema_tidy). The id stays 0017 so a
-database already at 0017 needs nothing; alembic/env.py moves a database at 0016 to 0017. New migrations start
-at 0018 with down_revision = "0017".
+The first migration. It is a pg_dump of the schema the project reached on 4 Dec 2026 (the earlier migration
+history was folded into it before the handover). New migrations start at 0002 with down_revision = "0001".
 """
 from alembic import op
 
-revision = "0017"
+revision = "0001"
 down_revision = None
 branch_labels = None
 depends_on = None
