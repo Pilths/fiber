@@ -45,12 +45,12 @@ def ensure_segment(db: Any, counts: dict[str, int], a: int, b: int, p: dict[str,
     segment = find_segment(db, a, b)
     if segment:
         return segment
-    segment_id = one(db, "INSERT INTO segments (site_a_id, site_b_id, region, distance_km, survey_cores) "
+    segment_id = one(db, "INSERT INTO segments (site_a_id, site_b_id, region, distance_km, verified_cores) "
                       "VALUES (:a, :b, :g, :d, :c) RETURNING id", a=a, b=b, g=p.get("region"), d=p.get("distance_km"),
-                  c=p.get("survey_cores"))
+                  c=p.get("verified_cores"))
     counts["segments"] = counts.get("segments", 0) + 1
-    if p.get("survey_cores"):
-        counts["cores"] = counts.get("cores", 0) + add_cores(db, segment_id, p["survey_cores"])
+    if p.get("verified_cores"):
+        counts["cores"] = counts.get("cores", 0) + add_cores(db, segment_id, p["verified_cores"])
     return segment_id, a
 
 
@@ -80,10 +80,10 @@ def place_reservation(db: Any, counts: dict[str, int], p: dict[str, Any], site_i
         )
         counts["customers"] = counts.get("customers", 0) + 1
     res = one(db, "INSERT INTO reservations (customer_id, planner_id, planned_date, imported, group_label, additional, "
-                  "remark, srf_id, opportunity_id, port_info_raw, unassigned_cores, unassigned_segment_id) VALUES "
+                  "remark, srf_id, opportunity_id, port_info_excel, unassigned_cores, unassigned_segment_id) VALUES "
                   "(:c, :u, :pd, true, :gl, :ad, :rm, :sr, :op, :pi, :uc, :us) RETURNING id",
               c=cust, u=creator_id, pd=p["planned_date"], gl=p["group_label"], ad=p["additional"],
-              rm=p["remark"], sr=p.get("srf_id"), op=p.get("opportunity_id"), pi=p["port_info_raw"],
+              rm=p["remark"], sr=p.get("srf_id"), op=p.get("opportunity_id"), pi=p["port_info_excel"],
               uc=p["unassigned_cores"], us=segment_id if p["unassigned_cores"] else None)
     ev = "INSERT INTO reservation_events (reservation_id, type, user_id) VALUES (:r, :t, :u)"
     db.execute(text(ev), {"r": res, "t": "requested", "u": creator_id})

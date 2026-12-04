@@ -10,7 +10,7 @@ BLANKS = {"", "tba", "n/a", "na", "-", "tbc"}
 DROP_LIMIT = (9, 10)  # a sheet with file rows * 10 <= database rows * 9 (10% or more fewer) is blocked
 UPLOAD_REMARKS = "site master upload"
 LOCATION_FIELDS = {"location", "geom", "lat", "lon", "latitude", "longitude"}
-SHEETS = {  # kind: (required header keys, expected-headers text, entity, own header keys)
+SHEETS = {  # kind: (required header keys, expected-headers text, entity, header keys the sheet reads)
     "sites": (
         ("sitename", "latitudeindecimal", "longitudeindecimal"),
         "site_name, latitude_in_decimal, longitude_in_decimal",
@@ -83,17 +83,8 @@ class DbSite:
     active: bool
     lat: float | None
     lon: float | None
-    details: dict[str, Any]
-    lrd_id: int | None  # old DC List rows have one; kept as stored, never written by an upload
     state: str | None = None
     city: str | None = None
-
-    @property
-    def cls(self) -> str:
-        # old DC List rows (a DC with an LRD site) are not part of the Sites sheet and are left alone
-        if self.kind == "data_center" and self.lrd_id is not None:
-            return "dc_list"
-        return "sites"
 
 
 @dataclass

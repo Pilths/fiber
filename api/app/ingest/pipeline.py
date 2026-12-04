@@ -13,11 +13,12 @@ from app.ingest.uploads import finish_upload, lock_staged_upload
 from app.routing.graph import invalidate as invalidate_routes
 
 INSERT_STAGED_ROWS_SQL = """
-INSERT INTO upload_rows (upload_id, row_group, entity, payload, warnings, sheet, row_number, status, reason, raw)
+INSERT INTO upload_rows (upload_id, row_group, entity, payload, warnings, sheet, row_number, status, reason,
+                         excel_cells)
 VALUES (:upload_id, :row_group, :entity, CAST(:payload AS jsonb), CAST(:warnings AS jsonb), :sheet, :row_number,
         :status, :reason, CAST(:raw AS jsonb))
 """
-STAGED_ROW_COLUMNS = "id, entity, row_number, sheet, status, reason, raw, warnings, payload"
+STAGED_ROW_COLUMNS = "id, entity, row_number, sheet, status, reason, excel_cells AS raw, warnings, payload"
 
 
 def insert_staged_rows(db: Session, rows: list[dict[str, Any]]) -> None:

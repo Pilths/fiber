@@ -43,8 +43,9 @@ def endpoints(db: Session) -> list[dict[str, Any]]:
     Order: N-N, N-C, ... then no section, then name.
     """
     rows = db.execute(text(
-        "SELECT s.id, s.name, s.kind, array_remove(array_agg(DISTINCT p.section), NULL) AS sections FROM sites s "
-        "JOIN segments p ON s.id IN (p.site_a_id, p.site_b_id) GROUP BY s.id, s.name, s.kind")).mappings().all()
+        "SELECT s.id, s.name, s.type AS kind, array_remove(array_agg(DISTINCT p.section), NULL) AS sections "
+        "FROM sites s "
+        "JOIN segments p ON s.id IN (p.site_a_id, p.site_b_id) GROUP BY s.id, s.name, s.type")).mappings().all()
     rows = sorted(rows, key=lambda r: (min(map(_section_rank, r["sections"]), default=(9, 9)), r["name"], r["id"]))
     return [{"id": r["id"], "name": r["name"], "kind": r["kind"]} for r in rows]
 
@@ -113,7 +114,7 @@ def find_routes(db: Session, frm: int, to: int, cores_needed: int, sort: str) ->
             segments.append({"segment_id": sid, "name": f"{s['site_a']} - {s['site_b']}",
                           "site_a": names[u], "site_b": names[v],
                           "km": None if s["distance_km"] is None else float(s["distance_km"]),
-                          "free_to_reserve": s["free_to_reserve"], "surveyed": s["survey_cores"] is not None,
+                          "free_to_reserve": s["free_to_reserve"], "surveyed": s["verified_cores"] is not None,
                           "health": s["health"],
                           "short": s["health"] != "free" or s["free_to_reserve"] < cores_needed,
                           "route_label": labels.get(sid), "measured": lo["measured_db"] is not None,

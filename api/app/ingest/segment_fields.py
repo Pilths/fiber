@@ -14,10 +14,10 @@ FIELD_TYPES = {
     "distance_km": "numeric",
     "route": "text",
     "section": "text",
-    "survey_cores": "integer",
+    "verified_cores": "integer",
     "cable_size": "integer",
 }
-NUMBER_FIELDS = ("distance_km", "survey_cores", "cable_size")
+NUMBER_FIELDS = ("distance_km", "verified_cores", "cable_size")
 
 
 def same_value(field_name: str, old: Any, new: Any) -> bool:

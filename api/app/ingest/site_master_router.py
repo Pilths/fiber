@@ -151,7 +151,7 @@ def current(db: DB) -> CurrentOut:
     rows_ = db.execute(text(
         "SELECT u.id AS upload_id, u.filename, u.status, u.created_at AS uploaded_at, u.confirmed_at AS applied_at, "
         "usr.username AS uploaded_by, u.summary FROM uploads u JOIN users usr ON usr.id = u.user_id "
-        "WHERE u.kind = 'site_master' ORDER BY u.id DESC")).mappings().all()
+        "WHERE u.type = 'site_master' ORDER BY u.id DESC")).mappings().all()
     confirmed = [row for row in rows_ if row["status"] == "confirmed"]
     newest_first = sorted(confirmed, key=lambda row: (row["applied_at"], row["upload_id"]), reverse=True)
     cur = newest_first[0] if newest_first else None

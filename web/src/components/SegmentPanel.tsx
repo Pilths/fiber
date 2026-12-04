@@ -28,7 +28,7 @@ export function SegmentPanel({ me, inventory, detail, admin, onAssign }: Segment
       <section id="cores" className="card scroll-mt-4" aria-labelledby="cores-h">
         <div className="card-h items-center"><h2 id="cores-h">Cores</h2></div>
         {inventory.sent != null && <Sent id={inventory.sent} onClose={() => inventory.setSent(null)} />}
-        {detail.survey_cores == null ? (
+        {detail.verified_cores == null ? (
           <NotSurveyed detail={detail} admin={admin} />
         ) : (
           <CoresTable key={`${detail.id}-${inventory.focusCoreId}`} detail={detail}

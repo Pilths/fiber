@@ -58,7 +58,6 @@ def _site_kind(site_type: Any) -> str | None:
 
 
 def _parse_row(kind: str, headers: list[str], values: tuple[Any, ...]) -> Item:
-    own = SHEETS[kind][3]
     raw = {header: _json(value) for header, value in zip(headers, values) if header and not blank(value)}
     item = Item(0, raw, {})  # raw, as read
     values = tuple(clean(value) for value in values)
@@ -75,12 +74,7 @@ def _parse_row(kind: str, headers: list[str], values: tuple[Any, ...]) -> Item:
         lat = None
         lon = None
 
-    details = {
-        header: _json(value)
-        for header, value in zip(headers, values)
-        if header and hkey(header) not in own and not isblank(value)
-    }
-    parsed: dict[str, Any] = {"key": key, "lat": lat, "lon": lon, "details": details}
+    parsed: dict[str, Any] = {"key": key, "lat": lat, "lon": lon}
     if not key:
         reasons.append("site_name is blank")
     else:
@@ -105,7 +99,7 @@ def _parse_row(kind: str, headers: list[str], values: tuple[Any, ...]) -> Item:
 def _unreadable_row(headers: list[str], values: tuple[Any, ...], error: Exception) -> Item:
     raw = {header: _json(value) for header, value in zip(headers, values) if header and not blank(value)}
     reason = f"could not parse row: {type(error).__name__}: {error}"
-    return Item(0, raw, {"key": None, "details": {}, "reasons": [reason]})
+    return Item(0, raw, {"key": None, "reasons": [reason]})
 
 
 def _parse_rows(ws: Any, kind: str, header_row: int, headers: list[str]) -> list[Item]:

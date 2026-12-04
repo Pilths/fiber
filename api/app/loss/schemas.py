@@ -24,7 +24,6 @@ class SegmentLoss(BaseModel):
     level: Level | None
     last_test_date: date | None
     test_method: str | None
-    field_team: str | None
     worst_core_number: int | None = None
     measured_cores: int = 0
     total_cores: int = 0
@@ -33,10 +32,9 @@ class SegmentLoss(BaseModel):
 
 class MeasurementOut(BaseModel):
     loss_db: Db
-    tested_on: date | None
+    tested_date: date | None
     created_at: datetime
     test_method: str | None
-    field_team: str | None
     core_number: int | None = None
 
 
@@ -48,9 +46,8 @@ class CoreLoss(BaseModel):
     difference_db: Db | None
     deviation_pct: Pct | None
     level: Level | None
-    tested_on: date | None
+    tested_date: date | None
     test_method: str | None
-    field_team: str | None
     history: list[MeasurementOut]
 
 

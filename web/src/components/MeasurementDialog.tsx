@@ -32,7 +32,6 @@ function useMeasurementForm(core: Core, onSaved: () => void, onClose: () => void
   const [lossText, setLossText] = useState("");
   const [testedOn, setTestedOn] = useState(today);
   const [testMethod, setTestMethod] = useState("");
-  const [fieldTeam, setFieldTeam] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,9 +47,8 @@ function useMeasurementForm(core: Core, onSaved: () => void, onClose: () => void
     setError(null);
     const body = {
       loss_db: Number(lossText),
-      tested_on: testedOn,
+      tested_date: testedOn,
       test_method: testMethod.trim() || null,
-      field_team: fieldTeam.trim() || null,
     };
     try {
       await api.post("/api/admin/cores/{core_id}/measurements", { path: { core_id: core.id }, body });
@@ -64,7 +62,7 @@ function useMeasurementForm(core: Core, onSaved: () => void, onClose: () => void
 
   return {
     today, lossText, setLossText, testedOn, setTestedOn, testMethod, setTestMethod,
-    fieldTeam, setFieldTeam, fieldErrors, error, busy, submit,
+    fieldErrors, error, busy, submit,
   };
 }
 
@@ -105,10 +103,6 @@ export function MeasurementDialog({ core, onClose, onSaved }: { core: Core; onCl
           <span className={LABEL}>Test type</span>
           <input className="field" placeholder="e.g. OTDR"
             value={form.testMethod} onChange={(event) => form.setTestMethod(event.target.value)} />
-        </label>
-        <label className="block">
-          <span className={LABEL}>Field team</span>
-          <input className="field" value={form.fieldTeam} onChange={(event) => form.setFieldTeam(event.target.value)} />
         </label>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>

@@ -10,7 +10,7 @@ from app.db import get_db
 from app.environment import dev_header_allowed
 
 COOKIE = "fiber_session"
-USER_COLS = "u.id, u.username, u.display_name, u.role, u.must_change_password"
+USER_COLS = "u.id, u.username, u.role, u.must_change_password"
 
 
 class PasswordChangeRequired(Exception):
@@ -20,7 +20,6 @@ class PasswordChangeRequired(Exception):
 class CurrentUser(BaseModel):
     id: int
     username: str
-    display_name: str
     role: str
     must_change_password: bool = False
 

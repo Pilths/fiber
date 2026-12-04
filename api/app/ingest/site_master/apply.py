@@ -8,7 +8,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.admin_edits.history import log_edits_for_user
-from app.ingest.checks import norm
 from app.ingest.site_master.evaluate import (
     evaluate,
     is_protected,
@@ -30,20 +29,20 @@ from app.ingest.uploads import ApplyError
 from app.routing.graph import invalidate as invalidate_routes
 
 INSERT_SITE_SQL = """
-INSERT INTO sites (name, kind, geom, details, state, city)
+INSERT INTO sites (name, type, geom, state, city)
 VALUES (:name, :kind,
         ST_SetSRID(ST_MakePoint(CAST(:lon AS double precision), CAST(:lat AS double precision)), 4326),
-        CAST(:details AS jsonb), :state, :city)
+        :state, :city)
 """
 UPDATE_SITE_SQL = """
-UPDATE sites SET name = :name, kind = :kind,
+UPDATE sites SET name = :name, type = :kind,
        geom = ST_SetSRID(ST_MakePoint(CAST(:lon AS double precision), CAST(:lat AS double precision)), 4326),
-       details = CAST(:details AS jsonb), lrd_site_id = :lrd_site_id, active = :active,
+       active = :active,
        state = :state, city = :city
 WHERE id = :id
 """
 SITE_MASTER_UPLOAD_SQL = """
-SELECT id, filename, status, summary FROM uploads WHERE id = :upload_id AND kind = 'site_master'
+SELECT id, filename, status, summary FROM uploads WHERE id = :upload_id AND type = 'site_master'
 """
 INSERT_OVERRIDE_EDIT_SQL = """
 INSERT INTO data_edits (entity, entity_id, field, old_value, new_value, remarks, user_id, upload_id)
@@ -57,14 +56,6 @@ WHERE id = :upload_id
 """
 
 
-def _set_detail(details: dict[str, Any], key: str, value: Any) -> None:
-    """Replace a detail whatever the spelling of its key; None removes it."""
-    for existing in [existing for existing in details if norm(existing) == norm(key)]:
-        del details[existing]
-    if value is not None:
-        details[key] = value
-
-
 def _site_values(row: DbSite) -> dict[str, Any]:
     """Column values of a site as stored; the SQL parameters of UPDATE_SITE_SQL."""
     return {
@@ -73,8 +64,6 @@ def _site_values(row: DbSite) -> dict[str, Any]:
         "kind": row.kind,
         "lat": row.lat,
         "lon": row.lon,
-        "details": dict(row.details),
-        "lrd_site_id": row.lrd_id,
         "active": row.active,
         "state": row.state,
         "city": row.city,
@@ -97,8 +86,6 @@ def _apply_changes(row: DbSite, item: Item) -> tuple[dict[str, Any], list[tuple]
             final["active"] = True
         elif field_name in ("kind", "state", "city"):
             final[field_name] = new
-        else:
-            _set_detail(final["details"], field_name.removeprefix("details."), new)
         done.append((field_name, change["old"], new))
     return final, done
 
@@ -118,7 +105,6 @@ def _new_site(item: Item) -> dict[str, Any]:
         "kind": item.parsed.get("kind") or "site",
         "lat": item.parsed["lat"],
         "lon": item.parsed["lon"],
-        "details": json.dumps(dict(item.parsed["details"])),
         "state": item.parsed.get("state"),
         "city": item.parsed.get("city"),
     }
@@ -126,7 +112,6 @@ def _new_site(item: Item) -> dict[str, Any]:
 
 def _deactivated_site(missing: DbSite) -> dict[str, Any]:
     values = _site_values(missing)
-    values["details"] = json.dumps(missing.details)
     values["active"] = False
     return values
 
@@ -159,7 +144,7 @@ def apply_sheet(
     edits: list[tuple] = []
 
     def record_update(row: DbSite, final: dict[str, Any], done: list[tuple]) -> None:
-        updates.append({**final, "details": json.dumps(final["details"])})
+        updates.append(final)
         edits.extend((row.id, field_name, old, new) for field_name, old, new in done)
 
     for item in result.items:

@@ -209,7 +209,7 @@ def _reservation(row: RowResult, fields: dict[str, Any], known: set[str]) -> Non
         reasons.append("Customer is blank")
 
     parsed["remark"] = _text(fields.get(norm("Remark")))
-    parsed["port_info_raw"] = _text(fields.get(norm("Port info (legacy)")))
+    parsed["port_info_excel"] = _text(fields.get(norm("Port info (legacy)")))
     parsed["legacy_core_assignment"] = _text(fields.get(norm("Core assignment (legacy)")))
     parsed["opportunity_id"] = _first(fields, OPPORTUNITY_HEADERS)
 

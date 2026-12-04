@@ -15,7 +15,7 @@ Entity = Literal["core", "segment", "site", "kmz_group"]
 HISTORY_SHOWN = 10  # history rows returned with an item, newest first
 
 HISTORY_SQL = """
-SELECT d.field, d.old_value, d.new_value, d.remarks, d.user_id, u.display_name AS "user", d.created_at AS at
+SELECT d.field, d.old_value, d.new_value, d.remarks, d.user_id, u.username AS "user", d.created_at AS at
 FROM data_edits d JOIN users u ON u.id = d.user_id
 WHERE d.entity = :entity AND d.entity_id = :entity_id
 ORDER BY d.created_at DESC, d.id DESC LIMIT :limit

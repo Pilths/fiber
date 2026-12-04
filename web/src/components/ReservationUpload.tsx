@@ -57,7 +57,7 @@ const OTHER: Group[] = [
 ];
 const CHIPS: GroupInfo<Group>[] = OTHER.map((group) => ({ g: group, ...GROUP[group] }));
 const SEGMENT_GROUPS: Group[] = ["new", "changed", "unchanged", "missing"];
-const FIELD: Record<string, string> = { region: "Region", distance_km: "Distance (km)", survey_cores: "Verified cores" };
+const FIELD: Record<string, string> = { region: "Region", distance_km: "Distance (km)", verified_cores: "Verified cores" };
 
 const TEXT: Record<string, string> = {
   "h-red": "font-semibold text-red",

@@ -27,7 +27,7 @@ const FIELD: Record<Row["changes"][number]["field"], string> = {
   distance_km: "Distance (km)",
   route: "Route",
   section: "Section",
-  survey_cores: "Verified cores",
+  verified_cores: "Verified cores",
   cable_size: "Total cores",
 };
 

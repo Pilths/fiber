@@ -27,7 +27,7 @@ TZ = "'Asia/Kuala_Lumpur'"
 
 RES_SQL = f"""
 SELECT r.id, COALESCE(cc.customer_id, r.customer_id) AS customer_id, cu.name AS customer,
-  r.planner_id, pu.display_name AS planner, COALESCE(cd.planned_date, r.planned_date) AS planned_date,
+  r.planner_id, pu.username AS planner, COALESCE(cd.planned_date, r.planned_date) AS planned_date,
   st.status, st.last_event, st.last_event_at, st.last_remarks, st.is_stale AS stale,
   COALESCE((now() AT TIME ZONE {TZ})::date - (st.last_event_at AT TIME ZONE {TZ})::date, 0) AS age_days,
   r.unassigned_cores, COALESCE(un.remaining, 0) AS remaining_unassigned, r.unassigned_segment_id,
@@ -59,7 +59,7 @@ JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
 LEFT JOIN ports pa ON pa.id = c.port_a_id
 LEFT JOIN ports pb ON pb.id = c.port_b_id
 LEFT JOIN LATERAL (SELECT x.loss_db FROM measurements x WHERE x.core_id = c.id
-  ORDER BY coalesce(x.tested_on, (x.created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date) DESC,
+  ORDER BY coalesce(x.tested_date, (x.created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date) DESC,
            x.created_at DESC, x.id DESC LIMIT 1) m ON true
 LEFT JOIN core_holds h ON h.core_id = rc.core_id AND h.reservation_id = rc.reservation_id
 WHERE rc.reservation_id = ANY(CAST(:ids AS bigint[]))
@@ -120,7 +120,7 @@ VALUES (:reservation_id, :type, :user_id, :remarks, :customer_id, :planned_date)
 LOCK_SEGMENTS_SQL = "SELECT id FROM segments WHERE id = ANY(CAST(:ids AS bigint[])) ORDER BY id FOR UPDATE"
 
 CORE_ROWS_SQL = """
-SELECT c.id, c.segment_id, v.status, (s.survey_cores IS NOT NULL AND c.number > s.survey_cores) AS hidden
+SELECT c.id, c.segment_id, v.status, (s.verified_cores IS NOT NULL AND c.number > s.verified_cores) AS hidden
 FROM cores c JOIN core_status_v v ON v.core_id = c.id JOIN segments s ON s.id = c.segment_id
 WHERE c.id = ANY(CAST(:ids AS bigint[]))
 """

@@ -40,21 +40,21 @@ ALIASES = {
 }
 EXPECTED = "Link, Distance"
 GROUP_COL = {"new": "new", "changed": "changed", "unchanged": "unchanged", "problem": "needs_review"}
-FIELDS = ("distance_km", "route", "section", "survey_cores", "cable_size")  # segment columns a row may change
+FIELDS = ("distance_km", "route", "section", "verified_cores", "cable_size")  # segment columns a row may change
 DEFAULT_CABLE_SIZE = 144  # segments.cable_size default, used for a new segment with no Total cores
 MAX_DISTANCE = Decimal("9999999.999")  # numeric(10,3)
 
 SELECT_SITES_BY_NAME = "SELECT id, name, active FROM sites WHERE lower(name) = ANY(:names)"
 # n_cores: same idea as the Reservation upload, the core rows that count as verified now.
 SELECT_SEGMENTS = """
-    SELECT id, site_a_id, site_b_id, distance_km, route, section, survey_cores, cable_size,
+    SELECT id, site_a_id, site_b_id, distance_km, route, section, verified_cores, cable_size,
            (SELECT count(*) FROM cores c
             WHERE c.segment_id = segments.id
-              AND (segments.survey_cores IS NULL OR c.number <= segments.survey_cores)) AS n_cores
+              AND (segments.verified_cores IS NULL OR c.number <= segments.verified_cores)) AS n_cores
     FROM segments
 """
 INSERT_SEGMENT = """
-    INSERT INTO segments (site_a_id, site_b_id, distance_km, route, section, survey_cores, cable_size)
+    INSERT INTO segments (site_a_id, site_b_id, distance_km, route, section, verified_cores, cable_size)
     VALUES (:site_a_id, :site_b_id, CAST(:distance AS numeric), :route, :section,
             CAST(:verified_cores AS integer), CAST(:total_cores AS integer))
     RETURNING id
@@ -238,7 +238,7 @@ def _changes(item: Item, row: Any, protected: dict[int, set[str]]) -> list[dict[
         "distance_km": parsed["distance"],
         "route": parsed["route"],
         "section": parsed["section"],
-        "survey_cores": _text(parsed.get("verified_cores")),
+        "verified_cores": _text(parsed.get("verified_cores")),
         "cable_size": _text(parsed.get("total_cores")),
     }
     changes = []
@@ -255,7 +255,7 @@ def _changes(item: Item, row: Any, protected: dict[int, set[str]]) -> list[dict[
             "protected": is_protected,
             "note": note,
         })
-        if field_name == "survey_cores" and int(new[field_name]) < row["n_cores"]:
+        if field_name == "verified_cores" and int(new[field_name]) < row["n_cores"]:
             changes[-1]["blocked"] = f"cannot lower below the {row['n_cores']} cores that already exist"
     return changes
 
@@ -269,7 +269,7 @@ def _too_many_verified(item: Item, row: Any) -> str | None:
     verified = item.parsed.get("verified_cores")
     total = item.parsed.get("total_cores")
     if verified is None and row is not None:
-        verified = row["survey_cores"]
+        verified = row["verified_cores"]
     if total is None:
         total = DEFAULT_CABLE_SIZE if row is None else row["cable_size"]
     if verified is not None and verified > total:
@@ -407,7 +407,7 @@ def _update_segment(
         write_segment_field(
             db, admin_id, upload_id, item.db_id, change["field"], change["old"], change["new"], why  # type: ignore[arg-type]
         )
-        if change["field"] == "survey_cores":
+        if change["field"] == "verified_cores":
             add_cores(db, item.db_id, int(change["new"]))  # type: ignore[arg-type]
 
 

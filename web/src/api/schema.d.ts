@@ -1267,7 +1267,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "distance_km" | "route" | "section" | "survey_cores" | "cable_size";
+            field: "distance_km" | "route" | "section" | "verified_cores" | "cable_size";
             /** Old */
             old: string | null;
             /** New */
@@ -1430,12 +1430,10 @@ export interface components {
             deviation_pct: number | null;
             /** Level */
             level: ("green" | "amber" | "red" | "off_scale") | null;
-            /** Tested On */
-            tested_on: string | null;
+            /** Tested Date */
+            tested_date: string | null;
             /** Test Method */
             test_method: string | null;
-            /** Field Team */
-            field_team: string | null;
             /** History */
             history: components["schemas"]["MeasurementOut"][];
         };
@@ -1491,8 +1489,6 @@ export interface components {
             id: number;
             /** Username */
             username: string;
-            /** Display Name */
-            display_name: string;
             /** Role */
             role: string;
             /**
@@ -1801,21 +1797,19 @@ export interface components {
             /** Loss Db */
             loss_db: number | string;
             /**
-             * Tested On
+             * Tested Date
              * Format: date
              */
-            tested_on: string;
+            tested_date: string;
             /** Test Method */
             test_method?: string | null;
-            /** Field Team */
-            field_team?: string | null;
         };
         /** MeasurementOut */
         MeasurementOut: {
             /** Loss Db */
             loss_db: number;
-            /** Tested On */
-            tested_on: string | null;
+            /** Tested Date */
+            tested_date: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1823,8 +1817,6 @@ export interface components {
             created_at: string;
             /** Test Method */
             test_method: string | null;
-            /** Field Team */
-            field_team: string | null;
             /** Core Number */
             core_number?: number | null;
         };
@@ -1842,8 +1834,6 @@ export interface components {
             id: number;
             /** Username */
             username: string;
-            /** Display Name */
-            display_name: string;
         };
         /** Parsed */
         Parsed: {
@@ -2062,8 +2052,8 @@ export interface components {
             site_a_id?: number | null;
             /** Site B Id */
             site_b_id?: number | null;
-            /** Survey Cores */
-            survey_cores?: number | null;
+            /** Verified Cores */
+            verified_cores?: number | null;
             /** Cable Size */
             cable_size?: number | null;
             /** Fiber Cut */
@@ -2115,8 +2105,8 @@ export interface components {
             status_mix: {
                 [key: string]: number;
             };
-            /** Survey Cores */
-            survey_cores: number | null;
+            /** Verified Cores */
+            verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
             /** Not Surveyed */
@@ -2158,8 +2148,8 @@ export interface components {
             region: string | null;
             /** Distance Km */
             distance_km: string | null;
-            /** Survey Cores */
-            survey_cores: number | null;
+            /** Verified Cores */
+            verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
             /** Fiber Cut */
@@ -2191,8 +2181,8 @@ export interface components {
             section: string | null;
             /** Distance Km */
             distance_km: string | null;
-            /** Survey Cores */
-            survey_cores: number | null;
+            /** Verified Cores */
+            verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
             /** Kmz Route Count */
@@ -2224,8 +2214,6 @@ export interface components {
             last_test_date: string | null;
             /** Test Method */
             test_method: string | null;
-            /** Field Team */
-            field_team: string | null;
             /** Worst Core Number */
             worst_core_number?: number | null;
             /**
@@ -2276,8 +2264,8 @@ export interface components {
             status_mix: {
                 [key: string]: number;
             };
-            /** Survey Cores */
-            survey_cores: number | null;
+            /** Verified Cores */
+            verified_cores: number | null;
             /** Cable Size */
             cable_size: number;
             /** Not Surveyed */
@@ -2503,8 +2491,6 @@ export interface components {
             role: "planner" | "admin";
             /** Password */
             password: string;
-            /** Display Name */
-            display_name?: string | null;
             /**
              * Remarks
              * @default
@@ -2517,8 +2503,6 @@ export interface components {
             id: number;
             /** Username */
             username: string;
-            /** Display Name */
-            display_name: string;
             /** Role */
             role: string;
             /** Active */
@@ -2537,8 +2521,6 @@ export interface components {
             id: number;
             /** Username */
             username: string;
-            /** Display Name */
-            display_name: string;
             /** Role */
             role: string;
             /** Active */
@@ -2583,7 +2565,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "region" | "distance_km" | "survey_cores";
+            field: "region" | "distance_km" | "verified_cores";
         };
         /** RowOut */
         app__ingest__reservation_upload_router__RowOut: {

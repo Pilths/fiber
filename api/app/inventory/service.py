@@ -28,9 +28,9 @@ PER_TYPE = 20
 
 # Segment list with free cores and status mix; status always comes from core_status_v.
 SEGMENT_SQL = """
-SELECT s.id, a.name AS site_a, b.name AS site_b, a.kind AS site_a_kind, b.kind AS site_b_kind,
+SELECT s.id, a.name AS site_a, b.name AS site_b, a.type AS site_a_kind, b.type AS site_b_kind,
        @@ROUTE_TYPE@@ AS route_type, s.region, s.route, s.section, s.distance_km,
-       s.survey_cores, s.cable_size, s.fiber_cut, COALESCE(mix.m, '{}'::jsonb) AS status_mix,
+       s.verified_cores, s.cable_size, s.fiber_cut, COALESCE(mix.m, '{}'::jsonb) AS status_mix,
        COALESCE((SELECT sum(u.remaining) FROM reservation_unassigned_v u WHERE u.segment_id = s.id), 0)::int
          AS unassigned_reserved
 FROM segments s
@@ -40,7 +40,7 @@ LEFT JOIN LATERAL (
   SELECT jsonb_object_agg(status, n) AS m FROM (
     SELECT v.status, count(*) AS n FROM cores c
     JOIN core_status_v v ON v.core_id = c.id WHERE c.segment_id = s.id
-      AND (s.survey_cores IS NULL OR c.number <= s.survey_cores) GROUP BY v.status
+      AND (s.verified_cores IS NULL OR c.number <= s.verified_cores) GROUP BY v.status
   ) t
 ) mix ON true
 WHERE (CAST(:region AS text) IS NULL OR s.region = :region)
@@ -58,7 +58,7 @@ SELECT c.id, c.number, v.status, pa.port_id AS port_a, pb.port_id AS port_b,
        COALESCE(cust.name, hc.name) AS customer,
        COALESCE(corr_date.planned_date, r.planned_date) AS planned_date,
        r.id AS reservation_id, COALESCE(st.is_stale, false) AS stale, st.stale_since,
-       r.srf_id, r.opportunity_id, pu.display_name AS planner,
+       r.srf_id, r.opportunity_id, pu.username AS planner,
        (now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date AS age_days,
        r.created_at AS requested_at, appr.created_at AS approved_at
 FROM cores c
@@ -87,12 +87,12 @@ LEFT JOIN LATERAL (
 ) appr ON true
 LEFT JOIN customers cust ON cust.id = corr_cust.customer_id
 JOIN segments sp ON sp.id = c.segment_id
-WHERE c.segment_id = :id AND (sp.survey_cores IS NULL OR c.number <= sp.survey_cores)
+WHERE c.segment_id = :id AND (sp.verified_cores IS NULL OR c.number <= sp.verified_cores)
 ORDER BY c.number
 """
 
 # One core with its holder: CORE_SQL by core id, plus the segment's id and name.
-# Hidden cores (above survey_cores) are not found. Stale comes from reservation_state_v.
+# Hidden cores (above verified_cores) are not found. Stale comes from reservation_state_v.
 CORE_ONE_SQL = (
     CORE_SQL
     .replace(
@@ -113,7 +113,7 @@ CORE_ONE_SQL = (
 UNASSIGNED_SQL = f"""
 SELECT u.reservation_id, COALESCE(cust.name, hc.name) AS customer, u.remaining,
        COALESCE(corr_date.planned_date, r.planned_date) AS planned_date, r.srf_id, r.opportunity_id,
-       pu.display_name AS planner,
+       pu.username AS planner,
        COALESCE((now() AT TIME ZONE {TZ})::date - (r.created_at AT TIME ZONE {TZ})::date, 0) AS age_days
 FROM reservation_unassigned_v u
 JOIN reservations r ON r.id = u.reservation_id
@@ -135,7 +135,7 @@ ORDER BY u.reservation_id
 """
 
 HOLDER_SQL = """
-SELECT r.planner_id AS id, u.username, u.display_name
+SELECT r.planner_id AS id, u.username
 FROM reservations r JOIN users u ON u.id = r.planner_id
 WHERE r.id = :reservation_id
 """
@@ -190,7 +190,7 @@ SELECT segment_id, sum(used)::int AS used_cores FROM (
   ) corr_cust ON true
   WHERE COALESCE(corr_cust.customer_id, r.customer_id) = :customer_id
     AND v.status IN ('Requested', 'Reserved', 'In use')
-    AND (sp.survey_cores IS NULL OR c.number <= sp.survey_cores)
+    AND (sp.verified_cores IS NULL OR c.number <= sp.verified_cores)
   UNION ALL
   SELECT u.segment_id, u.remaining::int
   FROM reservation_unassigned_v u
@@ -218,7 +218,7 @@ FROM (
   JOIN core_status_v v ON v.core_id = c.id
   JOIN segments sp ON sp.id = c.segment_id
   WHERE v.status IN ('Requested', 'Reserved', 'In use')
-    AND (sp.survey_cores IS NULL OR c.number <= sp.survey_cores)
+    AND (sp.verified_cores IS NULL OR c.number <= sp.verified_cores)
   UNION ALL
   SELECT u.reservation_id, u.segment_id, u.remaining::int
   FROM reservation_unassigned_v u
@@ -251,7 +251,7 @@ ORDER BY s.id LIMIT :n
 """
 SEARCH_CORE_SQL = """
 SELECT 'Core ' || c.number || ' on ' || a.name || ' - ' || b.name, c.segment_id, c.id, NULL::bigint FROM cores c
-JOIN segments s ON s.id = c.segment_id AND (s.survey_cores IS NULL OR c.number <= s.survey_cores)
+JOIN segments s ON s.id = c.segment_id AND (s.verified_cores IS NULL OR c.number <= s.verified_cores)
 JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
 WHERE c.number = :num ORDER BY c.segment_id LIMIT :n
 """
@@ -260,8 +260,8 @@ WHERE c.number = :num ORDER BY c.segment_id LIMIT :n
 def _summary(row: dict[str, Any]) -> dict[str, Any]:
     free = row["status_mix"].get("Available", 0)
     not_surveyed = None
-    if row["survey_cores"] is not None:
-        not_surveyed = row["cable_size"] - row["survey_cores"]
+    if row["verified_cores"] is not None:
+        not_surveyed = row["cable_size"] - row["verified_cores"]
     return {**row, "free_cores": free, "not_surveyed": not_surveyed,
             "free_to_reserve": free_to_reserve(row), "health": health(row)}
 

@@ -6,8 +6,8 @@ from app.auth.router import ph
 
 SELECT_USERNAME = "SELECT 1 FROM users WHERE username = :username"
 INSERT_USER = """
-    INSERT INTO users (username, display_name, role, password_hash, must_change_password)
-    VALUES (:username, :display_name, :role, :password_hash, :must_change_password)
+    INSERT INTO users (username, role, password_hash, must_change_password)
+    VALUES (:username, :role, :password_hash, :must_change_password)
     RETURNING id
 """
 INSERT_USER_EDIT = """
@@ -23,7 +23,6 @@ class UsernameTaken(Exception):
 def create_user_account(
     db: Session,
     username: str,
-    display_name: str,
     role: str,
     password: str,
     must_change_password: bool,
@@ -33,7 +32,6 @@ def create_user_account(
         raise UsernameTaken(username)
     params = {
         "username": username,
-        "display_name": display_name,
         "role": role,
         "password_hash": ph.hash(password),
         "must_change_password": must_change_password,

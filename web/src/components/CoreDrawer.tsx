@@ -208,7 +208,7 @@ function CoreFacts({ core, ends, loss, calc }: {
           {loss ? <LossDeviation loss={loss} detail={loss.difference_db == null ? undefined : db(loss.difference_db)} /> : null}
         </Fact>
         <Fact label="Test method">{loss?.test_method}</Fact>
-        <Fact label="Tested on">{loss?.tested_on ? formatDate(loss.tested_on) : null}</Fact>
+        <Fact label="Tested date">{loss?.tested_date ? formatDate(loss.tested_date) : null}</Fact>
       </FactGroup>
     </>
   );

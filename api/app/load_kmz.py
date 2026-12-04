@@ -20,7 +20,7 @@ from app.ingest.kmz import DEFAULT_FOLDER, SEGMENT_BY_ID_SQL, compute_shapes, pa
 
 USER_SQL = "SELECT id FROM users WHERE username = :username AND active"
 INSERT_UPLOAD_SQL = """
-INSERT INTO uploads (user_id, filename, kind, status, summary, confirmed_at)
+INSERT INTO uploads (user_id, filename, type, status, summary, confirmed_at)
 VALUES (:user_id, :filename, 'kmz', 'confirmed', CAST(:summary AS jsonb), now())
 """
 

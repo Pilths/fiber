@@ -21,7 +21,7 @@ Group = Literal["new", "changed", "unchanged", "missing", "reservations", "confl
 
 class WinIn(BaseModel):
     row_id: int
-    field: Literal["region", "distance_km", "survey_cores"]
+    field: Literal["region", "distance_km", "verified_cores"]
 
 
 class ConfirmIn(BaseModel):

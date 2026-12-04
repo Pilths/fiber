@@ -17,8 +17,8 @@ from app.reservations.service import conflict
 router = APIRouter()
 
 SITE_SQL = """
-SELECT id, name, kind, ST_Y(geom) AS lat, ST_X(geom) AS lon,
-       details->>'region' AS region, state, city, active
+SELECT id, name, type AS kind, ST_Y(geom) AS lat, ST_X(geom) AS lon,
+       region, state, city, active
 FROM sites WHERE id = :site_id
 """
 FIND_SITES_SQL = "SELECT id, name FROM sites WHERE name ILIKE '%' || :q || '%' ORDER BY name LIMIT 20"
@@ -31,22 +31,22 @@ WHERE id = :site_id
 """
 SET_SITE_REGION_SQL = """
 UPDATE sites
-SET details = jsonb_set(coalesce(details, '{}'::jsonb), '{region}', to_jsonb(CAST(:region AS text)))
+SET region = :region
 WHERE id = :site_id
 """
 SITE_IN_SEGMENT_SQL = "SELECT 1 FROM segments WHERE site_a_id = :site_id OR site_b_id = :site_id LIMIT 1"
 SET_SITE_ACTIVE_SQL = "UPDATE sites SET active = :active WHERE id = :site_id"
 SITE_FOR_UPDATE_SQL = SITE_SQL + " FOR UPDATE"
 SITE_KINDS = ("site", "data_center", "toc")
-SET_SITE_KIND_SQL = "UPDATE sites SET kind = :kind WHERE id = :site_id"
+SET_SITE_KIND_SQL = "UPDATE sites SET type = :kind WHERE id = :site_id"
 SET_SITE_TEXT_SQL = {column: f"UPDATE sites SET {column} = :value WHERE id = :site_id" for column in ("state", "city")}
 SITE_LIST_SQL = """
-SELECT s.id, s.name, s.kind, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon, s.state, s.city,
+SELECT s.id, s.name, s.type AS kind, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon, s.state, s.city,
        (SELECT count(*) FROM segments g WHERE g.site_a_id = s.id OR g.site_b_id = s.id) AS segment_count
 FROM sites s WHERE s.active ORDER BY s.name
 """
 CREATE_SITE_SQL = """
-INSERT INTO sites (name, kind, geom)
+INSERT INTO sites (name, type, geom)
 VALUES (:name, :kind, CASE WHEN CAST(:lat AS double precision) IS NULL THEN NULL
        ELSE ST_SetSRID(ST_MakePoint(CAST(:lon AS double precision), CAST(:lat AS double precision)), 4326) END)
 RETURNING id

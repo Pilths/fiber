@@ -18,13 +18,11 @@ export type SegmentProps = {
   shaped?: boolean;
   extra_line?: boolean; // a segment's second or later route line: drawn, no chip
 };
-export type SiteProps = {
+type SiteProps = {
   site_id: number;
   name: string;
   kind: string;
-  lrd_site_id: number | null;
   region: string | null;
-  location_from_site?: string;
 };
 export type SegmentFeature = { properties: SegmentProps; geometry: { coordinates: Point[] } };
 export type SiteFeature = { properties: SiteProps; geometry: { coordinates: Point } };

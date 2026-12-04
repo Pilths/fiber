@@ -14,7 +14,7 @@ type Row = components["schemas"]["HistoryRow"];
 const REGIONS = ["Central", "East Coast", "North", "South"];
 const FIELD: Record<string, string> = {
   distance_km: "Distance (km)", route_type: "Route type", region: "Region", site_a_id: "Site A (id)",
-  site_b_id: "Site B (id)", survey_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
+  site_b_id: "Site B (id)", verified_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
   route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
 const SECTIONS = ["North to North", "North to Central", "Central to Central", "Central to South", "South to South"];

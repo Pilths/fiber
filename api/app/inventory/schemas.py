@@ -19,7 +19,7 @@ class SegmentSummary(BaseModel):
     id: int
     site_a: str
     site_b: str
-    site_a_kind: str  # sites.kind: site, data_center, toc, ...
+    site_a_kind: str  # sites.type: site, data_center, toc, ...
     site_b_kind: str
     route_type: str | None
     region: str | None
@@ -28,9 +28,9 @@ class SegmentSummary(BaseModel):
     distance_km: Decimal | None
     free_cores: int  # Available cores
     status_mix: dict[str, int]
-    survey_cores: int | None  # cores found at the onsite survey; None = not surveyed (no cells, not bookable)
+    verified_cores: int | None  # cores found at the onsite survey; None = not surveyed (no cells, not bookable)
     cable_size: int
-    not_surveyed: int | None  # cable_size - survey_cores
+    not_surveyed: int | None  # cable_size - verified_cores
     unassigned_reserved: int  # cores reserved by count only, ports not assigned yet
     free_to_reserve: int  # free_cores - unassigned_reserved (0 when not surveyed or cut)
     fiber_cut: bool  # whole cable out; cannot be booked or routed until an admin restores it
@@ -50,7 +50,7 @@ class CoreDetail(BaseModel):
     stale_since: date | None = None  # date the 3-month stale clock started (latest keep, else approval)
     srf_id: str | None = None
     opportunity_id: str | None = None
-    planner: str | None = None  # display name of the planner who made the reservation
+    planner: str | None = None  # username of the planner who made the reservation
     age_days: int | None = None  # days since requested (Asia/Kuala_Lumpur dates)
     requested_at: datetime | None = None  # reservation created_at
     approved_at: datetime | None = None  # latest 'approved' event of the holding reservation
@@ -59,7 +59,6 @@ class CoreDetail(BaseModel):
 class Owner(BaseModel):
     id: int
     username: str
-    display_name: str
 
 
 class Holder(BaseModel):

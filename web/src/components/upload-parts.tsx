@@ -146,7 +146,7 @@ export function Changes({ changes, extra }: {
     <ul className="space-y-1">
       {changes.map((change, i) => (
         <li key={change.field} className="text-body">
-          <span className="font-medium">{change.field.replace(/^details\./, "")}</span>: {shown(change.old)}{" "}
+          <span className="font-medium">{change.field}</span>: {shown(change.old)}{" "}
           <span aria-label="becomes">→</span> {shown(change.new)}
           {change.protected && (
             <span className="pill h-amber ml-2"><Icon name="lo" />{change.note ?? "edited in dashboard, file differs"}</span>
