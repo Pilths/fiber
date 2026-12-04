@@ -56,7 +56,7 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Small helpers
 - `api/app/link_type.py`: the SQL that works out Route type (DC-DC, DC-TOC, Metro, Trunk) from the kinds of the two end Sites. Route type is never stored. Used by the inventory, map and routing queries.
-- `api/app/port_label.py`: reads a port label such as `FDF1-MOD2-T3-P5` or `ODF1-P5` and gives one clean form. Used by the ports edit and paste ports. The web twin is `web/src/lib/portLabel.ts`.
+- `api/app/port_label.py`: reads a port label such as `FDF1-MOD2-T3-P5` or `ODF1-P5` and gives one clean form. Used by the ports edit. The web twin is `web/src/lib/portLabel.ts`.
 
 ### Database models and migrations
 - What it does: the tables, views and rules that keep data correct.
@@ -169,8 +169,8 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 - Learn more: event sourcing append-only log
 
 ### A rule decided in one place, shown in two (required remarks on held cores)
-- In simple words: the server is the door guard and the form is only a sign on the door. A port change on a held core is refused without remarks (the guard, in `_write_core_ports`); the ports dialog and Paste ports show a "Remarks (required)" box so a person is not surprised by the refusal.
-- Where in our code: `api/app/admin_edits/ports.py` (`HELD_REMARKS_TEXT`, `CORE_HELD_SQL`, `PastePortRow.held`), `web/src/components/PortsDialog.tsx`, `web/src/lib/usePastePorts.ts`, tests `api/tests/test_port_remarks.py`.
+- In simple words: the server is the door guard and the form is only a sign on the door. A port change on a held core is refused without remarks (the guard, in `_write_core_ports`); the ports dialog shows a "Remarks (required)" box so a person is not surprised by the refusal.
+- Where in our code: `api/app/admin_edits/ports.py` (`HELD_REMARKS_TEXT`, `CORE_HELD_SQL`), `web/src/components/PortsDialog.tsx`, tests `api/tests/test_port_remarks.py`.
 - Why it's used here: a held core is in use by a customer, so the reason for any port change is kept in history (`data_edits.remarks`).
 - Learn more: server-side validation
 

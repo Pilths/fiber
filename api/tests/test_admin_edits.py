@@ -531,16 +531,6 @@ def test_core_port_at_a_site_off_the_segment_is_refused(client, w, db, monkeypat
     assert one(db, "SELECT port_a_id IS NULL FROM cores WHERE id = :c", c=c)
 
 
-def test_paste_ports_at_a_site_off_the_segment_is_refused(client, w, db, monkeypatch):
-    foreign = _port_at_other_site(db, w)
-    monkeypatch.setattr("app.admin_edits.ports._port_for_site", lambda db, label, site_id: foreign)
-    response = client.post(
-        f"/api/admin/segments/{w['s1']}/ports", json={"port_a": ["ODF1-P1"], "apply": True}, headers=H("admin1")
-    )
-    assert response.status_code == 422
-    assert one(db, "SELECT count(*) FROM cores WHERE port_a_id IS NOT NULL") == 0
-
-
 def test_core_ports_land_at_their_own_end_site(client, w, db):
     c = w["c1"][1]
     assert post(client, f"cores/{c}/ports", port_a="ODF1-P1", port_b="ODF1-P1").status_code == 200

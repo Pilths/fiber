@@ -1041,23 +1041,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/segments/{segment_id}/ports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Paste Segment Ports */
-        post: operations["paste_segment_ports_api_admin_segments__segment_id__ports_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/cores/{core_id}/measurements": {
         parameters: {
             query?: never;
@@ -1316,6 +1299,23 @@ export interface paths {
         };
         /** Kmz Elements */
         get: operations["kmz_elements_api_map_kmz_elements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map/route/kmz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Route Kmz */
+        get: operations["route_kmz_api_map_route_kmz_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2277,84 +2277,6 @@ export interface components {
             verified_cores?: number | null;
             /** Total Cores */
             total_cores?: number | null;
-        };
-        /** PastePortCounts */
-        PastePortCounts: {
-            /**
-             * New
-             * @default 0
-             */
-            new: number;
-            /**
-             * Replaces
-             * @default 0
-             */
-            replaces: number;
-            /**
-             * Unchanged
-             * @default 0
-             */
-            unchanged: number;
-            /**
-             * Problem
-             * @default 0
-             */
-            problem: number;
-        };
-        /** PastePortRow */
-        PastePortRow: {
-            /** Core Number */
-            core_number: number;
-            /** Port A Old */
-            port_a_old: string | null;
-            /** Port A New */
-            port_a_new: string | null;
-            /** Port B Old */
-            port_b_old: string | null;
-            /** Port B New */
-            port_b_new: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "new" | "replaces" | "unchanged" | "problem";
-            /** Problem */
-            problem?: string | null;
-            /**
-             * Held
-             * @default false
-             */
-            held: boolean;
-        };
-        /** PastePortsBody */
-        PastePortsBody: {
-            /**
-             * Start Core
-             * @default 1
-             */
-            start_core: number;
-            /** Port A */
-            port_a?: string[] | null;
-            /** Port B */
-            port_b?: string[] | null;
-            /**
-             * Apply
-             * @default false
-             */
-            apply: boolean;
-            /**
-             * Remarks
-             * @default
-             */
-            remarks: string;
-        };
-        /** PastePortsResult */
-        PastePortsResult: {
-            /** Rows */
-            rows: components["schemas"]["PastePortRow"][];
-            counts: components["schemas"]["PastePortCounts"];
-            /** Applied */
-            applied: boolean;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -5691,45 +5613,6 @@ export interface operations {
             };
         };
     };
-    paste_segment_ports_api_admin_segments__segment_id__ports_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-dev-user"?: string | null;
-            };
-            path: {
-                segment_id: number;
-            };
-            cookie?: {
-                fiber_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PastePortsBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PastePortsResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     add_core_measurement_api_admin_cores__core_id__measurements_post: {
         parameters: {
             query?: never;
@@ -6370,6 +6253,39 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    route_kmz_api_map_route_kmz_get: {
+        parameters: {
+            query: {
+                segment_ids: number[];
+            };
+            header?: {
+                "x-dev-user"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                fiber_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
