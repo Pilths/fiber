@@ -278,7 +278,6 @@ CREATE TABLE public.kmz_elements (
     name text DEFAULT ''::text NOT NULL,
     kind text NOT NULL,
     geom public.geometry(Geometry,4326) NOT NULL,
-    kmz_style jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT kmz_elements_kind_ck CHECK ((kind = ANY (ARRAY['point'::text, 'line'::text, 'area'::text])))
 );
 
@@ -313,13 +312,11 @@ CREATE TABLE public.kmz_groups (
     folder_path text NOT NULL,
     segment_id bigint,
     site_id bigint,
-    colour_mode text DEFAULT 'theme'::text NOT NULL,
     hidden_at timestamp with time zone,
     hidden_by bigint,
     created_by bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     route boolean DEFAULT false NOT NULL,
-    CONSTRAINT kmz_groups_colour_mode_ck CHECK ((colour_mode = ANY (ARRAY['theme'::text, 'kmz'::text]))),
     CONSTRAINT kmz_groups_one_target_ck CHECK ((num_nonnulls(segment_id, site_id) = 1)),
     CONSTRAINT kmz_groups_route_needs_segment CHECK (((NOT route) OR (segment_id IS NOT NULL)))
 );

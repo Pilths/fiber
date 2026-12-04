@@ -106,7 +106,6 @@ class KmzTarget(BaseModel):
 class KmzGroupPatch(BaseModel):
     name: str | None = None
     hidden: bool | None = None
-    colour_mode: Literal["theme", "kmz"] | None = None
     target: KmzTarget | None = None
     remarks: Remarks = ""
 
@@ -122,7 +121,6 @@ class KmzGroupListed(BaseModel):
     name: str
     folder_path: str
     counts: KmzGroupCounts
-    colour_mode: Literal["theme", "kmz"]
     hidden: bool
     hidden_at: datetime | None
     target: KmzTarget
@@ -153,7 +151,6 @@ class KmzApplyGroup(BaseModel):
     key: str
     target: Literal["segment", "site", "skip"]
     target_id: int | None = None
-    colour_mode: Literal["theme", "kmz"] = "theme"
 
 
 class KmzApplyRouteLine(BaseModel):

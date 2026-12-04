@@ -45,14 +45,12 @@ def test_hide_then_show(client, db, admin, segments, sites):
         ("false", "true", None), ("true", "false", None)]
 
 
-def test_colour_rename_retarget_and_no_change(client, db, admin, segments, sites):
+def test_rename_retarget_and_no_change(client, db, admin, segments, sites):
     make_groups(client, segments, sites)
     group_id = first_group(db)
-    body = client.patch(f"{URL}/groups/{group_id}", json={"colour_mode": "kmz", "name": " Renamed ",
-                                                        "remarks": "why"}).json()
-    assert body["colour_mode"] == "kmz"
+    body = client.patch(f"{URL}/groups/{group_id}", json={"name": " Renamed ", "remarks": "why"}).json()
     assert body["name"] == "Renamed"
-    assert [row.field for row in edits(db, "kmz_group", group_id)] == ["created", "name", "colour_mode"]
+    assert [row.field for row in edits(db, "kmz_group", group_id)] == ["created", "name"]
     body = client.patch(f"{URL}/groups/{group_id}", json={"target": {"kind": "site", "id": sites["inside"]}}).json()
     assert body["target"] == {"kind": "site", "id": sites["inside"]}
     row = group_rows(db)[0]
@@ -60,7 +58,7 @@ def test_colour_rename_retarget_and_no_change(client, db, admin, segments, sites
     target_edit = edits(db, "kmz_group", group_id, "target")[0]
     assert (target_edit.old_value, target_edit.new_value) == (f"segment {segments[0]}", f"site {sites['inside']}")
     before = len(edits(db, "kmz_group", group_id))
-    assert client.patch(f"{URL}/groups/{group_id}", json={"name": "Renamed", "colour_mode": "kmz"}).status_code == 200
+    assert client.patch(f"{URL}/groups/{group_id}", json={"name": "Renamed"}).status_code == 200
     assert len(edits(db, "kmz_group", group_id)) == before
 
 

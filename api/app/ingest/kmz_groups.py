@@ -18,13 +18,13 @@ TARGET_EXISTS_SQL = {
     "site": "SELECT 1 FROM sites WHERE id = :id",
 }
 INSERT_GROUP_SQL = """
-INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, site_id, colour_mode, created_by)
-VALUES (:upload_id, :name, :folder_path, :segment_id, :site_id, :colour_mode, :user_id)
+INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, site_id, created_by)
+VALUES (:upload_id, :name, :folder_path, :segment_id, :site_id, :user_id)
 RETURNING id
 """
 INSERT_ELEMENT_SQL = """
-INSERT INTO kmz_elements (group_id, name, kind, geom, kmz_style)
-VALUES (:group_id, :name, :kind, ST_SetSRID(ST_GeomFromGeoJSON(:geometry), 4326), CAST(:style AS jsonb))
+INSERT INTO kmz_elements (group_id, name, kind, geom)
+VALUES (:group_id, :name, :kind, ST_SetSRID(ST_GeomFromGeoJSON(:geometry), 4326))
 """
 
 
@@ -107,7 +107,6 @@ def save_groups(db: Session, admin_id: int, upload_id: int, to_save: list[dict])
             "folder_path": group["folder_path"],
             "segment_id": target_id if target == "segment" else None,
             "site_id": target_id if target == "site" else None,
-            "colour_mode": choice["colour_mode"],
             "user_id": admin_id,
         }
         group_id = db.execute(text(INSERT_GROUP_SQL), parameters).scalar_one()
@@ -117,7 +116,6 @@ def save_groups(db: Session, admin_id: int, upload_id: int, to_save: list[dict])
                 "name": element["name"],
                 "kind": element["kind"],
                 "geometry": json.dumps(element["geometry"]),
-                "style": json.dumps(element["kmz_style"]),
             })
         edit = ("created", None, f"{target} {target_id}")
         log_edits_for_user(db, admin_id, "kmz_group", group_id, [edit], "", upload_id)

@@ -1947,12 +1947,6 @@ export interface components {
             target: "segment" | "site" | "skip";
             /** Target Id */
             target_id?: number | null;
-            /**
-             * Colour Mode
-             * @default theme
-             * @enum {string}
-             */
-            colour_mode: "theme" | "kmz";
         };
         /** KmzApplyIn */
         KmzApplyIn: {
@@ -2037,11 +2031,6 @@ export interface components {
             /** Folder Path */
             folder_path: string;
             counts: components["schemas"]["KmzGroupCounts"];
-            /**
-             * Colour Mode
-             * @enum {string}
-             */
-            colour_mode: "theme" | "kmz";
             /** Hidden */
             hidden: boolean;
             /** Hidden At */
@@ -2081,8 +2070,6 @@ export interface components {
             name?: string | null;
             /** Hidden */
             hidden?: boolean | null;
-            /** Colour Mode */
-            colour_mode?: ("theme" | "kmz") | null;
             target?: components["schemas"]["KmzTarget"] | null;
             /**
              * Remarks

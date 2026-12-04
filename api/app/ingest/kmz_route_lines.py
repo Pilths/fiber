@@ -35,8 +35,8 @@ SELECT id FROM totals WHERE total IS NOT NULL ORDER BY total, id LIMIT 1
 """
 CLOSEST_METRES = 1000
 INSERT_ROUTE_GROUP_SQL = """
-INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, route, colour_mode, created_by)
-VALUES (:upload_id, :name, :folder_path, :segment_id, true, 'theme', :user_id)
+INSERT INTO kmz_groups (upload_id, name, folder_path, segment_id, route, created_by)
+VALUES (:upload_id, :name, :folder_path, :segment_id, true, :user_id)
 RETURNING id
 """
 # A new import replaces the segment's route lines: the earlier ones are hidden (never deleted).
@@ -154,7 +154,6 @@ def save_route_lines(
             "name": line["name"],
             "kind": "line",
             "geometry": json.dumps(line["geometry"]),
-            "style": json.dumps(line["kmz_style"]),
         })
         edit = ("created", None, f"route line, segment {pick['segment_id']}")
         log_edits_for_user(db, admin_id, "kmz_group", group_id, [edit], "", upload_id)

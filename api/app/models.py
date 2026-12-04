@@ -300,7 +300,6 @@ class KmzGroup(Base):
     __tablename__ = "kmz_groups"
     __table_args__ = (
         CheckConstraint("num_nonnulls(segment_id, site_id) = 1", name="kmz_groups_one_target_ck"),
-        _in("colour_mode", ("theme", "kmz"), "kmz_groups_colour_mode_ck"),
         CheckConstraint("NOT route OR segment_id IS NOT NULL", name="kmz_groups_route_needs_segment"),
         Index("kmz_groups_upload_id_ix", "upload_id"),
         Index("kmz_groups_segment_id_ix", "segment_id"),
@@ -314,7 +313,6 @@ class KmzGroup(Base):
     folder_path: Mapped[str] = mapped_column(Text)
     segment_id: Mapped[int | None] = _fk("segments", True)
     site_id: Mapped[int | None] = _fk("sites", True)
-    colour_mode: Mapped[str] = mapped_column(Text, server_default="theme")
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_by: Mapped[int | None] = _fk("users", True)
     created_by: Mapped[int] = _fk("users")
@@ -336,7 +334,6 @@ class KmzElement(Base):
     name: Mapped[str] = mapped_column(Text, server_default="")
     kind: Mapped[str] = mapped_column(Text)
     geom: Mapped[Any] = mapped_column(Geometry("Geometry"))
-    kmz_style: Mapped[Any] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
 
 
 class UploadRow(Base):

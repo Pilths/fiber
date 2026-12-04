@@ -223,7 +223,6 @@ erDiagram
         text folder_path "not null"
         bigint segment_id FK "null"
         bigint site_id FK "null"
-        text colour_mode "not null, CHECK theme/kmz"
         boolean route "not null, true needs segment_id"
         timestamptz hidden_at "null"
         bigint hidden_by FK "null"
@@ -236,7 +235,6 @@ erDiagram
         text name "not null"
         text kind "not null, CHECK point/line/area"
         geometry geom "not null, 4326, GiST"
-        jsonb kmz_style "not null"
     }
     users ||--o{ uploads : "user_id"
     uploads ||--o{ upload_rows : "upload_id"
@@ -329,7 +327,6 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Upload state | `staged`, `confirmed`, `discarded` | `uploads.status`, CHECK | No |
 | Upload row group | `new`, `changed`, `conflict`, `missing`, `rejected`, `needs_review`, `unchanged` | `upload_rows.row_group`, CHECK | No |
 | Upload row status | `ready`, `needs_review`, `rejected` | `upload_rows.status`, CHECK; NULL on `missing` rows (a database row absent from the file, so there is no file row to judge) | No |
-| KMZ colour mode | `theme`, `kmz` | `kmz_groups.colour_mode`, CHECK | No |
 | KMZ element kind | `point`, `line`, `area` | `kmz_elements.kind`, CHECK | No |
 | Measurement test type | `OTDR` in data | `measurements.test_method`, plain text | **Yes** |
 | Data-edit entity / field | `site`, `segment`, `core`, `user`, `kmz_group`, `cluster` (old) and field names | `data_edits.entity`, `data_edits.field`, plain text | **Yes** |

@@ -6,23 +6,12 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MlMap } from "mapli
 // the element and group name. Only type imports here, so the SVG fallback never loads MapLibre.
 // ponytail: GL only; the SVG fallback (no WebGL or no tiles) does not draw KMZ elements.
 
-export type KmzStyle = {
-  line_colour?: string;
-  line_opacity?: number;
-  line_width?: number;
-  fill_colour?: string;
-  fill_opacity?: number;
-  fill?: boolean;
-  outline?: boolean;
-};
 export type KmzElementProps = {
   element_id: number;
   element_name: string;
   kind: "point" | "line" | "area";
   group_id: number;
   group_name: string;
-  colour_mode: "theme" | "kmz";
-  kmz_style: KmzStyle;
   target: "segment" | "site";
 };
 export type KmzElements = FeatureCollection<Geometry, KmzElementProps>;
@@ -46,45 +35,27 @@ function themeColour(): string {
   return FALLBACK_INK;
 }
 
-// The colours one element is drawn with, as flat properties the layers read with ["get", ...].
-// KMZ mode takes the element's own style; a key the KMZ did not set falls back to the theme.
-function lookOf(props: KmzElementProps, theme: string) {
-  const look = {
+// The look every element is drawn with, as flat properties the layers read with ["get", ...].
+function look(theme: string) {
+  return {
     fill_colour: theme,
     fill_opacity: THEME_FILL_OPACITY,
     line_colour: theme,
     line_opacity: THEME_LINE_OPACITY,
     line_width: THEME_LINE_WIDTH,
   };
-  if (props.colour_mode !== "kmz") {
-    return look;
-  }
-  const style = props.kmz_style;
-  look.fill_colour = style.fill_colour ?? theme;
-  look.fill_opacity = style.fill_opacity ?? THEME_FILL_OPACITY;
-  look.line_colour = style.line_colour ?? theme;
-  look.line_opacity = style.line_opacity ?? THEME_LINE_OPACITY;
-  look.line_width = style.line_width ?? THEME_LINE_WIDTH;
-  if (style.fill === false) {
-    look.fill_opacity = 0;
-  }
-  if (props.kind === "area" && style.outline === false) {
-    look.line_opacity = 0;
-  }
-  return look;
 }
 
 function drawnData(elements: KmzElements): FeatureCollection {
   const theme = themeColour();
   const features = elements.features.map((feature) => {
-    const properties = { ...feature.properties, ...lookOf(feature.properties, theme) };
+    const properties = { ...feature.properties, ...look(theme) };
     return { ...feature, properties };
   });
   return { type: "FeatureCollection", features };
 }
 
 const isKind = (kind: string): ExpressionSpecification => ["==", ["get", "kind"], kind];
-const isMode = (mode: string): ExpressionSpecification => ["==", ["get", "colour_mode"], mode];
 
 // Adds the (empty) source and layers once the style has loaded.
 export function addKmzLayers(map: MlMap, onHover: (tip: KmzTip | null) => void) {
@@ -93,19 +64,19 @@ export function addKmzLayers(map: MlMap, onHover: (tip: KmzTip | null) => void) 
     id: "kmz-fill", type: "fill", source: SOURCE, filter: isKind("area"),
     paint: { "fill-color": ["get", "fill_colour"], "fill-opacity": ["get", "fill_opacity"] },
   });
-  // Area outlines, and lines in KMZ mode: solid.
+  // Area outlines: solid.
   map.addLayer({
     id: "kmz-solid", type: "line", source: SOURCE,
-    filter: ["any", isKind("area"), ["all", isKind("line"), isMode("kmz")]],
+    filter: isKind("area"),
     paint: {
       "line-color": ["get", "line_colour"],
       "line-opacity": ["get", "line_opacity"],
       "line-width": ["get", "line_width"],
     },
   });
-  // Lines in theme mode: thin dashed, so they never read as a segment.
+  // Lines: thin dashed, so they never read as a segment.
   map.addLayer({
-    id: "kmz-dashed", type: "line", source: SOURCE, filter: ["all", isKind("line"), isMode("theme")],
+    id: "kmz-dashed", type: "line", source: SOURCE, filter: isKind("line"),
     paint: {
       "line-color": ["get", "line_colour"],
       "line-opacity": ["get", "line_opacity"],

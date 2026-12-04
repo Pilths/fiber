@@ -7,7 +7,6 @@ import { uploadError } from "@/lib/utils";
 export type FolderNode = components["schemas"]["KmzFolder"];
 export type KmzGroup = components["schemas"]["KmzGroupOut"];
 export type Target = KmzGroup["default_target"];
-export type ColourMode = "theme" | "kmz";
 export type Named = { id: number; name: string };
 export type TargetLists = { segment: Named[]; site: Named[] };
 
@@ -16,7 +15,6 @@ export type GroupChoice = {
   included: boolean;
   target: Target;
   pick: string;
-  colourMode: ColourMode;
 };
 
 type MapSites = { features: { properties: { site_id: number; name: string } }[] };
@@ -55,7 +53,6 @@ function defaultChoice(group: KmzGroup): GroupChoice {
     included: group.default_target !== "skip",
     target: group.default_target,
     pick,
-    colourMode: "theme",
   };
 }
 
@@ -150,7 +147,7 @@ function fixedLists(fixed: FixedTarget): TargetLists {
 }
 
 function fixedChoice(fixed: FixedTarget): GroupChoice {
-  return { included: true, target: fixed.kind, pick: fixed.name, colourMode: "theme" };
+  return { included: true, target: fixed.kind, pick: fixed.name };
 }
 
 // Pick file -> folder tree -> preview -> apply. State and actions live here so the screen parts stay plain.
@@ -267,7 +264,6 @@ export function useKmzUpload(fixed?: FixedTarget) {
         key,
         target: choice.target,
         target_id: targetId,
-        colour_mode: choice.colourMode,
       };
     }),
   });

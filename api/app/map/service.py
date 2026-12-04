@@ -70,7 +70,7 @@ SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_
     'geometry', ST_AsGeoJSON(e.geom)::json,
     'properties', json_build_object(
         'element_id', e.id, 'element_name', e.name, 'kind', e.kind,
-        'group_id', g.id, 'group_name', g.name, 'colour_mode', g.colour_mode, 'kmz_style', e.kmz_style,
+        'group_id', g.id, 'group_name', g.name,
         'target', CASE WHEN g.segment_id IS NOT NULL THEN 'segment' ELSE 'site' END)
 ) ORDER BY e.id), '[]'::json))
 FROM kmz_elements e

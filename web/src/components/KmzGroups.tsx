@@ -3,7 +3,7 @@ import { Icon } from "@/components/Icon";
 import { elementCounts } from "@/lib/format";
 import {
   needsTarget,
-  type ColourMode, type GroupChoice, type KmzGroup, type Target, type TargetLists,
+  type GroupChoice, type KmzGroup, type Target, type TargetLists,
 } from "@/lib/useKmzUpload";
 
 const TARGETS: [Target, string][] = [["segment", "Segment"], ["site", "Site"], ["skip", "-"]];
@@ -115,18 +115,11 @@ function GroupRow({ group, choice, lists, onChange, fixed }: RowProps) {
             <td><Picker group={group} choice={choice} lists={lists} onChange={onChange} /></td>
           </>
         )}
-        <td>
-          <select className="field" value={choice.colourMode} aria-label={`Colours for ${group.name}`}
-            onChange={(event) => onChange({ colourMode: event.target.value as ColourMode })}>
-            <option value="theme">Theme</option>
-            <option value="kmz">KMZ colours</option>
-          </select>
-        </td>
       </tr>
       {open && (
         <tr>
           <td />
-          <td colSpan={fixed ? 4 : 6} className="h-auto! space-y-2 py-2! text-left!">
+          <td colSpan={fixed ? 3 : 5} className="h-auto! space-y-2 py-2! text-left!">
             <Elements group={group} />
           </td>
         </tr>
@@ -153,7 +146,6 @@ export function KmzGroups({ groups, choices, lists, onChange, fixed }: {
           <col className="w-64" />
           {!fixed && <col className="w-32" />}
           {!fixed && <col className="w-64" />}
-          <col className="w-36" />
         </colgroup>
         <thead>
           <tr>
@@ -163,7 +155,6 @@ export function KmzGroups({ groups, choices, lists, onChange, fixed }: {
             <th scope="col" className="text-left!">Status</th>
             {!fixed && <th scope="col">Target</th>}
             {!fixed && <th scope="col">Attach to</th>}
-            <th scope="col">Colours</th>
           </tr>
         </thead>
         <tbody>

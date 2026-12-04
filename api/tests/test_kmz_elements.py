@@ -5,8 +5,7 @@ import zipfile
 from xml.etree import ElementTree
 
 from app.ingest.kmz import (
-    LOOSE_ID, elements_in_folder, folder_nodes, folder_tree, groups_in_folders, kml_colour, lines_in_folder_ids,
-    parse_styles,
+    LOOSE_ID, elements_in_folder, folder_nodes, folder_tree, groups_in_folders, lines_in_folder_ids,
 )
 from sqlalchemy import text
 from test_auth import login, mkuser
@@ -61,13 +60,7 @@ def root_of(body):
 def first_folder_elements(body):
     root = root_of(body)
     folder = folder_nodes(root)["0"]
-    return elements_in_folder(folder, parse_styles(root))
-
-
-def test_colour_is_aabbggrr():
-    assert kml_colour("ff0000ff") == ("#ff0000", 1.0)
-    assert kml_colour("80ff8000") == ("#0080ff", 0.5)
-    assert kml_colour("bad") is None
+    return elements_in_folder(folder)
 
 
 def test_polygon_with_hole_and_style_url():
@@ -78,10 +71,6 @@ def test_polygon_with_hole_and_style_url():
     assert element["geometry"]["type"] == "Polygon"
     assert len(element["geometry"]["coordinates"]) == 2
     assert element["geometry"]["coordinates"][0][0] == [101.4, 2.9]  # altitude dropped
-    assert element["kmz_style"] == {
-        "line_colour": "#ff0000", "line_opacity": 1.0, "line_width": 3.0,
-        "fill_colour": "#ff0000", "fill_opacity": 0.5, "fill": True, "outline": False,
-    }
 
 
 def test_inline_style_point_and_degenerate_shapes():
@@ -94,7 +83,6 @@ def test_inline_style_point_and_degenerate_shapes():
     [element] = first_folder_elements(body)
     assert element["kind"] == "point"
     assert element["geometry"] == {"type": "Point", "coordinates": [101.5, 3.0]}
-    assert element["kmz_style"] == {"line_colour": "#00ff00", "line_opacity": 1.0}
 
 
 def test_multigeometry_splits_by_kind_and_linear_ring_is_area():
@@ -195,14 +183,14 @@ def apply(client, upload_id, **body):
 
 
 def group_rows(db):
-    sql = "SELECT name, segment_id, site_id, colour_mode FROM kmz_groups ORDER BY id"
+    sql = "SELECT name, segment_id, site_id FROM kmz_groups ORDER BY id"
     return [dict(row) for row in db.execute(text(sql)).mappings()]
 
 
 def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
     upload_id, _ = preview(client)
     response = apply(client, upload_id, route_segment_ids=[], groups=[
-        {"key": "0/0", "target": "segment", "target_id": segments[0], "colour_mode": "kmz"},
+        {"key": "0/0", "target": "segment", "target_id": segments[0]},
         {"key": "1", "target": "site", "target_id": sites["inside"]},
         {"key": "2", "target": "skip"},
     ])
@@ -212,9 +200,7 @@ def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
     rows = group_rows(db)
     assert [row["name"] for row in rows] == ["Blocks", "INSIDE"]
     assert rows[0]["segment_id"] == segments[0]
-    assert rows[0]["colour_mode"] == "kmz"
     assert rows[1]["site_id"] == sites["inside"]
-    assert rows[1]["colour_mode"] == "theme"
     assert one(db, "SELECT count(*) FROM kmz_elements") == 2
     assert one(db, "SELECT ST_GeometryType(geom) FROM kmz_elements WHERE kind = 'area'") == "ST_Polygon"
     edits = db.execute(text("SELECT entity, field, upload_id FROM data_edits WHERE entity = 'kmz_group'")).all()
@@ -229,7 +215,6 @@ def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
     {"key": "1", "target": "site", "target_id": 99999},
     {"key": "1", "target": "cluster", "target_id": 1},
     {"key": "1", "target": "other"},
-    {"key": "1", "target": "skip", "colour_mode": "blue"},
     {"key": "3", "target": "site", "target_id": 1},  # outside Malaysia
 ])
 def test_bad_choices_are_422(client, db, admin, segments, sites, choice):

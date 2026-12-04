@@ -362,75 +362,11 @@ def geojson_of(kind: str, parts: list) -> dict:
     return {"type": f"Multi{names[kind]}", "coordinates": parts}
 
 
-def kml_colour(value: str) -> tuple[str, float] | None:
-    """KML colour aabbggrr to ("#rrggbb", opacity 0..1)."""
-    value = value.strip()
-    if len(value) != 8:
-        return None
-    try:
-        alpha, blue, green, red = (int(value[index:index + 2], 16) for index in (0, 2, 4, 6))
-    except ValueError:
-        return None
-    return f"#{red:02x}{green:02x}{blue:02x}", round(alpha / 255, 2)
-
-
 def child_text(parent: ElementTree.Element, tag: str) -> str | None:
     for child in parent:
         if local_tag(child) == tag:
             return (child.text or "").strip()
     return None
-
-
-def style_from(style: ElementTree.Element) -> dict:
-    """Only the keys the Style sets: line_colour, line_opacity, line_width, fill_colour, fill_opacity, fill, outline."""
-    result: dict = {}
-    for part in style:
-        tag = local_tag(part)
-        colour = kml_colour(child_text(part, "color") or "")
-        if tag == "LineStyle":
-            if colour is not None:
-                result["line_colour"], result["line_opacity"] = colour
-            width = child_text(part, "width")
-            if width:
-                result["line_width"] = float(width)
-        elif tag == "PolyStyle":
-            if colour is not None:
-                result["fill_colour"], result["fill_opacity"] = colour
-            for flag in ("fill", "outline"):
-                flag_text = child_text(part, flag)
-                if flag_text:
-                    result[flag] = flag_text == "1"
-    return result
-
-
-def parse_styles(root: ElementTree.Element) -> dict[str, dict]:
-    """Style by id. A StyleMap gets the style of its 'normal' pair."""
-    styles: dict[str, dict] = {}
-    normal_urls: dict[str, str] = {}
-    for node in root.iter():
-        node_id = node.get("id")
-        if not node_id:
-            continue
-        tag = local_tag(node)
-        if tag == "Style":
-            styles[node_id] = style_from(node)
-        elif tag == "StyleMap":
-            for pair in node:
-                if local_tag(pair) == "Pair" and child_text(pair, "key") == "normal":
-                    normal_urls[node_id] = child_text(pair, "styleUrl") or ""
-    for map_id, url in normal_urls.items():
-        styles[map_id] = styles.get(url.rsplit("#", 1)[-1], {})
-    return styles
-
-
-def placemark_style(placemark: ElementTree.Element, styles: dict[str, dict]) -> dict:
-    for child in placemark:
-        if local_tag(child) == "Style":
-            return style_from(child)
-    url = child_text(placemark, "styleUrl")
-    if url:
-        return styles.get(url.rsplit("#", 1)[-1], {})
-    return {}
 
 
 def direct_placemarks(parent: ElementTree.Element) -> list[ElementTree.Element]:
@@ -445,20 +381,18 @@ def direct_placemarks(parent: ElementTree.Element) -> list[ElementTree.Element]:
     return found
 
 
-def elements_in_folder(folder: ElementTree.Element, styles: dict[str, dict]) -> list[dict]:
-    """The folder's own elements: {name, kind, geometry (GeoJSON dict), kmz_style}. A MultiGeometry gives one
+def elements_in_folder(folder: ElementTree.Element) -> list[dict]:
+    """The folder's own elements: {name, kind, geometry (GeoJSON dict)}. A MultiGeometry gives one
     element per kind (several parts of a kind become one Multi* geometry). Altitude is dropped."""
     elements = []
     for placemark in direct_placemarks(folder):
         shapes = placemark_shapes(placemark)
-        style = placemark_style(placemark, styles)
         for kind in ("point", "line", "area"):
             if shapes[kind]:
                 elements.append({
                     "name": placemark_title(placemark),
                     "kind": kind,
                     "geometry": geojson_of(kind, shapes[kind]),
-                    "kmz_style": style,
                 })
     return elements
 
@@ -505,11 +439,10 @@ def route_lines_in_folders(
     """Every line element of the selected folders (and below) with a key "folder id:element index" and, when its
     title is a site pair of a segment, that segment as the suggestion. Geometry is kept as drawn."""
     root = read_kml_root(source)
-    styles = parse_styles(root)
     route_lines = []
     for folder_id, folder, chain in selected_folders(root, folder_ids):
         folder_path = folder_path_of(root, chain)
-        for index, element in enumerate(elements_in_folder(folder, styles)):
+        for index, element in enumerate(elements_in_folder(folder)):
             if element["kind"] != "line":
                 continue
             pair = pair_from_title(element["name"])
@@ -525,7 +458,6 @@ def route_lines_in_folders(
                 "suggested_segment_id": segment_id,
                 "suggested_by": None if segment_id is None else "title",
                 "geometry": element["geometry"],
-                "kmz_style": element["kmz_style"],
             })
     return route_lines
 
@@ -534,11 +466,10 @@ def groups_in_folders(source: str | BinaryIO, folder_ids: list[str], route_pairs
     """One group per selected folder and per folder below it, with its own elements. Lines titled with a site
     pair in `route_pairs` are route lines and are left out. A folder with no element left gives no group."""
     root = read_kml_root(source)
-    styles = parse_styles(root)
     groups = []
     for folder_id, folder, chain in selected_folders(root, folder_ids):
         elements = []
-        for element in elements_in_folder(folder, styles):
+        for element in elements_in_folder(folder):
             pair = pair_from_title(element["name"])
             if element["kind"] == "line" and pair is not None and frozenset(pair) in route_pairs:
                 continue
