@@ -1,11 +1,15 @@
-"""baseline: whole schema in one step (squashed from migrations 0001-0014 on 2 Nov 2026)
+"""baseline: the whole schema in one step
 
-Revision ID: 0001
+Revision ID: 0017
 Revises:
+
+Squashed on 4 Dec 2026 from migrations 0001-0017 (the last one was 0017_schema_tidy). The id stays 0017 so a
+database already at 0017 needs nothing; alembic/env.py moves a database at 0016 to 0017. New migrations start
+at 0018 with down_revision = "0017".
 """
 from alembic import op
 
-revision = "0001"
+revision = "0017"
 down_revision = None
 branch_labels = None
 depends_on = None
@@ -21,6 +25,7 @@ END $$;
 
 SET default_tablespace = '';
 
+SET default_table_access_method = heap;
 
 --
 -- Name: assign_cores; Type: TABLE; Schema: public; Owner: -
@@ -52,7 +57,6 @@ CREATE TABLE public.cores (
     number integer NOT NULL,
     port_a_id bigint,
     port_b_id bigint,
-    circuit_id text,
     in_use boolean DEFAULT false NOT NULL
 );
 
@@ -66,13 +70,13 @@ CREATE TABLE public.reservation_events (
     reservation_id bigint NOT NULL,
     type text NOT NULL,
     user_id bigint NOT NULL,
-    reason text,
+    remarks text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     customer_id bigint,
     planned_date date,
-    CONSTRAINT reservation_events_corrected_ck CHECK (((type <> 'corrected'::text) OR (((customer_id IS NOT NULL) OR (planned_date IS NOT NULL)) AND (length(TRIM(BOTH FROM COALESCE(reason, ''::text))) > 0)))),
+    CONSTRAINT reservation_events_corrected_ck CHECK (((type <> 'corrected'::text) OR (customer_id IS NOT NULL) OR (planned_date IS NOT NULL))),
     CONSTRAINT reservation_events_correction_ck CHECK (((type = 'corrected'::text) OR ((customer_id IS NULL) AND (planned_date IS NULL)))),
-    CONSTRAINT reservation_events_type_ck CHECK ((type = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'withdrawn'::text, 'kept'::text, 'release_requested'::text, 'released'::text, 'release_declined'::text, 'corrected'::text, 'assigned'::text])))
+    CONSTRAINT reservation_events_type_ck CHECK ((type = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'withdrawn'::text, 'kept'::text, 'release_requested'::text, 'released'::text, 'release_declined'::text, 'corrected'::text, 'assigned'::text, 'in_service'::text, 'service_undone'::text])))
 );
 
 
@@ -84,7 +88,7 @@ CREATE VIEW public.core_status_v AS
  SELECT c.id AS core_id,
         CASE
             WHEN c.in_use THEN 'In use'::text
-            WHEN (hold.last_event = ANY (ARRAY['approved'::text, 'kept'::text, 'release_requested'::text, 'release_declined'::text, 'corrected'::text, 'released'::text, 'assigned'::text])) THEN 'Reserved'::text
+            WHEN (hold.last_event = ANY (ARRAY['approved'::text, 'kept'::text, 'release_requested'::text, 'release_declined'::text, 'corrected'::text, 'released'::text, 'assigned'::text, 'in_service'::text, 'service_undone'::text])) THEN 'Reserved'::text
             WHEN (hold.last_event = 'requested'::text) THEN 'Requested'::text
             ELSE 'Available'::text
         END AS status
@@ -149,10 +153,10 @@ CREATE TABLE public.data_edits (
     field text NOT NULL,
     old_value text,
     new_value text,
-    reason text NOT NULL,
+    remarks text,
     user_id bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT data_edits_reason_ck CHECK ((length(TRIM(BOTH FROM reason)) > 0))
+    upload_id bigint
 );
 
 
@@ -171,14 +175,174 @@ ALTER TABLE public.data_edits ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
--- Name: job_runs; Type: TABLE; Schema: public; Owner: -
+-- Name: release_cores; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.job_runs (
-    job_name text NOT NULL,
-    run_date date NOT NULL,
-    ran_at timestamp with time zone DEFAULT now() NOT NULL
+CREATE TABLE public.release_cores (
+    event_id bigint NOT NULL,
+    core_id bigint NOT NULL
 );
+
+
+--
+-- Name: service_cores; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.service_cores (
+    event_id bigint NOT NULL,
+    core_id bigint NOT NULL
+);
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    username text NOT NULL,
+    display_name text NOT NULL,
+    role text NOT NULL,
+    password_hash text,
+    must_change_password boolean DEFAULT true NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT users_role_ck CHECK ((role = ANY (ARRAY['planner'::text, 'admin'::text])))
+);
+
+
+--
+-- Name: events_v; Type: VIEW; Schema: public; Owner: -
+--
+
+CREATE VIEW public.events_v AS
+ SELECT 'reservation_event'::text AS source,
+    e.id AS source_id,
+    'reservation'::text AS entity_type,
+    e.reservation_id AS entity_id,
+    e.type AS action,
+    e.user_id AS actor_id,
+    u.display_name AS actor,
+    e.created_at AS at,
+    e.remarks AS remark,
+    NULL::jsonb AS before,
+        CASE
+            WHEN (e.type = 'corrected'::text) THEN jsonb_strip_nulls(jsonb_build_object('customer', cu.name, 'planned_date', e.planned_date))
+            WHEN (k.cores IS NOT NULL) THEN jsonb_build_object('cores', k.cores)
+            ELSE NULL::jsonb
+        END AS after,
+    NULL::bigint AS upload_id
+   FROM (((public.reservation_events e
+     JOIN public.users u ON ((u.id = e.user_id)))
+     LEFT JOIN public.customers cu ON ((cu.id = e.customer_id)))
+     LEFT JOIN LATERAL ( SELECT jsonb_agg(jsonb_build_object('core_id', c.id, 'number', c.number, 'segment_id', c.segment_id) ORDER BY c.segment_id, c.number) AS cores
+           FROM (( SELECT release_cores.core_id
+                   FROM public.release_cores
+                  WHERE (release_cores.event_id = e.id)
+                UNION ALL
+                 SELECT assign_cores.core_id
+                   FROM public.assign_cores
+                  WHERE (assign_cores.event_id = e.id)
+                UNION ALL
+                 SELECT service_cores.core_id
+                   FROM public.service_cores
+                  WHERE (service_cores.event_id = e.id)) l
+             JOIN public.cores c ON ((c.id = l.core_id)))) k ON (true))
+UNION ALL
+ SELECT 'data_edit'::text AS source,
+    d.id AS source_id,
+    d.entity AS entity_type,
+    d.entity_id,
+        CASE
+            WHEN ((d.entity = 'core'::text) AND (d.field = ANY (ARRAY['port_a'::text, 'port_b'::text]))) THEN 'port_changed'::text
+            WHEN (d.field = ANY (ARRAY['created'::text, 'site_added'::text, 'site_removed'::text])) THEN d.field
+            ELSE (d.field || '_changed'::text)
+        END AS action,
+    d.user_id AS actor_id,
+    u.display_name AS actor,
+    d.created_at AS at,
+    d.remarks AS remark,
+    to_jsonb(d.old_value) AS before,
+    to_jsonb(d.new_value) AS after,
+    d.upload_id
+   FROM (public.data_edits d
+     JOIN public.users u ON ((u.id = d.user_id)));
+
+
+--
+-- Name: kmz_elements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kmz_elements (
+    id bigint NOT NULL,
+    group_id bigint NOT NULL,
+    name text DEFAULT ''::text NOT NULL,
+    kind text NOT NULL,
+    geom public.geometry(Geometry,4326) NOT NULL,
+    kmz_style jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT kmz_elements_kind_ck CHECK ((kind = ANY (ARRAY['point'::text, 'line'::text, 'area'::text])))
+);
+
+
+--
+-- Name: kmz_elements_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.kmz_elements_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: kmz_elements_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.kmz_elements_id_seq OWNED BY public.kmz_elements.id;
+
+
+--
+-- Name: kmz_groups; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.kmz_groups (
+    id bigint NOT NULL,
+    upload_id bigint NOT NULL,
+    name text NOT NULL,
+    folder_path text NOT NULL,
+    segment_id bigint,
+    site_id bigint,
+    colour_mode text DEFAULT 'theme'::text NOT NULL,
+    hidden_at timestamp with time zone,
+    hidden_by bigint,
+    created_by bigint NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    route boolean DEFAULT false NOT NULL,
+    CONSTRAINT kmz_groups_colour_mode_ck CHECK ((colour_mode = ANY (ARRAY['theme'::text, 'kmz'::text]))),
+    CONSTRAINT kmz_groups_one_target_ck CHECK ((num_nonnulls(segment_id, site_id) = 1)),
+    CONSTRAINT kmz_groups_route_needs_segment CHECK (((NOT route) OR (segment_id IS NOT NULL)))
+);
+
+
+--
+-- Name: kmz_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.kmz_groups_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: kmz_groups_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.kmz_groups_id_seq OWNED BY public.kmz_groups.id;
 
 
 --
@@ -194,7 +358,8 @@ CREATE TABLE public.measurements (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     test_method text,
     field_team text,
-    core_id bigint
+    core_id bigint,
+    created_by bigint
 );
 
 
@@ -238,16 +403,6 @@ ALTER TABLE public.ports ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
--- Name: release_cores; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.release_cores (
-    event_id bigint NOT NULL,
-    core_id bigint NOT NULL
-);
-
-
---
 -- Name: reservation_cores; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -286,15 +441,12 @@ CREATE TABLE public.reservations (
     group_label text,
     additional boolean,
     cv_ready_date date,
-    contractor text,
     remark text,
     port_info_raw text,
-    monitoring_code text,
-    fiber_monitored text,
     unassigned_cores integer DEFAULT 0 NOT NULL,
     unassigned_segment_id bigint,
     srf_id text,
-    CONSTRAINT reservations_fiber_monitored_ck CHECK ((fiber_monitored = ANY (ARRAY['Y'::text, 'N'::text, 'WIP'::text]))),
+    opportunity_id text,
     CONSTRAINT reservations_unassigned_ck CHECK ((unassigned_cores >= 0)),
     CONSTRAINT reservations_unassigned_segment_ck CHECK (((unassigned_cores = 0) OR (unassigned_segment_id IS NOT NULL)))
 );
@@ -309,9 +461,14 @@ CREATE VIEW public.reservation_state_v AS
     status,
     last_event,
     last_event_at,
-    last_reason,
+    last_reason AS last_remarks,
     stale_since,
-    ((status = 'approved'::text) AND (last_event <> 'release_requested'::text) AND (((stale_since + '3 mons'::interval))::date < ((now() AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date)) AS is_stale
+    ((status = 'approved'::text) AND (last_event <> 'release_requested'::text) AND (((stale_since + '3 mons'::interval))::date < ((now() AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date) AND (NOT ((EXISTS ( SELECT 1
+           FROM public.core_holds h
+          WHERE (h.reservation_id = t.reservation_id))) AND (NOT (EXISTS ( SELECT 1
+           FROM (public.core_holds h
+             JOIN public.cores c ON ((c.id = h.core_id)))
+          WHERE ((h.reservation_id = t.reservation_id) AND (NOT c.in_use)))))))) AS is_stale
    FROM ( SELECT r.id AS reservation_id,
                 CASE
                     WHEN (ap.at IS NOT NULL) THEN
@@ -335,10 +492,10 @@ CREATE VIEW public.reservation_state_v AS
                 CASE
                     WHEN (r.imported AND (r.planned_date IS NOT NULL)) THEN r.planned_date
                     ELSE ((ap.at AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date
-                END, ((kp.at AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date) AS stale_since
-           FROM ((((public.reservations r
+                END, ((kp.at AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date, ((su.at AT TIME ZONE 'Asia/Kuala_Lumpur'::text))::date) AS stale_since
+           FROM (((((public.reservations r
              LEFT JOIN LATERAL ( SELECT e.type,
-                    e.reason,
+                    e.remarks AS reason,
                     e.created_at
                    FROM public.reservation_events e
                   WHERE (e.reservation_id = r.id)
@@ -350,6 +507,9 @@ CREATE VIEW public.reservation_state_v AS
              LEFT JOIN LATERAL ( SELECT max(e.created_at) AS at
                    FROM public.reservation_events e
                   WHERE ((e.reservation_id = r.id) AND (e.type = 'kept'::text))) kp ON (true))
+             LEFT JOIN LATERAL ( SELECT max(e.created_at) AS at
+                   FROM public.reservation_events e
+                  WHERE ((e.reservation_id = r.id) AND (e.type = 'service_undone'::text))) su ON (true))
              LEFT JOIN LATERAL ( SELECT count(*) AS n
                    FROM public.reservation_events e
                   WHERE ((e.reservation_id = r.id) AND (e.type = 'released'::text))) rel ON (true))) t;
@@ -488,6 +648,8 @@ CREATE TABLE public.sites (
     details jsonb,
     lrd_site_id bigint,
     active boolean DEFAULT true NOT NULL,
+    state text,
+    city text,
     CONSTRAINT sites_kind_ck CHECK ((kind = ANY (ARRAY['site'::text, 'building'::text, 'data_center'::text, 'toc'::text])))
 );
 
@@ -554,7 +716,7 @@ CREATE TABLE public.uploads (
     summary jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     confirmed_at timestamp with time zone,
-    CONSTRAINT uploads_kind_ck CHECK ((kind = ANY (ARRAY['excel'::text, 'kmz'::text, 'site_master'::text, 'segment_list'::text]))),
+    CONSTRAINT uploads_kind_ck CHECK ((kind = ANY (ARRAY['excel'::text, 'kmz'::text, 'site_master'::text, 'segment_list'::text, 'data_file'::text]))),
     CONSTRAINT uploads_status_ck CHECK ((status = ANY (ARRAY['staged'::text, 'confirmed'::text, 'discarded'::text])))
 );
 
@@ -574,23 +736,6 @@ ALTER TABLE public.uploads ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.users (
-    id bigint NOT NULL,
-    username text NOT NULL,
-    display_name text NOT NULL,
-    role text NOT NULL,
-    password_hash text,
-    must_change_password boolean DEFAULT true NOT NULL,
-    active boolean DEFAULT true NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT users_role_ck CHECK ((role = ANY (ARRAY['planner'::text, 'admin'::text])))
-);
-
-
---
 -- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -602,6 +747,20 @@ ALTER TABLE public.users ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: kmz_elements id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_elements ALTER COLUMN id SET DEFAULT nextval('public.kmz_elements_id_seq'::regclass);
+
+
+--
+-- Name: kmz_groups id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups ALTER COLUMN id SET DEFAULT nextval('public.kmz_groups_id_seq'::regclass);
 
 
 --
@@ -653,11 +812,19 @@ ALTER TABLE ONLY public.data_edits
 
 
 --
--- Name: job_runs job_runs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: kmz_elements kmz_elements_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.job_runs
-    ADD CONSTRAINT job_runs_pkey PRIMARY KEY (job_name, run_date);
+ALTER TABLE ONLY public.kmz_elements
+    ADD CONSTRAINT kmz_elements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: kmz_groups kmz_groups_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_pkey PRIMARY KEY (id);
 
 
 --
@@ -677,11 +844,11 @@ ALTER TABLE ONLY public.ports
 
 
 --
--- Name: ports ports_port_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: ports ports_site_port_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.ports
-    ADD CONSTRAINT ports_port_id_key UNIQUE (port_id);
+    ADD CONSTRAINT ports_site_port_key UNIQUE (site_id, port_id);
 
 
 --
@@ -717,19 +884,19 @@ ALTER TABLE ONLY public.reservations
 
 
 --
--- Name: route_segments route_routes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.route_segments
-    ADD CONSTRAINT route_routes_pkey PRIMARY KEY (route_id, segment_id);
-
-
---
 -- Name: route_segments route_routes_route_id_position_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.route_segments
     ADD CONSTRAINT route_routes_route_id_position_key UNIQUE (route_id, "position");
+
+
+--
+-- Name: route_segments route_segments_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.route_segments
+    ADD CONSTRAINT route_segments_pkey PRIMARY KEY (route_id, segment_id);
 
 
 --
@@ -746,6 +913,14 @@ ALTER TABLE ONLY public.routes
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: service_cores service_cores_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_cores
+    ADD CONSTRAINT service_cores_pkey PRIMARY KEY (event_id, core_id);
 
 
 --
@@ -805,6 +980,41 @@ ALTER TABLE ONLY public.users
 
 
 --
+-- Name: assign_cores_core_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX assign_cores_core_id_ix ON public.assign_cores USING btree (core_id);
+
+
+--
+-- Name: core_holds_reservation_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX core_holds_reservation_id_ix ON public.core_holds USING btree (reservation_id);
+
+
+--
+-- Name: cores_port_a_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX cores_port_a_id_ix ON public.cores USING btree (port_a_id);
+
+
+--
+-- Name: cores_port_b_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX cores_port_b_id_ix ON public.cores USING btree (port_b_id);
+
+
+--
+-- Name: customers_created_by_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX customers_created_by_ix ON public.customers USING btree (created_by);
+
+
+--
 -- Name: customers_name_lower_uq; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -819,10 +1029,80 @@ CREATE INDEX data_edits_entity_ix ON public.data_edits USING btree (entity, enti
 
 
 --
+-- Name: data_edits_upload_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX data_edits_upload_id_ix ON public.data_edits USING btree (upload_id);
+
+
+--
+-- Name: data_edits_user_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX data_edits_user_id_ix ON public.data_edits USING btree (user_id);
+
+
+--
+-- Name: kmz_elements_geom_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_elements_geom_ix ON public.kmz_elements USING gist (geom);
+
+
+--
+-- Name: kmz_elements_group_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_elements_group_id_ix ON public.kmz_elements USING btree (group_id);
+
+
+--
+-- Name: kmz_groups_created_by_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_groups_created_by_ix ON public.kmz_groups USING btree (created_by);
+
+
+--
+-- Name: kmz_groups_hidden_by_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_groups_hidden_by_ix ON public.kmz_groups USING btree (hidden_by);
+
+
+--
+-- Name: kmz_groups_segment_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_groups_segment_id_ix ON public.kmz_groups USING btree (segment_id);
+
+
+--
+-- Name: kmz_groups_site_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_groups_site_id_ix ON public.kmz_groups USING btree (site_id);
+
+
+--
+-- Name: kmz_groups_upload_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX kmz_groups_upload_id_ix ON public.kmz_groups USING btree (upload_id);
+
+
+--
 -- Name: measurements_core_ix; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX measurements_core_ix ON public.measurements USING btree (core_id);
+
+
+--
+-- Name: measurements_created_by_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX measurements_created_by_ix ON public.measurements USING btree (created_by);
 
 
 --
@@ -833,10 +1113,87 @@ CREATE INDEX measurements_segment_created_ix ON public.measurements USING btree 
 
 
 --
+-- Name: measurements_upload_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX measurements_upload_id_ix ON public.measurements USING btree (upload_id);
+
+
+--
+-- Name: release_cores_core_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX release_cores_core_id_ix ON public.release_cores USING btree (core_id);
+
+
+--
+-- Name: reservation_cores_core_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservation_cores_core_id_ix ON public.reservation_cores USING btree (core_id);
+
+
+--
+-- Name: reservation_events_customer_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservation_events_customer_id_ix ON public.reservation_events USING btree (customer_id);
+
+
+--
 -- Name: reservation_events_res_created_ix; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX reservation_events_res_created_ix ON public.reservation_events USING btree (reservation_id, created_at);
+
+
+--
+-- Name: reservation_events_user_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservation_events_user_id_ix ON public.reservation_events USING btree (user_id);
+
+
+--
+-- Name: reservations_customer_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservations_customer_id_ix ON public.reservations USING btree (customer_id);
+
+
+--
+-- Name: reservations_planner_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservations_planner_id_ix ON public.reservations USING btree (planner_id);
+
+
+--
+-- Name: reservations_unassigned_segment_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX reservations_unassigned_segment_id_ix ON public.reservations USING btree (unassigned_segment_id);
+
+
+--
+-- Name: route_segments_segment_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX route_segments_segment_id_ix ON public.route_segments USING btree (segment_id);
+
+
+--
+-- Name: routes_site_a_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX routes_site_a_id_ix ON public.routes USING btree (site_a_id);
+
+
+--
+-- Name: routes_site_b_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX routes_site_b_id_ix ON public.routes USING btree (site_b_id);
 
 
 --
@@ -847,10 +1204,31 @@ CREATE INDEX routes_site_pair_ix ON public.routes USING btree (LEAST(site_a_id, 
 
 
 --
+-- Name: segments_site_a_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX segments_site_a_id_ix ON public.segments USING btree (site_a_id);
+
+
+--
+-- Name: segments_site_b_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX segments_site_b_id_ix ON public.segments USING btree (site_b_id);
+
+
+--
 -- Name: segments_site_pair_uq; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE UNIQUE INDEX segments_site_pair_uq ON public.segments USING btree (LEAST(site_a_id, site_b_id), GREATEST(site_a_id, site_b_id));
+
+
+--
+-- Name: service_cores_core_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX service_cores_core_id_ix ON public.service_cores USING btree (core_id);
 
 
 --
@@ -868,10 +1246,31 @@ CREATE INDEX sites_geom_gix ON public.sites USING gist (geom);
 
 
 --
+-- Name: sites_lrd_site_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX sites_lrd_site_id_ix ON public.sites USING btree (lrd_site_id);
+
+
+--
 -- Name: sites_name_trgm_ix; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX sites_name_trgm_ix ON public.sites USING gin (name public.gin_trgm_ops);
+
+
+--
+-- Name: upload_rows_upload_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX upload_rows_upload_id_ix ON public.upload_rows USING btree (upload_id);
+
+
+--
+-- Name: uploads_user_id_ix; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX uploads_user_id_ix ON public.uploads USING btree (user_id);
 
 
 --
@@ -921,6 +1320,13 @@ CREATE TRIGGER reservation_events_append_only BEFORE DELETE OR UPDATE ON public.
 --
 
 CREATE TRIGGER reservations_append_only BEFORE DELETE OR UPDATE ON public.reservations FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
+
+--
+-- Name: service_cores service_cores_append_only; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER service_cores_append_only BEFORE DELETE OR UPDATE ON public.service_cores FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
 
 
 --
@@ -988,6 +1394,14 @@ ALTER TABLE ONLY public.customers
 
 
 --
+-- Name: data_edits data_edits_upload_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.data_edits
+    ADD CONSTRAINT data_edits_upload_id_fkey FOREIGN KEY (upload_id) REFERENCES public.uploads(id);
+
+
+--
 -- Name: data_edits data_edits_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -996,11 +1410,67 @@ ALTER TABLE ONLY public.data_edits
 
 
 --
+-- Name: kmz_elements kmz_elements_group_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_elements
+    ADD CONSTRAINT kmz_elements_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.kmz_groups(id);
+
+
+--
+-- Name: kmz_groups kmz_groups_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
+
+
+--
+-- Name: kmz_groups kmz_groups_hidden_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_hidden_by_fkey FOREIGN KEY (hidden_by) REFERENCES public.users(id);
+
+
+--
+-- Name: kmz_groups kmz_groups_segment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_segment_id_fkey FOREIGN KEY (segment_id) REFERENCES public.segments(id);
+
+
+--
+-- Name: kmz_groups kmz_groups_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_site_id_fkey FOREIGN KEY (site_id) REFERENCES public.sites(id);
+
+
+--
+-- Name: kmz_groups kmz_groups_upload_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.kmz_groups
+    ADD CONSTRAINT kmz_groups_upload_id_fkey FOREIGN KEY (upload_id) REFERENCES public.uploads(id);
+
+
+--
 -- Name: measurements measurements_core_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.measurements
     ADD CONSTRAINT measurements_core_id_fkey FOREIGN KEY (core_id) REFERENCES public.cores(id);
+
+
+--
+-- Name: measurements measurements_created_by_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.measurements
+    ADD CONSTRAINT measurements_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.users(id);
 
 
 --
@@ -1153,6 +1623,22 @@ ALTER TABLE ONLY public.segments
 
 ALTER TABLE ONLY public.segments
     ADD CONSTRAINT segments_site_b_id_fkey FOREIGN KEY (site_b_id) REFERENCES public.sites(id);
+
+
+--
+-- Name: service_cores service_cores_core_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_cores
+    ADD CONSTRAINT service_cores_core_id_fkey FOREIGN KEY (core_id) REFERENCES public.cores(id);
+
+
+--
+-- Name: service_cores service_cores_event_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.service_cores
+    ADD CONSTRAINT service_cores_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.reservation_events(id);
 
 
 --

@@ -5,7 +5,7 @@ exclude = [
     "app/ingest/excel.py",
     "**/excel_check*",
     "**/parse_workbook*",
-    "alembic/versions/0001_baseline.py",
+    "alembic/versions/0017_baseline.py",  # pg_dump output
 ]
 
 [lint]

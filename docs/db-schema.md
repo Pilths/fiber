@@ -1,6 +1,6 @@
 # Database schema (as built)
 
-Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and `api/alembic/versions/`. Updated 4 Dec 2026 for Alembic head `0017` (schema tidy: unused table and columns dropped, one key renamed, every foreign key indexed).
+Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0017` (schema tidy: unused table and columns dropped, one key renamed, every foreign key indexed).
 
 Facts that shape the ERD:
 
@@ -379,18 +379,18 @@ Not a foreign key: `data_edits.entity_id` points at a row of whichever table `en
 |---|---|---|
 | Requested cores not above free cores | **Application code.** Segment rows are locked `FOR UPDATE` (ordered by id), then free cores are counted and a 409 is returned if short. No DB constraint, so a direct SQL insert can overbook. | `api/app/reservations/service.py` (`LOCK_SEGMENTS_SQL`, line 120; used at line 300); free count from `api/app/inventory/capacity.py` and `reservation_unassigned_v` |
 | SRF ID and Opportunity ID required | **Application code** (API schema, `RequiredText`, dashboard reservations only). Columns are nullable in the DB because Excel imports may leave them blank. Not unique by design. | `api/app/reservations/schemas.py` lines 19-20; columns in `api/app/models.py` (`Reservation`) |
-| A core is in at most one active reservation | **DB constraint.** `core_holds` primary key is `core_id`; a second insert fails and the API turns it into 409 naming the cores. | `api/app/models.py` (`CoreHold`), `api/alembic/versions/0001_baseline.py`; 409 handling in `api/app/reservations/service.py` (~line 315) |
+| A core is in at most one active reservation | **DB constraint.** `core_holds` primary key is `core_id`; a second insert fails and the API turns it into 409 naming the cores. | `api/app/models.py` (`CoreHold`), `api/alembic/versions/0017_baseline.py`; 409 handling in `api/app/reservations/service.py` (~line 315) |
 | A reservation's cores must belong to a bookable segment (verified count set) | **Application code** and `core_status_v`. | `api/app/reservations/service.py`, `api/app/inventory/capacity.py` |
 | Port belongs to an end site of the core's segment | **Application code.** No FK or CHECK ties `cores.port_a_id` / `port_b_id` to `segments.site_a_id` / `site_b_id`. Message: "Port X is not at A or B". | `api/app/admin_edits/ports.py` (line 105, `SITE_OF_END`) |
-| Port label shape and one label per site | Shape: **application code**. Uniqueness: **DB constraint** `ports_site_port_key`. | `api/app/port_label.py`; `api/alembic/versions/0002_port_unique_per_site.py` |
-| Append-only tables | **DB trigger** `*_append_only` calling `forbid_change()` (`BEFORE UPDATE OR DELETE`, per row) on `reservations`, `reservation_events`, `reservation_cores`, `release_cores`, `assign_cores`, `service_cores`, `measurements`, `data_edits`. **`TRUNCATE` is not blocked** (the triggers are row-level), and a superuser can disable the triggers; the dev demo reset does this on purpose. `core_holds` is deliberately not append-only (a release deletes the row). | `api/alembic/versions/0001_baseline.py`, `0014_core_in_service.py`; dev reset in `api/app/seed_dev_demo.py` |
+| Port label shape and one label per site | Shape: **application code**. Uniqueness: **DB constraint** `ports_site_port_key`. | `api/app/port_label.py`; `api/alembic/versions/0017_baseline.py` |
+| Append-only tables | **DB trigger** `*_append_only` calling `forbid_change()` (`BEFORE UPDATE OR DELETE`, per row) on `reservations`, `reservation_events`, `reservation_cores`, `release_cores`, `assign_cores`, `service_cores`, `measurements`, `data_edits`. **`TRUNCATE` is not blocked** (the triggers are row-level), and a superuser can disable the triggers; the dev demo reset does this on purpose. `core_holds` is deliberately not append-only (a release deletes the row). | `api/alembic/versions/0017_baseline.py`; dev reset in `api/app/seed_dev_demo.py` |
 | One segment per site pair, two different sites | **DB constraint**: unique index on `LEAST/GREATEST(site_a_id, site_b_id)`, CHECK `segments_sites_differ_ck`. | `api/app/models.py` (`Segment`) |
 | Registered cores not above Total cores | **Application code** (422). | `api/app/admin_edits/segments.py` line 231; `api/app/ingest/segment_list.py` |
 | No dash in a site name | **Application code** (uploads and dashboard edits). | `api/app/ingest/checks.py` (`check_site_name`), `api/app/admin_edits/sites.py` |
 | Customer name unique, ignoring case | **DB constraint** (unique index on `lower(name)`). | `api/app/models.py` (`Customer`) |
 | Allowed actions per user (Keep, Release, Approve) | **Application code**, decided once. | `api/app/reservations/actions.py` (`allowed_actions`) |
-| Stale reservation (over 3 months, Keep restarts the clock) | **View** `reservation_state_v` (time zone Asia/Kuala_Lumpur). | `api/alembic/versions/0014_core_in_service.py`, `0015_events_view.py` |
-| Reservation and core status | **Views**, not columns (see section 1 facts). | `api/alembic/versions/0014_core_in_service.py` |
+| Stale reservation (over 3 months, Keep restarts the clock) | **View** `reservation_state_v` (time zone Asia/Kuala_Lumpur). | `api/alembic/versions/0017_baseline.py` |
+| Reservation and core status | **Views**, not columns (see section 1 facts). | `api/alembic/versions/0017_baseline.py` |
 | Corrections change only customer and planned date | **DB CHECK** on `reservation_events` (`corrected` needs customer or date; other types must have both NULL). | `reservation_events_corrected_ck`, `reservation_events_correction_ck` |
 | Allowed event types, roles, site kinds, regions, upload kinds | **DB CHECK constraints** (no enums). | `api/app/models.py` (`_in(...)` calls) |
 | Segment Section is one of four values | **Application/UI only.** No CHECK. | `web` Edit segment dropdown |

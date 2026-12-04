@@ -60,7 +60,7 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Database models and migrations
 - What it does: the tables, views and rules that keep data correct.
-- Key files: `api/app/models.py` (Python view of the tables), `api/alembic/versions/0001_baseline.py` (all tables, the views `core_status_v`, `reservation_state_v`, `reservation_unassigned_v`, and the triggers) and migrations `0002` to `0007`.
+- Key files: `api/app/models.py` (Python view of the tables), `api/alembic/versions/0017_baseline.py` (all tables, the views `core_status_v`, `reservation_state_v`, `reservation_unassigned_v`, and the triggers) and migrations `0002` to `0007`.
 - Called by: `alembic upgrade head`. The API checks the version at `/api/ready`.
 
 ### Web app shell and tabs
@@ -117,24 +117,24 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Core In service
 - In simple words: a core goes Reserved when a customer is promised it, and In service when the customer is really using it. An admin flips it by hand, for one core or several, and can flip it back. A core in service is not forgotten about, so it never shows up as stale, and nobody can release it until it is set back to Reserved.
-- Where in our code: `api/app/reservations/service.py` (`mark_in_service`, `undo_in_service`), the rule in `api/app/reservations/actions.py`, migration `0014_core_in_service.py`, buttons in `web/src/components/CoreDrawer.tsx` and `ReservationCard.tsx`.
+- Where in our code: `api/app/reservations/service.py` (`mark_in_service`, `undo_in_service`), the rule in `api/app/reservations/actions.py`, `api/alembic/versions/0017_baseline.py`, buttons in `web/src/components/CoreDrawer.tsx` and `ReservationCard.tsx`.
 - Why it's used here: the state itself is the old `cores.in_use` flag, which the status view already read. Every flip also adds an event with the admin's name and remarks, so history keeps it.
 
 ### SQL and PostgreSQL
 - In simple words: a very strict spreadsheet program. Tables hold rows, and rules reject bad rows.
-- Where in our code: SQL text sits in named constants in `api/app/*/service.py`, tables in `api/alembic/versions/0001_baseline.py`.
+- Where in our code: SQL text sits in named constants in `api/app/*/service.py`, tables in `api/alembic/versions/0017_baseline.py`.
 - Why it's used here: the database is the source of truth after the first import.
 - Learn more: PostgreSQL tutorial SELECT JOIN
 
 ### SQL views
 - In simple words: a saved question that looks like a table. Ask it and you get the current answer.
-- Where in our code: `core_status_v`, `reservation_state_v`, `reservation_unassigned_v` in `api/alembic/versions/0001_baseline.py`.
+- Where in our code: `core_status_v`, `reservation_state_v`, `reservation_unassigned_v` in `api/alembic/versions/0017_baseline.py`.
 - Why it's used here: Core status (Available, Requested, Reserved, In service) is worked out, never stored by hand.
 - Learn more: PostgreSQL CREATE VIEW
 
 ### One history view over two logs (events_v)
 - In simple words: two notebooks, one for reservation actions and one for edits to data. `events_v` is a single index card file that reads both, so a screen asks one place for "what happened to this thing". Nothing is copied; the notebooks stay the truth.
-- Where in our code: `api/alembic/versions/0015_events_view.py`, test `api/tests/test_events_view.py`.
+- Where in our code: `api/alembic/versions/0017_baseline.py`, test `api/tests/test_events_view.py`.
 - Why it's used here: the history screens need one shape (entity, action, who, when, remark, before, after). `before` is empty for reservation events (they store no old value); `after` holds the cores an event covers, or the new customer and planned date of a correction.
 - Learn more: PostgreSQL CREATE VIEW, UNION ALL
 
@@ -146,7 +146,7 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### pg_trgm
 - In simple words: a spell-check for names. It scores how alike two words are, so "Acme Ltd" still finds "ACME Limited".
-- Where in our code: created in `api/alembic/versions/0001_baseline.py`; `similarity(...)` in `api/app/inventory/service.py`.
+- Where in our code: created in `api/alembic/versions/0017_baseline.py`; `similarity(...)` in `api/app/inventory/service.py`.
 - Why it's used here: customer search and customer matching forgive typos.
 - Learn more: PostgreSQL pg_trgm similarity
 
@@ -158,13 +158,13 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Transactions and row locks (core_holds)
 - In simple words: a transaction is a bank transfer, all steps or none. A lock is a "do not disturb" sign on a row. `core_holds` has one row per held Core, and only one can exist, so the first request wins.
-- Where in our code: `core_holds` in `api/alembic/versions/0001_baseline.py`; `FOR UPDATE` and `IntegrityError` in `api/app/reservations/service.py`; lock timeout in `api/app/db.py`; race tests in `api/tests/test_reservation_races.py`.
+- Where in our code: `core_holds` in `api/alembic/versions/0017_baseline.py`; `FOR UPDATE` and `IntegrityError` in `api/app/reservations/service.py`; lock timeout in `api/app/db.py`; race tests in `api/tests/test_reservation_races.py`.
 - Why it's used here: two planners must not book the same Core.
 - Learn more: PostgreSQL SELECT FOR UPDATE row locking
 
 ### Event sourcing / insert-only events (reservation_events)
 - In simple words: a bank statement. You never erase a line; you add a new line. The balance is worked out from all lines.
-- Where in our code: `ReservationEvent` in `api/app/models.py`, table `reservation_events` and the `forbid_change` trigger in `api/alembic/versions/0001_baseline.py`, `api/app/reservations/service.py`, `api/app/history.py`.
+- Where in our code: `ReservationEvent` in `api/app/models.py`, table `reservation_events` and the `forbid_change` trigger in `api/alembic/versions/0017_baseline.py`, `api/app/reservations/service.py`, `api/app/history.py`.
 - Why it's used here: release is not deletion, and every change has a user and a time.
 - Learn more: event sourcing append-only log
 
@@ -182,13 +182,13 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Database triggers
 - In simple words: a guard at the door of a table. Any attempt to change an old row is stopped.
-- Where in our code: `forbid_change()` in `api/alembic/versions/0001_baseline.py`, attached to `reservations`, `reservation_events`, `reservation_cores`, `assign_cores`, `release_cores`, `data_edits` and `measurements`.
+- Where in our code: `forbid_change()` in `api/alembic/versions/0017_baseline.py`, attached to `reservations`, `reservation_events`, `reservation_cores`, `assign_cores`, `release_cores`, `data_edits` and `measurements`.
 - Why it's used here: history cannot be edited, even by mistake.
 - Learn more: PostgreSQL triggers
 
 ### Staging tables for uploads
 - In simple words: a loading dock. Boxes are opened and labelled there before anything goes onto the shelves.
-- Where in our code: `uploads` and `upload_rows` in `api/alembic/versions/0001_baseline.py`; `api/app/ingest/uploads.py`; `api/app/ingest/site_master/stage.py`.
+- Where in our code: `uploads` and `upload_rows` in `api/alembic/versions/0017_baseline.py`; `api/app/ingest/uploads.py`; `api/app/ingest/site_master/stage.py`.
 - Why it's used here: a bad row is marked Needs review or Rejected and never blocks the rest; raw text is always kept.
 - Learn more: ETL staging table data import
 
@@ -320,7 +320,7 @@ flowchart LR
 5. `api/app/main.py`: how the backend is assembled.
 6. `api/app/auth/deps.py`: how login and roles are checked.
 7. `api/app/models.py`: the tables as Python classes.
-8. `api/alembic/versions/0001_baseline.py`: read the `CREATE TABLE`, the views and `forbid_change`. Skim the rest.
+8. `api/alembic/versions/0017_baseline.py`: read the `CREATE TABLE`, the views and `forbid_change`. Skim the rest.
 9. `api/app/loss/service.py`: a small service, with the loss formula.
 10. `api/app/inventory/router.py`, then `api/app/inventory/service.py`: reads.
 11. `api/app/reservations/router.py`, then `service.py`: the hardest rules (locks, events).
