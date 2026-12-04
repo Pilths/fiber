@@ -3,8 +3,6 @@
 Used by the Upload tab (kmz_router.py) and by the command `python -m app.load_kmz` (load_kmz.py).
 Only the lines of one KML folder are read (default "propose route"). Lines are matched to segments by their
 title AAAA-BBBB (two site names); pieces with the same title are joined into one line. Segments are never created.
-
-Other elements (points, lines, areas) are read per folder into groups (see kmz_groups.py for what happens to them).
 """
 import io
 import json
@@ -18,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.ingest.checks import split_nodes
 from app.admin_edits.history import log_edits_for_user
-from app.ingest import kmz_groups, kmz_route_lines
+from app.ingest import kmz_route_lines
 from app.ingest.uploads import ApplyError, finish_upload, insert_upload, lock_staged_upload
 
 MAX_KML_BYTES = 50 * 1024 * 1024  # unpacked size of the KML inside the KMZ
@@ -231,7 +229,6 @@ def folder_tree(source: str | BinaryIO) -> tuple[list[dict], int]:
                 "id": folder_id,
                 "name": folder_name(folder),
                 "lines": len(lines_in_folder(folder)),
-                **subtree_counts(folder),
                 "children": build(folder, f"{folder_id}/"),
             })
         return nodes
@@ -240,7 +237,7 @@ def folder_tree(source: str | BinaryIO) -> tuple[list[dict], int]:
     in_folders = sum(node["lines"] for node in tree)
     if direct_placemarks(root):
         loose = {"id": LOOSE_ID, "name": LOOSE_NAME, "lines": len(lines_in_folder(root, enter_folders=False))}
-        tree.insert(0, {**loose, **subtree_counts(root, enter_folders=False), "children": []})
+        tree.insert(0, {**loose, "children": []})
     return tree, len(lines_in_folder(root)) - in_folders
 
 
@@ -270,21 +267,6 @@ def inside_malaysia(coords: list[list[float]]) -> bool:
         if not (MALAYSIA_LON[0] <= lon <= MALAYSIA_LON[1] and MALAYSIA_LAT[0] <= lat <= MALAYSIA_LAT[1]):
             return False
     return True
-
-
-def subtree_counts(folder: ElementTree.Element, enter_folders: bool = True) -> dict[str, int]:
-    """Areas and points anywhere under the folder, child folders included (same meaning as "lines").
-    With enter_folders False, only the folder's own Placemarks."""
-    counts = {"areas": 0, "points": 0}
-    if enter_folders:
-        placemarks = [node for node in folder.iter() if local_tag(node) == "Placemark"]
-    else:
-        placemarks = direct_placemarks(folder)
-    for placemark in placemarks:
-        shapes = placemark_shapes(placemark)
-        counts["areas"] += len(shapes["area"])
-        counts["points"] += len(shapes["point"])
-    return counts
 
 
 def coordinates_text(parent: ElementTree.Element) -> str:
@@ -390,21 +372,6 @@ def elements_in_folder(folder: ElementTree.Element) -> list[dict]:
     return elements
 
 
-def flat_coordinates(coordinates) -> list[list[float]]:
-    if coordinates and isinstance(coordinates[0], (int, float)):
-        return [coordinates]
-    flat = []
-    for part in coordinates:
-        flat.extend(flat_coordinates(part))
-    return flat
-
-
-def part_count(geometry: dict) -> int:
-    if geometry["type"].startswith("Multi"):
-        return len(geometry["coordinates"])
-    return 1
-
-
 FolderChain = tuple[str, ElementTree.Element, list[str]]
 
 
@@ -453,37 +420,6 @@ def route_lines_in_folders(
                 "geometry": element["geometry"],
             })
     return route_lines
-
-
-def groups_in_folders(source: str | BinaryIO, folder_ids: list[str], route_pairs: set[frozenset]) -> list[dict]:
-    """One group per selected folder and per folder below it, with its own elements. Lines titled with a site
-    pair in `route_pairs` are route lines and are left out. A folder with no element left gives no group."""
-    root = read_kml_root(source)
-    groups = []
-    for folder_id, folder, chain in selected_folders(root, folder_ids):
-        elements = []
-        for element in elements_in_folder(folder):
-            pair = pair_from_title(element["name"])
-            if element["kind"] == "line" and pair is not None and frozenset(pair) in route_pairs:
-                continue
-            elements.append(element)
-        if not elements:
-            continue
-        counts = {"lines": 0, "areas": 0, "points": 0}
-        outside = False
-        for element in elements:
-            counts[element["kind"] + "s"] += part_count(element["geometry"])
-            if not inside_malaysia(flat_coordinates(element["geometry"]["coordinates"])):
-                outside = True
-        groups.append({
-            "key": folder_id,
-            "name": folder_name(folder),
-            "folder_path": folder_path_of(root, chain),
-            "counts": counts,
-            "elements": elements,
-            "outside_malaysia": outside,
-        })
-    return groups
 
 
 def save_shape(db: Session, segment, coords: list[list[float]]) -> None:
@@ -612,27 +548,16 @@ def segment_ids_by_pair(db: Session) -> dict[frozenset, int]:
     return ids
 
 
-def route_pairs_of(db: Session) -> set[frozenset]:
-    """Site-name pairs (upper case) of every segment: a line titled with one of them is a route line."""
-    pairs = set()
-    for segment in db.execute(text(SEGMENTS_SQL)).mappings():
-        pairs.add(frozenset((segment["a_name"].upper(), segment["b_name"].upper())))
-    return pairs
-
-
 def stage_preview(
     db: Session, admin_id: int, filename: str, data: bytes, folder: str, folder_ids: list[str]
 ) -> tuple[int, dict]:
-    """Read the KMZ, compute the shapes and groups and store the preview in an uploads row.
-    Groups are read only for selected folder ids. Raises ValueError for a bad file."""
-    groups: list[dict] = []
+    """Read the KMZ, compute the shapes and route lines and store the preview in an uploads row.
+    Route lines are read only for selected folder ids. Raises ValueError for a bad file."""
     route_lines: list[dict] = []
     if folder_ids:
         lines, selected_names = lines_in_folder_ids(io.BytesIO(data), folder_ids)
         folder = ", ".join(selected_names)
         folders_found = selected_names
-        raw_groups = groups_in_folders(io.BytesIO(data), folder_ids, route_pairs_of(db))
-        groups = kmz_groups.describe_groups(db, raw_groups)
         route_lines = route_lines_in_folders(io.BytesIO(data), folder_ids, segment_ids_by_pair(db))
         kmz_route_lines.add_evidence(db, route_lines)
     else:
@@ -641,7 +566,7 @@ def stage_preview(
     block_reason = None
     if lines:
         result = compute_shapes(db, lines)
-    elif not groups:
+    elif not route_lines:
         found = ", ".join(folders_found) or "none"
         block_reason = f"No lines in folder '{folder}'. Folders in the file: {found}"
         if folder_ids:
@@ -652,7 +577,6 @@ def stage_preview(
         "folders_found": folders_found,
         "lines": len(lines),
         "block_reason": block_reason,
-        "groups": groups,
         "route_lines": route_lines,
         **result,
     }
@@ -678,14 +602,12 @@ def apply_upload(
     admin_id: int,
     upload_id: int,
     route_segment_ids: list[int] | None = None,
-    group_choices: list[dict] | None = None,
     route_line_choices: list[dict] | None = None,
 ) -> dict:
-    """Save the previewed route lines (all, or only `route_segment_ids`) and the groups the admin chose.
-    Returns {"shaped": n, "groups_saved": n, "route_lines_saved": n}."""
+    """Save the previewed route lines (all, or only `route_segment_ids`) and the lines the admin assigned.
+    Returns {"shaped": n, "route_lines_saved": n}."""
     upload = lock_staged_upload(db, upload_id, "kmz", "Already applied or discarded")
     summary = upload["summary"]
-    choices = group_choices or []
     if summary["block_reason"]:
         raise ApplyError(409, summary["block_reason"])
     shaped = summary["shaped"]
@@ -694,8 +616,7 @@ def apply_upload(
         shaped = []  # lines assigned by the admin replace the title join
     elif route_segment_ids is not None:
         shaped = [item for item in shaped if item["segment_id"] in route_segment_ids]
-    chosen_groups = kmz_groups.check_choices(db, summary.get("groups", []), choices)
-    if not shaped and not chosen_groups and not chosen_lines:
+    if not shaped and not chosen_lines:
         raise ApplyError(409, "Nothing to apply")
     saved = 0
     for item in shaped:
@@ -704,8 +625,7 @@ def apply_upload(
             continue
         save_shape_logged(db, admin_id, upload_id, segment, item["coords"])
         saved += 1
-    groups_saved = kmz_groups.save_groups(db, admin_id, upload_id, chosen_groups)
     lines_saved = kmz_route_lines.save_route_lines(db, admin_id, upload_id, chosen_lines)
     finish_upload(db, upload_id)
     db.commit()
-    return {"shaped": saved, "groups_saved": groups_saved, "route_lines_saved": lines_saved}
+    return {"shaped": saved, "route_lines_saved": lines_saved}

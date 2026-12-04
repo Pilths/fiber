@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { MapElements } from "@/components/MapElements";
 import { Dialog } from "@/components/upload-parts";
 import { formatDateTime } from "@/lib/format";
 import { SITE_KINDS } from "@/lib/useSiteList";
@@ -142,7 +141,7 @@ type SegmentDialogProps = { segmentId: number; focus?: SegmentFocus; onClose: ()
 
 export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: SegmentDialogProps) {
   const {
-    segment, form, siteA, setSiteA, siteB, setSiteB, error, setError, busy, surveyInput,
+    segment, form, siteA, setSiteA, siteB, setSiteB, error, busy, surveyInput,
     setField, setCut, setRemarks, submit,
   } = useEditSegment(segmentId, focus, onClose, onSaved);
   const title = segment ? `Edit segment ${segment.site_a} - ${segment.site_b}` : "Edit segment";
@@ -187,10 +186,6 @@ export function EditSegmentDialog({ segmentId, focus, onClose, onSaved }: Segmen
           </div>
           <Buttons busy={busy} onClose={onClose} />
         </form>
-      )}
-      {segment && (
-        <MapElements owner={{ kind: "segment", id: segmentId, name: `${segment.site_a} - ${segment.site_b}` }}
-          onError={setError} />
       )}
       {segment && <EditHistory rows={segment.history} />}
     </Dialog>

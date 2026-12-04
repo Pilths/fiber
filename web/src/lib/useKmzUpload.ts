@@ -1,73 +1,9 @@
 import { useRef, useState } from "react";
 import { api, errorText } from "@/api/client";
 import type { components } from "@/api/schema";
-import { segmentName } from "@/lib/status";
 import { uploadError } from "@/lib/utils";
 
 export type FolderNode = components["schemas"]["KmzFolder"];
-export type KmzGroup = components["schemas"]["KmzGroupOut"];
-export type Target = KmzGroup["default_target"];
-export type Named = { id: number; name: string };
-export type TargetLists = { segment: Named[]; site: Named[] };
-
-// What the admin chose for one folder. `pick` is the typed segment or site name.
-export type GroupChoice = {
-  included: boolean;
-  target: Target;
-  pick: string;
-};
-
-type MapSites = { features: { properties: { site_id: number; name: string } }[] };
-
-function sameName(first: string, second: string): boolean {
-  return first.trim().toLowerCase() === second.trim().toLowerCase();
-}
-
-// The id the picked name stands for, or null when no item in the list has that name.
-export function pickedId(choice: GroupChoice, lists: TargetLists | null): number | null {
-  if (choice.target === "skip" || lists == null) {
-    return null;
-  }
-  const found = lists[choice.target].find((item) => sameName(item.name, choice.pick));
-  return found?.id ?? null;
-}
-
-// A ticked row needs a target: a segment or site from the list.
-export function needsTarget(choice: GroupChoice, lists: TargetLists | null): boolean {
-  if (!choice.included) {
-    return false;
-  }
-  if (choice.target === "skip") {
-    return true;
-  }
-  return pickedId(choice, lists) == null;
-}
-
-// The default: the backend's target (a site with the folder's name), ticked unless it is Skip.
-function defaultChoice(group: KmzGroup): GroupChoice {
-  let pick = "";
-  if (group.default_target !== "skip") {
-    pick = group.name;
-  }
-  return {
-    included: group.default_target !== "skip",
-    target: group.default_target,
-    pick,
-  };
-}
-
-export async function loadTargetLists(): Promise<TargetLists> {
-  const [segments, sites] = await Promise.all([
-    api.get("/api/segments"),
-    api.get("/api/map/sites"),
-  ]);
-  // ponytail: /api/map/sites leaves out sites with no point; a site picker over every site needs its own list.
-  const siteFeatures = (sites as unknown as MapSites).features;
-  return {
-    segment: segments.map((segment) => ({ id: segment.id, name: segmentName(segment) })),
-    site: siteFeatures.map((feature) => ({ id: feature.properties.site_id, name: feature.properties.name })),
-  };
-}
 
 const DEFAULT_FOLDER = "propose route";
 
@@ -136,22 +72,8 @@ function folderFields(folderIds: string[]): Record<string, string | string[]> {
   return { folder_ids: folderIds };
 }
 
-// "Add from KMZ" in an edit box: every folder goes to this one segment or site, and no route line is drawn.
-export type FixedTarget = { kind: "segment" | "site"; id: number; name: string };
-
-// The only list entry is the fixed target, so each ticked folder resolves to it by name.
-function fixedLists(fixed: FixedTarget): TargetLists {
-  const lists: TargetLists = { segment: [], site: [] };
-  lists[fixed.kind] = [{ id: fixed.id, name: fixed.name }];
-  return lists;
-}
-
-function fixedChoice(fixed: FixedTarget): GroupChoice {
-  return { included: true, target: fixed.kind, pick: fixed.name };
-}
-
 // Pick file -> folder tree -> preview -> apply. State and actions live here so the screen parts stay plain.
-export function useKmzUpload(fixed?: FixedTarget) {
+export function useKmzUpload() {
   const [file, setFile] = useState<File | null>(null);
   const [folders, setFolders] = useState<FolderNode[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -160,29 +82,11 @@ export function useKmzUpload(fixed?: FixedTarget) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Applied | null>(null);
   const [routeIds, setRouteIds] = useState<Set<number>>(new Set());
-  const [choices, setChoices] = useState<Record<string, GroupChoice>>({});
-  const [lists, setLists] = useState<TargetLists | null>(null);
   const applying = useRef(false);
 
   const upload = async (chosen: File, folderIds: string[]) => {
     const loaded: KmzStaged = await api.postFile("/api/admin/kmz/uploads", chosen, folderFields(folderIds));
-    const initial: Record<string, GroupChoice> = {};
-    if (fixed) {
-      setLists(fixedLists(fixed));
-      setRouteIds(new Set());
-      for (const group of loaded.groups) {
-        initial[group.key] = fixedChoice(fixed);
-      }
-    } else {
-      if (loaded.groups.length > 0) {
-        setLists(await loadTargetLists());
-      }
-      setRouteIds(new Set(loaded.shaped.map((row) => row.segment_id)));
-      for (const group of loaded.groups) {
-        initial[group.key] = defaultChoice(group);
-      }
-    }
-    setChoices(initial);
+    setRouteIds(new Set(loaded.shaped.map((row) => row.segment_id)));
     setStaged(loaded);
   };
 
@@ -247,26 +151,8 @@ export function useKmzUpload(fixed?: FixedTarget) {
     setRouteIds(next);
   };
 
-  const changeChoice = (key: string, change: Partial<GroupChoice>) => {
-    setChoices((current) => ({ ...current, [key]: { ...current[key], ...change } }));
-  };
-
-  const chosenGroups = Object.entries(choices).filter(([, choice]) => choice.included);
-  const missingTarget = chosenGroups.some(([, choice]) => needsTarget(choice, lists));
   const routeCount = staged ? staged.shaped.filter((row) => routeIds.has(row.segment_id)).length : 0;
-  const canApply = !missingTarget && routeCount + chosenGroups.length > 0;
-
-  const applyBody = () => ({
-    route_segment_ids: [...routeIds],
-    groups: chosenGroups.map(([key, choice]) => {
-      const targetId = pickedId(choice, lists);
-      return {
-        key,
-        target: choice.target,
-        target_id: targetId,
-      };
-    }),
-  });
+  const canApply = routeCount > 0;
 
   // A double click on Apply sends one request.
   const apply = async () => {
@@ -277,7 +163,7 @@ export function useKmzUpload(fixed?: FixedTarget) {
     setError(null);
     try {
       const path = { upload_id: staged.upload_id };
-      setResult(await api.post("/api/admin/kmz/uploads/{upload_id}/apply", { path, body: applyBody() }));
+      setResult(await api.post("/api/admin/kmz/uploads/{upload_id}/apply", { path, body: { route_segment_ids: [...routeIds] } }));
       setStaged(null);
       setFolders([]);
     } catch (caught) {
@@ -305,6 +191,6 @@ export function useKmzUpload(fixed?: FixedTarget) {
   return {
     folders, selected, toggle, selectAll, selectNone, canPreview, preview,
     staged, busy, error, result, pick, apply, discard, reset,
-    routeIds, toggleRoute, choices, changeChoice, lists, routeCount, groupCount: chosenGroups.length, canApply,
+    routeIds, toggleRoute, routeCount, canApply,
   };
 }

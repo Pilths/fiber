@@ -40,20 +40,20 @@ GROUP BY g.id ORDER BY g.id
 ROUTE_GROUP_LINES_SQL = """
 SELECT g.segment_id, ST_AsGeoJSON(part.geom) AS geom
 FROM kmz_groups g
-JOIN kmz_elements e ON e.group_id = g.id AND e.kind = 'line'
+JOIN kmz_elements e ON e.group_id = g.id
 CROSS JOIN LATERAL ST_Dump(e.geom) AS part
-WHERE g.route AND g.hidden_at IS NULL
+WHERE g.hidden_at IS NULL
 ORDER BY g.segment_id, ST_Length(part.geom::geography) DESC, e.id
 """
-# What is stored for one segment (not hidden groups), route lines first.
+# What is stored for one segment (not hidden groups).
 SEGMENT_ELEMENTS_SQL = """
 SELECT e.name, ST_AsGeoJSON(e.geom) AS geom
 FROM kmz_elements e JOIN kmz_groups g ON g.id = e.group_id
 WHERE g.segment_id = :segment_id AND g.hidden_at IS NULL
-ORDER BY g.route DESC, e.id
+ORDER BY e.id
 """
 ROUTE_GROUP_EXISTS_SQL = """
-SELECT 1 FROM kmz_groups WHERE segment_id = :segment_id AND route AND hidden_at IS NULL LIMIT 1
+SELECT 1 FROM kmz_groups WHERE segment_id = :segment_id AND hidden_at IS NULL LIMIT 1
 """
 SITE_SQL = """
 SELECT s.id, s.name, s.kind, s.lrd_site_id, s.details->>'region' AS region,
@@ -234,7 +234,7 @@ def _stored_segment_kml(db: Session, segment_id: int, name: str) -> str | None:
 GROUP_ELEMENTS_SQL = """
 SELECT g.name AS group_name, e.name, ST_AsGeoJSON(e.geom) AS geom
 FROM kmz_groups g JOIN kmz_elements e ON e.group_id = g.id
-WHERE g.id = :group_id AND g.route
+WHERE g.id = :group_id
 ORDER BY e.id
 """
 

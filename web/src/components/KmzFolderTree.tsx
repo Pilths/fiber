@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { elementCounts } from "@/lib/format";
+import { plural } from "@/lib/format";
 import type { FolderNode } from "@/lib/useKmzUpload";
 
 type TreeProps = {
@@ -37,7 +37,7 @@ function FolderList({ nodes, ancestorIds, selected, onToggle, closed, onOpenClos
       {nodes.map((node) => {
         const hasChildren = node.children.length > 0;
         const open = !closed.has(node.id);
-        const empty = node.lines + node.areas + node.points === 0;
+        const empty = node.lines === 0;
         return (
           <li key={node.id}>
             <div className="flex items-center gap-1 py-1 text-body">
@@ -53,7 +53,7 @@ function FolderList({ nodes, ancestorIds, selected, onToggle, closed, onOpenClos
                 <input type="checkbox" checked={selected.has(node.id)} disabled={empty}
                   onChange={(event) => onToggle(node, ancestorIds, event.target.checked)} />
                 <span className="font-medium">{node.name}</span>
-                <span className="text-muted-foreground">{elementCounts(node)}</span>
+                <span className="text-muted-foreground">{plural(node.lines, "line")}</span>
               </label>
             </div>
             {hasChildren && open && (

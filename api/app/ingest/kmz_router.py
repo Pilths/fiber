@@ -3,17 +3,13 @@ import io
 import math
 from typing import Annotated, Literal
 
-from datetime import datetime
-
-from fastapi import APIRouter, Depends, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 from pydantic import BaseModel
 
 from app.auth.deps import DB, Admin, require_admin
-from app.ingest import kmz_edit
 from app.ingest.kmz import DEFAULT_FOLDER, apply_upload, folder_tree, stage_preview
 from app.ingest.upload_file import read_upload
 from app.observability import logged_apply
-from app.reservations.schemas import Remarks
 
 router = APIRouter(prefix="/api/admin/kmz", dependencies=[Depends(require_admin)])
 
@@ -30,29 +26,6 @@ class KmzSkipped(BaseModel):
     segment_id: int | None
     name: str
     reason: str
-
-
-class KmzElementOut(BaseModel):
-    name: str
-    kind: str
-
-
-class KmzGroupCounts(BaseModel):
-    lines: int
-    areas: int
-    points: int
-
-
-class KmzGroupOut(BaseModel):
-    key: str  # the folder id
-    name: str
-    folder_path: str
-    counts: KmzGroupCounts
-    elements: list[KmzElementOut]
-    default_target: Literal["segment", "site", "skip"]
-    default_target_id: int | None
-    status: Literal["Ready", "Needs review"]
-    reason: str | None
 
 
 class KmzRouteLineOut(BaseModel):
@@ -77,7 +50,6 @@ class KmzUploadOut(BaseModel):
     block_reason: str | None  # set when nothing can be applied
     shaped: list[KmzShaped]
     skipped: list[KmzSkipped]
-    groups: list[KmzGroupOut]
     route_lines: list[KmzRouteLineOut] = []
 
 
@@ -85,49 +57,12 @@ class KmzFolder(BaseModel):
     id: str
     name: str
     lines: int
-    areas: int
-    points: int
     children: list["KmzFolder"]
 
 
 class KmzFoldersOut(BaseModel):
     folders: list[KmzFolder]
     loose_lines: int
-
-
-class KmzTarget(BaseModel):
-    kind: Literal["segment", "site"]
-    id: int
-
-
-class KmzGroupPatch(BaseModel):
-    name: str | None = None
-    hidden: bool | None = None
-    target: KmzTarget | None = None
-    remarks: Remarks = ""
-
-
-class KmzGroupUpload(BaseModel):
-    id: int
-    filename: str
-    created_at: datetime
-
-
-class KmzGroupListed(BaseModel):
-    id: int
-    name: str
-    folder_path: str
-    counts: KmzGroupCounts
-    hidden: bool
-    hidden_at: datetime | None
-    target: KmzTarget
-    upload: KmzGroupUpload
-
-
-class KmzApplyGroup(BaseModel):
-    key: str
-    target: Literal["segment", "site", "skip"]
-    target_id: int | None = None
 
 
 class KmzApplyRouteLine(BaseModel):
@@ -137,14 +72,12 @@ class KmzApplyRouteLine(BaseModel):
 
 class KmzApplyIn(BaseModel):
     route_segment_ids: list[int] | None = None  # None = every previewed route line
-    groups: list[KmzApplyGroup] = []  # groups not listed are skipped
     route_lines: list[KmzApplyRouteLine] | None = None  # lines saved as drawn on their segment; replaces the title join
 
 
 class KmzApplyOut(BaseModel):
     upload_id: int
     shaped: int
-    groups_saved: int = 0
     route_lines_saved: int = 0
 
 
@@ -167,12 +100,6 @@ def route_line_out(line: dict) -> KmzRouteLineOut:
     return KmzRouteLineOut(**line, coords=preview_coords(line["geometry"]))
 
 
-def group_out(group: dict) -> KmzGroupOut:
-    elements = [KmzElementOut(name=element["name"], kind=element["kind"]) for element in group["elements"]]
-    fields = {key: value for key, value in group.items() if key not in ("elements", "outside_malaysia")}
-    return KmzGroupOut(**fields, elements=elements)
-
-
 def preview_from(upload_id: int, summary: dict) -> KmzUploadOut:
     return KmzUploadOut(
         upload_id=upload_id,
@@ -183,7 +110,6 @@ def preview_from(upload_id: int, summary: dict) -> KmzUploadOut:
         block_reason=summary["block_reason"],
         shaped=[KmzShaped(**item) for item in summary["shaped"]],
         skipped=[KmzSkipped(**item) for item in summary["skipped"]],
-        groups=[group_out(group) for group in summary.get("groups", [])],
         route_lines=[route_line_out(line) for line in summary.get("route_lines", [])],
     )
 
@@ -217,26 +143,7 @@ def upload(
 @router.post("/uploads/{upload_id}/apply")
 def apply(db: DB, admin: Admin, upload_id: int, body: KmzApplyIn | None = None) -> KmzApplyOut:
     body = body or KmzApplyIn()
-    choices = [group.model_dump() for group in body.groups]
     line_choices = [line.model_dump() for line in body.route_lines or []]
     with logged_apply("kmz", upload_id, admin.id):
-        result = apply_upload(db, admin.id, upload_id, body.route_segment_ids, choices, line_choices)
+        result = apply_upload(db, admin.id, upload_id, body.route_segment_ids, line_choices)
         return KmzApplyOut(upload_id=upload_id, **result)
-
-
-@router.get("/groups")
-def list_groups(
-    db: DB,
-    segment_id: Annotated[int | None, Query()] = None,
-    site_id: Annotated[int | None, Query()] = None,
-) -> list[KmzGroupListed]:
-    return [KmzGroupListed(**group) for group in kmz_edit.groups_for(db, segment_id, site_id)]
-
-
-@router.patch("/groups/{group_id}")
-def patch_group(db: DB, admin: Admin, group_id: int, body: KmzGroupPatch) -> KmzGroupListed:
-    changes = body.model_dump(exclude={"remarks"}, exclude_none=True)
-    group = kmz_edit.edit_group(db, admin.id, group_id, changes, body.remarks)
-    db.commit()
-    return KmzGroupListed(**group)
-

@@ -294,15 +294,12 @@ class Upload(Base):
 
 
 class KmzGroup(Base):
-    """One kept KML folder; belongs to exactly one segment or one site. Hidden with hidden_at, never deleted."""
+    """One KMZ route line kept for a segment. Hidden with hidden_at, never deleted."""
 
     __tablename__ = "kmz_groups"
     __table_args__ = (
-        CheckConstraint("num_nonnulls(segment_id, site_id) = 1", name="kmz_groups_one_target_ck"),
-        CheckConstraint("NOT route OR segment_id IS NOT NULL", name="kmz_groups_route_needs_segment"),
         Index("kmz_groups_upload_id_ix", "upload_id"),
         Index("kmz_groups_segment_id_ix", "segment_id"),
-        Index("kmz_groups_site_id_ix", "site_id"),
         Index("kmz_groups_hidden_by_ix", "hidden_by"),
         Index("kmz_groups_created_by_ix", "created_by"),
     )
@@ -310,28 +307,24 @@ class KmzGroup(Base):
     upload_id: Mapped[int] = _fk("uploads")
     name: Mapped[str] = mapped_column(Text)
     folder_path: Mapped[str] = mapped_column(Text)
-    segment_id: Mapped[int | None] = _fk("segments", True)
-    site_id: Mapped[int | None] = _fk("sites", True)
+    segment_id: Mapped[int] = _fk("segments")
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_by: Mapped[int | None] = _fk("users", True)
     created_by: Mapped[int] = _fk("users")
     created_at: Mapped[datetime] = _created()
-    route: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class KmzElement(Base):
-    """One point, line or area of a KmzGroup."""
+    """One line of a KmzGroup."""
 
     __tablename__ = "kmz_elements"
     __table_args__ = (
-        _in("kind", ("point", "line", "area"), "kmz_elements_kind_ck"),
         Index("kmz_elements_group_id_ix", "group_id"),
         Index("kmz_elements_geom_ix", "geom", postgresql_using="gist"),
     )
     id: Mapped[int] = _id()
     group_id: Mapped[int] = _fk("kmz_groups")
     name: Mapped[str] = mapped_column(Text, server_default="")
-    kind: Mapped[str] = mapped_column(Text)
     geom: Mapped[Any] = mapped_column(Geometry("Geometry"))
 
 
