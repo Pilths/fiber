@@ -211,64 +211,6 @@ CREATE TABLE public.users (
 
 
 --
--- Name: events_v; Type: VIEW; Schema: public; Owner: -
---
-
-CREATE VIEW public.events_v AS
- SELECT 'reservation_event'::text AS source,
-    e.id AS source_id,
-    'reservation'::text AS entity_type,
-    e.reservation_id AS entity_id,
-    e.type AS action,
-    e.user_id AS actor_id,
-    u.display_name AS actor,
-    e.created_at AS at,
-    e.remarks AS remark,
-    NULL::jsonb AS before,
-        CASE
-            WHEN (e.type = 'corrected'::text) THEN jsonb_strip_nulls(jsonb_build_object('customer', cu.name, 'planned_date', e.planned_date))
-            WHEN (k.cores IS NOT NULL) THEN jsonb_build_object('cores', k.cores)
-            ELSE NULL::jsonb
-        END AS after,
-    NULL::bigint AS upload_id
-   FROM (((public.reservation_events e
-     JOIN public.users u ON ((u.id = e.user_id)))
-     LEFT JOIN public.customers cu ON ((cu.id = e.customer_id)))
-     LEFT JOIN LATERAL ( SELECT jsonb_agg(jsonb_build_object('core_id', c.id, 'number', c.number, 'segment_id', c.segment_id) ORDER BY c.segment_id, c.number) AS cores
-           FROM (( SELECT release_cores.core_id
-                   FROM public.release_cores
-                  WHERE (release_cores.event_id = e.id)
-                UNION ALL
-                 SELECT assign_cores.core_id
-                   FROM public.assign_cores
-                  WHERE (assign_cores.event_id = e.id)
-                UNION ALL
-                 SELECT service_cores.core_id
-                   FROM public.service_cores
-                  WHERE (service_cores.event_id = e.id)) l
-             JOIN public.cores c ON ((c.id = l.core_id)))) k ON (true))
-UNION ALL
- SELECT 'data_edit'::text AS source,
-    d.id AS source_id,
-    d.entity AS entity_type,
-    d.entity_id,
-        CASE
-            WHEN ((d.entity = 'core'::text) AND (d.field = ANY (ARRAY['port_a'::text, 'port_b'::text]))) THEN 'port_changed'::text
-            WHEN (d.field = ANY (ARRAY['created'::text, 'site_added'::text, 'site_removed'::text])) THEN d.field
-            ELSE (d.field || '_changed'::text)
-        END AS action,
-    d.user_id AS actor_id,
-    u.display_name AS actor,
-    d.created_at AS at,
-    d.remarks AS remark,
-    to_jsonb(d.old_value) AS before,
-    to_jsonb(d.new_value) AS after,
-    d.upload_id
-   FROM (public.data_edits d
-     JOIN public.users u ON ((u.id = d.user_id)));
-
-
---
 -- Name: kmz_elements; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -645,7 +587,7 @@ CREATE TABLE public.sites (
     active boolean DEFAULT true NOT NULL,
     state text,
     city text,
-    CONSTRAINT sites_kind_ck CHECK ((kind = ANY (ARRAY['site'::text, 'building'::text, 'data_center'::text, 'toc'::text])))
+    CONSTRAINT sites_kind_ck CHECK ((kind = ANY (ARRAY['site'::text, 'data_center'::text, 'toc'::text])))
 );
 
 

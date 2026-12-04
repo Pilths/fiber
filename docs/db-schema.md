@@ -1,6 +1,6 @@
 # Database schema (as built)
 
-Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0003`: the baseline `0001` (before it, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key), `0002` dropped the `building` site kind, `0003` dropped the unused `events_v` view.
+Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0001`, the single baseline (before it, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key; later the same day the `building` site kind and the unused `events_v` view were removed and folded into it).
 
 Facts that shape the ERD:
 
@@ -315,7 +315,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Reservation display status (UI words) | Requested, Reserved, In service, Stale, Release requested, Released, Rejected, Withdrawn | Derived in the web app (`reservation.ts`) | No |
 | Core status | `Available`, `Requested`, `Reserved`, `In use` (UI: Free, Requested, Reserved, In service) | Derived in `core_status_v`; `cores.in_use` boolean is the only stored part | No |
 | User role | `planner`, `admin` | `users.role`, CHECK `users_role_ck` | No |
-| Site kind | `site`, `data_center`, `toc` (`building` removed by migration 0002) | `sites.kind`, CHECK `sites_kind_ck` | No |
+| Site kind | `site`, `data_center`, `toc` (`building` removed 4 Dec 2026, folded into the baseline) | `sites.kind`, CHECK `sites_kind_ck` | No |
 | Segment region | `North`, `Central`, `South`, `East Coast` | `segments.region`, CHECK `segments_region_ck` (NULL allowed) | No |
 | Route type | Trunk, Metro, DC-DC, DC-TOC | Derived from end-site kinds on every read; no column | No |
 | Fiber cut | true / false | `segments.fiber_cut` boolean | No |

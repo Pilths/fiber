@@ -1,6 +1,6 @@
 # Fiber Dashboard: Epic Architecture Specification
 
-Last verified: 2026-12-04, checked against branch dev; migrations squashed into one baseline (E2), schema tidy (dropped `job_runs` and three unused reservation columns) in E6b and E9. "KMZ drawings" map layer, unused endpoints and the building site kind removed (E11, migration 0002). Features not built yet are marked "Planned, not built".
+Last verified: 2026-12-04, checked against branch dev; migrations squashed into one baseline (E2), schema tidy (dropped `job_runs` and three unused reservation columns) in E6b and E9. "KMZ drawings" map layer, unused endpoints, the building site kind and the `events_v` view removed (E11, E2; still one baseline migration). Features not built yet are marked "Planned, not built".
 
 Source: `docs/PRD.md` (26 October 2026). Where this document and the PRD disagree, the PRD wins.
 
