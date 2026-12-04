@@ -1,6 +1,6 @@
 # Database schema (as built)
 
-Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0001`, the single baseline (before it, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key; later the same day the `building` site kind and the unused `events_v` view were removed and folded into it).
+Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and the migrations. Updated 4 Dec 2026 for Alembic head `0001`, the single baseline, which now includes (`kind` renamed `type` on three tables, `verified_cores`, `tested_date`, `excel_cells`, `port_info_excel`; `users.display_name`, `measurements.field_team` and `sites.lrd_site_id` dropped; `sites.region` is a real column and `sites.details` is dropped; before that, a schema tidy dropped an unused table and columns, renamed one key and indexed every foreign key; later the same day the `building` site kind and the unused `events_v` view were removed and folded into it).
 
 Facts that shape the ERD:
 
@@ -26,10 +26,9 @@ erDiagram
     sites {
         bigint id PK
         text name UK "not null, no dash"
-        text kind "not null, CHECK site/data_center/toc"
+        text type "not null, CHECK site/data_center/toc"
         geometry_Point geom "null, 4326, GiST"
-        jsonb details "null"
-        bigint lrd_site_id FK "null, self"
+        text region "null"
         boolean active "not null, default true"
         text state "null"
         text city "null"
@@ -41,7 +40,7 @@ erDiagram
         bigint site_b_id FK "not null"
         text region "null, CHECK North/Central/South/East Coast"
         numeric distance_km "null, CHECK >= 0"
-        int survey_cores "null = not verified"
+        int verified_cores "null = not verified"
         int cable_size "not null, default 144, CHECK > 0"
         text route "null, label such as R1"
         text section "null, free text"
@@ -78,9 +77,8 @@ erDiagram
         bigint segment_id FK "not null"
         bigint core_id FK "null = core not recorded"
         numeric loss_db "not null"
-        date tested_on "null"
+        date tested_date "null"
         text test_method "null, free text"
-        text field_team "null"
         bigint upload_id FK "null"
         bigint created_by FK "null"
         timestamptz created_at "not null"
@@ -88,7 +86,6 @@ erDiagram
     sites ||--o{ segments : "site_a_id"
     sites ||--o{ segments : "site_b_id"
     sites ||--o{ ports : "site_id"
-    sites ||--o{ sites : "lrd_site_id"
     segments ||--o{ cores : "segment_id"
     ports ||--o{ cores : "port_a_id"
     ports ||--o{ cores : "port_b_id"
@@ -106,7 +103,6 @@ erDiagram
     users {
         bigint id PK
         text username UK "not null"
-        text display_name "not null"
         text role "not null, CHECK planner/admin"
         text password_hash "null"
         boolean must_change_password "not null, default true"
@@ -139,7 +135,7 @@ erDiagram
         text group_label "null, IMPORT-ONLY"
         boolean additional "null, IMPORT-ONLY"
         text remark "null, IMPORT-ONLY"
-        text port_info_raw "null, IMPORT-ONLY"
+        text port_info_excel "null, IMPORT-ONLY"
         timestamptz created_at "not null"
     }
     reservation_events {
@@ -196,7 +192,7 @@ erDiagram
         bigint id PK
         bigint user_id FK "not null"
         text filename "not null"
-        text kind "not null, CHECK excel/kmz/site_master/segment_list/data_file"
+        text type "not null, CHECK excel/kmz/site_master/segment_list/data_file"
         text status "not null, CHECK staged/confirmed/discarded"
         jsonb summary "null"
         timestamptz created_at "not null"
@@ -208,7 +204,7 @@ erDiagram
         text row_group "not null, CHECK 7 values"
         text entity "not null, free text"
         jsonb payload "not null"
-        jsonb raw "null"
+        jsonb excel_cells "null"
         jsonb warnings "null"
         text sheet "null"
         int row_number "null"
@@ -232,7 +228,7 @@ erDiagram
         bigint id PK
         bigint group_id FK "not null"
         text name "not null"
-        text kind "not null, CHECK point/line/area"
+        text type "not null, CHECK point/line/area"
         geometry geom "not null, 4326, GiST"
     }
     users ||--o{ uploads : "user_id"
@@ -291,7 +287,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `users` | planning | Accounts. `role` is `planner` or `admin`. Accounts are deactivated, never deleted. |
 | `sessions` | planning | Login sessions, keyed by a hash of the cookie token. |
 | `customers` | planning | Customer names, unique ignoring case. |
-| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `group_label`, `additional`, `port_info_raw`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
+| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `group_label`, `additional`, `port_info_excel`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
 | `reservation_events` | planning | The life of a reservation: requested, approved, released, and so on. Insert-only. |
 | `reservation_cores` | planning | The cores a reservation asked for. Insert-only. |
 | `core_holds` | planning | The lock: one row per held core, naming the reservation that holds it. The only mutable planning table (a release removes the row). |
@@ -315,17 +311,17 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Reservation display status (UI words) | Requested, Reserved, In service, Stale, Release requested, Released, Rejected, Withdrawn | Derived in the web app (`reservation.ts`) | No |
 | Core status | `Available`, `Requested`, `Reserved`, `In use` (UI: Free, Requested, Reserved, In service) | Derived in `core_status_v`; `cores.in_use` boolean is the only stored part | No |
 | User role | `planner`, `admin` | `users.role`, CHECK `users_role_ck` | No |
-| Site kind | `site`, `data_center`, `toc` (`building` removed 4 Dec 2026, folded into the baseline) | `sites.kind`, CHECK `sites_kind_ck` | No |
+| Site kind | `site`, `data_center`, `toc` (`building` removed 4 Dec 2026, folded into the baseline) | `sites.type`, CHECK `sites_type_ck` | No |
 | Segment region | `North`, `Central`, `South`, `East Coast` | `segments.region`, CHECK `segments_region_ck` (NULL allowed) | No |
 | Route type | Trunk, Metro, DC-DC, DC-TOC | Derived from end-site kinds on every read; no column | No |
 | Fiber cut | true / false | `segments.fiber_cut` boolean | No |
 | Segment section | North to North, North to Central, Central to Central, Central to South, South to South (UI dropdown) | `segments.section`, plain text, **no CHECK** | **Yes** |
 | Segment route label | R1 and so on | `segments.route`, plain text | **Yes** (by design) |
-| Upload kind | `excel`, `kmz`, `site_master`, `segment_list`, `data_file` | `uploads.kind`, CHECK | No |
+| Upload kind | `excel`, `kmz`, `site_master`, `segment_list`, `data_file` | `uploads.type`, CHECK | No |
 | Upload state | `staged`, `confirmed`, `discarded` | `uploads.status`, CHECK | No |
 | Upload row group | `new`, `changed`, `conflict`, `missing`, `rejected`, `needs_review`, `unchanged` | `upload_rows.row_group`, CHECK | No |
 | Upload row status | `ready`, `needs_review`, `rejected` | `upload_rows.status`, CHECK; NULL on `missing` rows (a database row absent from the file, so there is no file row to judge) | No |
-| KMZ element kind | `point`, `line`, `area` | `kmz_elements.kind`, CHECK | No |
+| KMZ element kind | `point`, `line`, `area` | `kmz_elements.type`, CHECK | No |
 | Measurement test type | `OTDR` in data | `measurements.test_method`, plain text | **Yes** |
 | Data-edit entity / field | `site`, `segment`, `core`, `user`, `kmz_group`, `cluster` (old) and field names | `data_edits.entity`, `data_edits.field`, plain text | **Yes** |
 | Upload row entity | parser entity name | `upload_rows.entity`, plain text | **Yes** |
@@ -339,7 +335,6 @@ All foreign keys are `NO ACTION` on delete and update. "1:N" means one parent, m
 |---|---|---|---|---|
 | `sites` | `segments` | 1:N (two FKs) | `site_a_id`, `site_b_id` | NO ACTION |
 | `sites` | `ports` | 1:N | `ports.site_id` | NO ACTION |
-| `sites` | `sites` | 1:N (self) | `lrd_site_id` | NO ACTION |
 | `sites` | `routes` | 1:N (two FKs) | `site_a_id`, `site_b_id` | NO ACTION |
 | `sites` | `kmz_groups` | 1:N, optional | `site_id` | NO ACTION |
 | `segments` | `cores` | 1:N | `cores.segment_id` | NO ACTION |
@@ -399,13 +394,13 @@ One concept, the name it has in each layer. Use the UI name in any document for 
 | Concept | DB name | Model name (`models.py`) | UI name | API name |
 |---|---|---|---|---|
 | A fiber link between two sites | table `segments` | `Segment` | Segment (the Site A to B panel) | `segment`, `segment_id` |
-| Cores that can be booked | column `segments.survey_cores` | `Segment.survey_cores` | Verified cores (core verification) | `survey_cores`, `not_surveyed` (old name kept) |
+| Cores that can be booked | column `segments.verified_cores` | `Segment.verified_cores` | Verified cores (core verification) | `verified_cores`, `not_surveyed` |
 | Cores in the cable | column `segments.cable_size` | `Segment.cable_size` | Total cores | `cable_size` |
 | A named end-to-end path | table `routes`, `route_segments` | `Route`, `RouteSegment` | Route (search and "Reserve on this route") | `route` |
 | Route label such as R1 | column `segments.route` (text, not the `routes` table) | `Segment.route` | Route | `route` |
 | Kind of route | none (derived from end-site kinds) | none | Trunk, Metro, DC-DC, DC-TOC | `route_type` |
 | A site, building or equipment place | table `sites` | `Site` | Site | `site`, `site_id` |
-| Site type | column `sites.kind` | `Site.kind` | Type | `kind` |
+| Site type | column `sites.type` | `Site.type` | Type | `kind` |
 | Patch port label | column `ports.port_id` (a label, not an id) | `Port.port_id` | Port | `port_id` (label) |
 | One core of a segment | table `cores` | `Core` | Core | `core`, `core_id` |
 | Core status | view `core_status_v`: `Available`, `In use` | none | Free, In service (Requested, Reserved unchanged) | `status` (`CoreStatus`) |
@@ -433,8 +428,8 @@ Evidence is from the dev database on 3 Dec 2026; counts will differ in productio
 | F9 | Some controlled-looking fields are plain text. | `segments.section` has no CHECK although the UI offers four values (24 of 24 segments in dev have it NULL, so a CHECK is safe today). `measurements.test_method` (value `OTDR`), `data_edits.entity`, `data_edits.field` and `upload_rows.entity` are also free text. | A CHECK on `segments.section` would make segment list uploads with other text fail at apply: the upload accepts any text (`segments.section` is plain text by design). Add one only together with an upload check that marks other values Needs review. Leave the other four as labels and list their allowed values in the developer guide. |
 | F18 | Expired sessions are never purged. | 174 of 193 `sessions` rows in dev were expired on 4 Dec 2026. | Delete expired rows at login or in a daily job (a daily job needs its own run record; `job_runs` was dropped unused before the baseline). |
 | F19 | `routes.geom` has no spatial index; `kmz_elements.geom` is generic. | GiST exists on `sites.geom` and `kmz_elements.geom` only. `kmz_elements.geom` holds Point, LineString, Polygon and MultiPolygon (type `geometry(Geometry, 4326)`). All SRIDs are 4326. | Add a GiST index on `routes.geom` if routes grow past a few hundred rows. No change needed for `kmz_elements`. |
-| F20 | Nullable columns that are really required. | `segments.region` allows NULL, and the segment list upload and Edit segment insert segments without it; only the Excel reservation import and the DEV seeds set it. `segments.distance_km` has 1 NULL row. `segments.survey_cores` NULL is meant (not verified). | Keep `region` nullable unless the segment list upload and Edit segment get a Region field. Decide whether a segment without a distance is allowed and say so in the guide. |
+| F20 | Nullable columns that are really required. | `segments.region` allows NULL, and the segment list upload and Edit segment insert segments without it; only the Excel reservation import and the DEV seeds set it. `segments.distance_km` has 1 NULL row. `segments.verified_cores` NULL is meant (not verified). | Keep `region` nullable unless the segment list upload and Edit segment get a Region field. Decide whether a segment without a distance is allowed and say so in the guide. |
 | F3 | `cores.in_use` is seeded/legacy, and history does not back it. | 24 cores are `in_use` in dev; 20 of them have no `service_cores` row and no hold. Migration 0014 clears `in_use` on cores that have a hold, so only held cores follow events. | In production treat `in_use` as a value that should follow `service_cores`. Backfill or document any `in_use` core that has no `in_service` event, or derive the flag from `service_cores`. |
-| F5 | Import-only columns on `reservations`. | `group_label`, `additional`, `port_info_raw`, `remark` appear only in the Excel import path. All are NULL on every row. | Keep them until the Excel import is closed for good, then drop them in a migration (DDL does not fire the append-only row trigger). |
+| F5 | Import-only columns on `reservations`. | `group_label`, `additional`, `port_info_excel`, `remark` appear only in the Excel import path. All are NULL on every row. | Keep them until the Excel import is closed for good, then drop them in a migration (DDL does not fire the append-only row trigger). |
 | F21 | Port-to-segment site match is code only. | See "Where rules live". 0 mismatches today. | Keep the application check; a composite FK is possible but heavy. |
 | F22 | One unique key still has its old name. | `route_segments` unique key `route_routes_route_id_position_key` (migration history renamed only the primary key). `routes` and `route_segments` hold no rows in dev. | Rename it in the next migration, or leave it. No code uses the name. |

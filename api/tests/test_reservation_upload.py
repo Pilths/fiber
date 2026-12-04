@@ -65,11 +65,11 @@ def admin(db):
     mkuser(db, "boss", "admin")
     mkuser(db, "plan", "planner")
     for n in ("AABB", "BBCC", "CCDD"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": n})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:n, 'site')"), {"n": n})
     # the template no longer carries segment values: the segments exist already, with 4 verified cores
     for a, b in (("AABB", "BBCC"), ("BBCC", "CCDD")):
         segment_id = db.execute(text(
-            "INSERT INTO segments (site_a_id, site_b_id, survey_cores) "
+            "INSERT INTO segments (site_a_id, site_b_id, verified_cores) "
             "SELECT x.id, y.id, 4 FROM sites x, sites y WHERE x.name = :a AND y.name = :b RETURNING id"
         ), {"a": a, "b": b}).scalar_one()
         add_cores(db, segment_id, 4)
@@ -271,12 +271,12 @@ def test_count_only_and_capacity(client, db, admin):
     assert j["counts"]["already_imported"] == 1 and j["counts"]["needs_review"] == 1
     assert "only 1 free" in rows_of(client, j["upload_id"], "needs_review")[0]["reason"]
     assert n(db, "SELECT unassigned_cores FROM reservations") == 3 and n(db, "SELECT count(*) FROM core_holds") == 0
-    assert n(db, "SELECT sum(survey_cores) FROM segments") == 8 and n(db, "SELECT count(*) FROM cores") == 8
-    db.execute(text("UPDATE segments SET survey_cores = NULL WHERE id = (SELECT max(id) FROM segments)"))
+    assert n(db, "SELECT sum(verified_cores) FROM segments") == 8 and n(db, "SELECT count(*) FROM cores") == 8
+    db.execute(text("UPDATE segments SET verified_cores = NULL WHERE id = (SELECT max(id) FROM segments)"))
     j = up(client, workbook(row("BBCC-CCDD", cores=None, count=1))).json()
     assert j["counts"]["needs_review"] == 1
     assert "no verified core count" in rows_of(client, j["upload_id"], "needs_review")[0]["reason"]
-    db.execute(text("UPDATE segments SET survey_cores = 4 WHERE id = (SELECT max(id) FROM segments)"))
+    db.execute(text("UPDATE segments SET verified_cores = 4 WHERE id = (SELECT max(id) FROM segments)"))
     dup = up(client, workbook(row("BBCC-CCDD", cores=None, count=1), row("BBCC-CCDD", cores=None, count=1))).json()
     assert dup["counts"]["reservations"] == 1 and dup["counts"]["needs_review"] == 1
 
@@ -298,9 +298,10 @@ def test_core_assignment_text_is_not_imported(client, db, admin):
     assert n(db, "SELECT count(*) FROM reservation_cores") == 0 and n(db, "SELECT count(*) FROM core_holds") == 0
     assert n(db, "SELECT count(*) FROM ports") == 0
     assert n(db, "SELECT count(*) FROM cores WHERE port_a_id IS NOT NULL OR port_b_id IS NOT NULL") == 0
-    assert n(db, "SELECT port_info_raw FROM reservations") == "raw"
+    assert n(db, "SELECT port_info_excel FROM reservations") == "raw"
     uid = n(db, "SELECT max(id) FROM uploads")
-    raw_sql = f"SELECT raw->>'Core assignment (legacy)' FROM upload_rows WHERE upload_id = {uid} AND entity = :entity"
+    raw_sql = (f"SELECT excel_cells->>'Core assignment (legacy)' FROM upload_rows "
+               f"WHERE upload_id = {uid} AND entity = :entity")
     assert "Tray 1" in db.execute(text(raw_sql), {"entity": "reservation"}).scalar_one()
 
 
@@ -339,7 +340,7 @@ def test_confirm_is_atomic(client, db, admin, monkeypatch):
 def test_site_master_kind_not_visible(client, db, admin):
     uid = db.execute(
         text(
-            "INSERT INTO uploads (user_id, filename, kind) "
+            "INSERT INTO uploads (user_id, filename, type) "
             "VALUES ((SELECT id FROM users WHERE username='boss'), 'x', 'site_master') RETURNING id"
         )
     ).scalar_one()

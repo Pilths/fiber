@@ -202,7 +202,7 @@ def test_apply_to_segment_site_and_skip(client, db, admin, segments, sites):
     assert rows[0]["segment_id"] == segments[0]
     assert rows[1]["site_id"] == sites["inside"]
     assert one(db, "SELECT count(*) FROM kmz_elements") == 2
-    assert one(db, "SELECT ST_GeometryType(geom) FROM kmz_elements WHERE kind = 'area'") == "ST_Polygon"
+    assert one(db, "SELECT ST_GeometryType(geom) FROM kmz_elements WHERE type = 'area'") == "ST_Polygon"
     edits = db.execute(text("SELECT entity, field, upload_id FROM data_edits WHERE entity = 'kmz_group'")).all()
     assert len(edits) == 2
     assert all(edit.field == "created" and edit.upload_id == upload_id for edit in edits)

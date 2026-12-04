@@ -11,13 +11,13 @@ def one(db, sql, **p):
 @pytest.fixture
 def net(db):
     """Two segments (North, Central); segment 1 has one core per status."""
-    u = one(db, "INSERT INTO users (username, display_name, role) VALUES ('planner1','P','planner') RETURNING id")
-    adm = one(db, "INSERT INTO users (username, display_name, role) VALUES ('admin1','A','admin') RETURNING id")
-    a, b, c = (one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n)
+    u = one(db, "INSERT INTO users (username, role) VALUES ('planner1','planner') RETURNING id")
+    adm = one(db, "INSERT INTO users (username, role) VALUES ('admin1','admin') RETURNING id")
+    a, b, c = (one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n)
                for n in ("Alpha Hub", "Bravo Hub", "Charlie Hub"))
     s1 = one(db, "INSERT INTO segments (site_a_id, site_b_id, region, distance_km) "
                  "VALUES (:a,:b,'North',10) RETURNING id", a=a, b=b)
-    db.execute(text("UPDATE segments SET survey_cores = 5 WHERE id = :s"), {"s": s1})
+    db.execute(text("UPDATE segments SET verified_cores = 5 WHERE id = :s"), {"s": s1})
     s2 = one(db, "INSERT INTO segments (site_a_id, site_b_id, region) VALUES (:a,:b,'Central') RETURNING id", a=b, b=c)
     cores = {}
     for n in range(1, 6):
@@ -90,10 +90,10 @@ def test_segment_list_filter(client, net):
     s = r[0]
     assert (s["site_a"], s["site_b"], s["route_type"], s["free_cores"]) == ("Alpha Hub", "Bravo Hub", "Trunk", 2)
     assert s["status_mix"] == {"Available": 2, "Requested": 1, "Reserved": 1, "In use": 1}
-    assert (s["survey_cores"], s["cable_size"], s["not_surveyed"]) == (5, 144, 139)
+    assert (s["verified_cores"], s["cable_size"], s["not_surveyed"]) == (5, 144, 139)
     assert (s["unassigned_reserved"], s["free_to_reserve"]) == (0, 2)
     other = client.get("/api/segments", headers=H).json()[1]  # never surveyed: not bookable
-    assert (other["survey_cores"], other["not_surveyed"], other["free_to_reserve"]) == (None, None, 0)
+    assert (other["verified_cores"], other["not_surveyed"], other["free_to_reserve"]) == (None, None, 0)
 
 
 def test_segment_detail(client, net):
@@ -133,8 +133,8 @@ def derived_types(client, db, kinds_a_b):
     """Insert one segment per (kind A, kind B) pair; return {pair: route_type from the API}."""
     ids = {}
     for n, (ka, kb) in enumerate(kinds_a_b):
-        a = one(db, "INSERT INTO sites (name, kind) VALUES (:n,:k) RETURNING id", n=f"A{n}", k=ka)
-        b = one(db, "INSERT INTO sites (name, kind) VALUES (:n,:k) RETURNING id", n=f"B{n}", k=kb)
+        a = one(db, "INSERT INTO sites (name, type) VALUES (:n,:k) RETURNING id", n=f"A{n}", k=ka)
+        b = one(db, "INSERT INTO sites (name, type) VALUES (:n,:k) RETURNING id", n=f"B{n}", k=kb)
         ids[(ka, kb)] = one(db, "INSERT INTO segments (site_a_id, site_b_id) VALUES (:a,:b) RETURNING id", a=a, b=b)
     got = {s["id"]: s["route_type"] for s in client.get("/api/segments", headers=H).json()}
     return {pair: got[sid] for pair, sid in ids.items()}, ids
@@ -154,7 +154,7 @@ def test_site_kind_change_changes_route_type(client, net, db):
     _, ids = derived_types(client, db, [("site", "site")])
     sid = ids[("site", "site")]
     site_a = one(db, "SELECT site_a_id FROM segments WHERE id = :s", s=sid)
-    db.execute(text("UPDATE sites SET kind = 'data_center' WHERE id = :i"), {"i": site_a})
+    db.execute(text("UPDATE sites SET type = 'data_center' WHERE id = :i"), {"i": site_a})
     got = {s["id"]: s["route_type"] for s in client.get("/api/segments", headers=H).json()}
     assert got[sid] == "Metro"
 

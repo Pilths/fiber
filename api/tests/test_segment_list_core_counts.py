@@ -16,19 +16,19 @@ def test_verified_cores_added_to_segment_with_none(client, admin, sites, db):
     uid = post(client, data).json()["upload_id"]
     assert apply(client, uid).json()["blocked"] == 0
     old = segment(db, "AAAA", "BBBB")
-    assert (old["survey_cores"], old["cable_size"], core_count(db, old["id"])) == (12, 48, 12)
+    assert (old["verified_cores"], old["cable_size"], core_count(db, old["id"])) == (12, 48, 12)
     new = segment(db, "BBBB", "CCCC")
-    assert (new["survey_cores"], new["cable_size"], core_count(db, new["id"])) == (4, 144, 4)
+    assert (new["verified_cores"], new["cable_size"], core_count(db, new["id"])) == (4, 144, 4)
 
 
 def test_dashboard_edited_verified_cores_kept(client, admin, sites, db):
     sid = seed_segment(db, "AAAA", "BBBB")
-    db.execute(text("UPDATE segments SET survey_cores = 6 WHERE id = :i"), {"i": sid})
+    db.execute(text("UPDATE segments SET verified_cores = 6 WHERE id = :i"), {"i": sid})
     db.execute(text("INSERT INTO data_edits (entity, entity_id, field, old_value, new_value, user_id) "
-                    "VALUES ('segment', :i, 'survey_cores', NULL, '6', :u)"), {"i": sid, "u": admin})
+                    "VALUES ('segment', :i, 'verified_cores', NULL, '6', :u)"), {"i": sid, "u": admin})
     uid = post(client, workbook([["AAAA-BBBB", None, 20, None]], head=HEAD)).json()["upload_id"]
     assert apply(client, uid).json()["protected_kept"] == 1
-    assert segment(db, "AAAA", "BBBB")["survey_cores"] == 6
+    assert segment(db, "AAAA", "BBBB")["verified_cores"] == 6
 
 
 def test_lowering_below_existing_cores_is_blocked_other_changes_apply(client, admin, sites, db):
@@ -37,12 +37,12 @@ def test_lowering_below_existing_cores_is_blocked_other_changes_apply(client, ad
     apply(client, first)
     uid = post(client, workbook([["AAAA-BBBB", 9, 4, None]], head=HEAD)).json()["upload_id"]
     item = rows(client, uid, "changed")["items"][0]
-    blocked = [c["blocked"] for c in item["changes"] if c["field"] == "survey_cores"]
+    blocked = [c["blocked"] for c in item["changes"] if c["field"] == "verified_cores"]
     assert blocked == ["cannot lower below the 10 cores that already exist"]
     result = apply(client, uid).json()
     assert result["blocked"] == 1 and len(result["blocked_changes"]) == 1
     row = segment(db, "AAAA", "BBBB")
-    assert (str(row["distance_km"]), row["survey_cores"], core_count(db, sid)) == ("9.000", 10, 10)
+    assert (str(row["distance_km"]), row["verified_cores"], core_count(db, sid)) == ("9.000", 10, 10)
 
 
 def test_verified_above_total_is_needs_review(client, admin, sites):

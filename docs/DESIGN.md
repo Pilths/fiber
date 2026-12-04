@@ -67,7 +67,7 @@ Segment facts are only the two site names and the distance. No numbers row, no l
 - One row per core everywhere (no ranges); the core number sits centred under "Cores". (Owner, 3 Nov 2026.)
 - Unassigned row: a reservation for a number of cores whose core numbers are not picked yet (Excel import).
   Shown as "4 cores" in the Unassigned group.
-- Row click opens core details (side panel; admin has "Add test" for a Measured loss test: dB, test date, test type, field team): customer, SRF ID, Opportunity ID, planner, ports both ends (an admin picks FDF with FDF ID, Mod, Tray, Port, or ODF with ODF ID, Port, each a number or letters; no free text), "Measured loss",
+- Row click opens core details (side panel; admin has "Add test" for a Measured loss test: dB, test date, test type): customer, SRF ID, Opportunity ID, planner, ports both ends (an admin picks FDF with FDF ID, Mod, Tray, Port, or ODF with ODF ID, Port, each a number or letters; no free text), "Measured loss",
   "Calculated loss", test date, history, Keep, Release.
 
 ### Reserve box (modal over Inventory)
@@ -99,16 +99,16 @@ Separate tab: all segments, only the planner's own reservations, with chips (All
 |---|---|
 | Free | cores that can be booked now (Available minus Unassigned holds) |
 | In use | Requested, Reserved, In service and Unassigned |
-| Verified | cores confirmed by core verification (`segments.survey_cores`) |
+| Verified | cores confirmed by core verification (`segments.verified_cores`) |
 | Total cores | cores in the cable (`segments.cable_size`), never shown as cells |
 | Calculated loss | per core, from the owner's formula (km x 0.25 + 0.1 x km/4 + 0.5 x 2 connectors, 2 decimals); never drawn on the map or diagram |
-| Measured loss | per core, from a physical field test by the field team (test type, date, team kept with it) |
+| Measured loss | per core, from a physical field test by the field team (test type and date kept with it) |
 
 Never label a value just "Loss": always "Calculated loss" or "Measured loss".
 
 ### Later
 
-Sites and data centres: when `sites.details` has data, the segment list gets a Segments | Sites switch and a site
+Sites and data centres: when the sites list is used, the segment list gets a Segments | Sites switch and a site
 gets its own detail view (Overview, Racks, 3D).
 
 ## 4. Patterns (agreed)

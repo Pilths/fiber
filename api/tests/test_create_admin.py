@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from test_auth import PW, login, mkuser
 
 
-def run(monkeypatch, db, *answers, args=("boss1", "Boss One")):
+def run(monkeypatch, db, *answers, args=("boss1",)):
     monkeypatch.setattr(ca, "Session", lambda _engine: Session(bind=db))
     it = iter(answers)
     monkeypatch.setattr(ca, "getpass", lambda _prompt: next(it))

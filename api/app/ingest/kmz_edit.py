@@ -25,9 +25,9 @@ WHERE id = :group_id
 LIST_GROUPS_SQL = """
 SELECT g.id, g.name, g.folder_path, g.hidden_at, g.segment_id, g.site_id,
        u.id AS upload_id, u.filename, u.created_at AS upload_created_at,
-       count(e.id) FILTER (WHERE e.kind = 'line') AS lines,
-       count(e.id) FILTER (WHERE e.kind = 'area') AS areas,
-       count(e.id) FILTER (WHERE e.kind = 'point') AS points
+       count(e.id) FILTER (WHERE e.type = 'line') AS lines,
+       count(e.id) FILTER (WHERE e.type = 'area') AS areas,
+       count(e.id) FILTER (WHERE e.type = 'point') AS points
 FROM kmz_groups g
 JOIN uploads u ON u.id = g.upload_id
 LEFT JOIN kmz_elements e ON e.group_id = g.id

@@ -18,8 +18,7 @@ const INITIALS_CLASS =
 export type AccountActions = { onSignOut: () => void; onChangePassword: () => void };
 
 function initialsOf(me: Me): string {
-  const fromName = me.display_name.match(/\b\w/g)?.join("");
-  return (fromName ?? me.username).slice(0, 2).toUpperCase();
+  return me.username.slice(0, 2).toUpperCase();
 }
 
 function switchDevUser(username: string) {
@@ -37,7 +36,7 @@ function AccountButton({ me, role, open, onToggle }: AccountButtonProps) {
         {initialsOf(me)}
       </span>
       <span>
-        <b className="block text-body leading-[17px] font-semibold">{me.display_name}</b>
+        <b className="block text-body leading-[17px] font-semibold">{me.username}</b>
         <small className="sr-only"> {role}</small>
       </span>
       <svg viewBox="0 0 16 16" aria-hidden="true" className="ni"><path d="M4 6l4 4 4-4" /></svg>
@@ -87,7 +86,7 @@ export function Account({ me, onView, onSignOut, onChangePassword }: AccountProp
       {open && (
         <div ref={menu} role="menu" aria-label="Account" className={MENU_CLASS}>
           <p className="mb-1.5 border-b px-3 pb-2.5 pt-2 text-body whitespace-nowrap text-muted-foreground">
-            <b className="font-semibold text-foreground">{me.display_name}</b> · {role}
+            <b className="font-semibold text-foreground">{me.username}</b> · {role}
           </p>
           {me.role === "admin" && (
             <button type="button" role="menuitem" className={MENU_ITEM_CLASS}

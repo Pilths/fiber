@@ -12,7 +12,7 @@ H = {"X-Dev-User": "planner1"}
 
 @pytest.fixture
 def planner(db):
-    return one(db, "INSERT INTO users (username, display_name, role) VALUES ('planner1','p','planner') RETURNING id")
+    return one(db, "INSERT INTO users (username, role) VALUES ('planner1','planner') RETURNING id")
 
 
 def count_only(db, planner, seg, cores, approved=False):
@@ -135,7 +135,7 @@ def test_loss_is_mean_of_each_cores_latest_reading(client, db, planner):
     core1, core2 = (db.execute(text("SELECT id FROM cores WHERE segment_id = :s AND number = :n"),
                                {"s": seg, "n": n}).scalar_one() for n in (1, 2))
     for core, day, loss in ((core1, "2026-01-01", 9), (core1, "2026-02-01", 2), (core2, "2026-01-15", 4)):
-        db.execute(text("INSERT INTO measurements (segment_id, core_id, loss_db, tested_on) "
+        db.execute(text("INSERT INTO measurements (segment_id, core_id, loss_db, tested_date) "
                         "VALUES (:s, :c, :l, :d)"), {"s": seg, "c": core, "l": loss, "d": day})
     body = client.get("/api/capacity", headers=H).json()
     assert by_id(body, seg)["latest_db"] == 3.0  # (2 + 4) / 2: core 1's older 9 is ignored

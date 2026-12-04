@@ -40,7 +40,7 @@ GROUP BY g.id ORDER BY g.id
 ROUTE_GROUP_LINES_SQL = """
 SELECT g.segment_id, ST_AsGeoJSON(part.geom) AS geom
 FROM kmz_groups g
-JOIN kmz_elements e ON e.group_id = g.id AND e.kind = 'line'
+JOIN kmz_elements e ON e.group_id = g.id AND e.type = 'line'
 CROSS JOIN LATERAL ST_Dump(e.geom) AS part
 WHERE g.route AND g.hidden_at IS NULL
 ORDER BY g.segment_id, ST_Length(part.geom::geography) DESC, e.id
@@ -56,10 +56,9 @@ ROUTE_GROUP_EXISTS_SQL = """
 SELECT 1 FROM kmz_groups WHERE segment_id = :segment_id AND route AND hidden_at IS NULL LIMIT 1
 """
 SITE_SQL = """
-SELECT s.id, s.name, s.kind, s.lrd_site_id, s.details->>'region' AS region,
-       ST_X(s.geom) AS x, ST_Y(s.geom) AS y, l.name AS lname, ST_X(l.geom) AS lx, ST_Y(l.geom) AS ly,
+SELECT s.id, s.name, s.type AS kind, s.region, ST_X(s.geom) AS x, ST_Y(s.geom) AS y,
        EXISTS (SELECT 1 FROM segments p WHERE p.site_a_id = s.id OR p.site_b_id = s.id) AS has_segment
-FROM sites s LEFT JOIN sites l ON l.id = s.lrd_site_id
+FROM sites s
 WHERE s.active
 ORDER BY s.id
 """
@@ -141,7 +140,7 @@ def map_segments(db: Session) -> dict[str, Any]:
         drawn_lines = group_lines.get(s["id"], [])
         if drawn_lines:
             seg_id, coords = None, drawn_lines[0]  # route lines stored as drawn win over routes.geom
-        surveyed = s["survey_cores"] is not None
+        surveyed = s["verified_cores"] is not None
         props = {"segment_id": s["id"], "name": name, "site_a_id": g["site_a_id"], "site_b_id": g["site_b_id"],
                  "route_type": s["route_type"], "route": s["route"], "region": s["region"],
                  "site_a_kind": s["site_a_kind"], "site_b_kind": s["site_b_kind"], "distance_km": s["distance_km"],
@@ -161,19 +160,13 @@ def map_segments(db: Session) -> dict[str, Any]:
 def map_sites(db: Session) -> dict[str, Any]:
     feats, not_drawn = [], []
     for r in db.execute(text(SITE_SQL)).mappings():
-        props = {
-            "site_id": r["id"], "name": r["name"], "kind": r["kind"], "lrd_site_id": r["lrd_site_id"],
-            "region": r["region"],
-        }
+        props = {"site_id": r["id"], "name": r["name"], "kind": r["kind"], "region": r["region"]}
         x, y = r["x"], r["y"]
         if not _ok(x, y):
-            if r["kind"] == "data_center" and _ok(r["lx"], r["ly"]):
-                x, y, props["location_from_site"] = r["lx"], r["ly"], r["lname"]
-            else:
-                # A site with no segment and no point is not worth a "not drawn" note.
-                if r["has_segment"]:
-                    not_drawn.append({"site_id": r["id"], "name": r["name"], "reason": "no valid coordinates"})
-                continue
+            # A site with no segment and no point is not worth a "not drawn" note.
+            if r["has_segment"]:
+                not_drawn.append({"site_id": r["id"], "name": r["name"], "reason": "no valid coordinates"})
+            continue
         feats.append({"type": "Feature", "properties": props, "geometry": {"type": "Point", "coordinates": [x, y]}})
     return {"type": "FeatureCollection", "features": feats, "not_drawn": not_drawn}
 

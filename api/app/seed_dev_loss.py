@@ -9,17 +9,17 @@ from app.db import engine
 from app.seed_dev_env import require_development
 from app.loss.service import calculated_loss_db
 
-TAG = "DEV-LOSS"  # field_team marker; rows carrying it are never added twice
+TAG = "OTDR (dev loss)"  # test_method marker; rows carrying it are never added twice
 # factor vs calculated (calculated_loss_db(km)): below, green, amber, red, off_scale
 FACTORS = [("below calculated", 0.9), ("green", 1.02), ("amber", 1.05), ("red", 1.085), ("off_scale", 1.2)]
 
 
-SELECT_TAGGED = "SELECT 1 FROM measurements WHERE field_team = :tag LIMIT 1"
+SELECT_TAGGED = "SELECT 1 FROM measurements WHERE test_method = :tag LIMIT 1"
 SELECT_SEGMENTS = "SELECT id, distance_km FROM segments WHERE distance_km IS NOT NULL ORDER BY id"
 SELECT_CORES = "SELECT id FROM cores WHERE segment_id = :segment_id ORDER BY number LIMIT 3"
 INSERT_MEASUREMENT = """
-    INSERT INTO measurements (segment_id, core_id, loss_db, tested_on, test_method, field_team)
-    VALUES (:segment_id, :core_id, :loss_db, (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - :days_ago, 'OTDR', :tag)
+    INSERT INTO measurements (segment_id, core_id, loss_db, tested_date, test_method)
+    VALUES (:segment_id, :core_id, :loss_db, (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - :days_ago, :tag)
 """
 
 

@@ -49,7 +49,7 @@ def wait_until_the_loser_waits_for_a_lock(engine, loser_pid):
 
 
 def user_of(user_id, role):
-    return CurrentUser(id=user_id, username=role, display_name=role, role=role)
+    return CurrentUser(id=user_id, username=role, role=role)
 
 
 def play_race(engine, hold, finish, loser_action):

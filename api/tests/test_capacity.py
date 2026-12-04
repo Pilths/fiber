@@ -8,7 +8,7 @@ from tests.test_map import one, segment, site
 
 
 def row(free=5, reserved=0, survey=12, cut=False):
-    return {"status_mix": {"Available": free}, "unassigned_reserved": reserved, "survey_cores": survey,
+    return {"status_mix": {"Available": free}, "unassigned_reserved": reserved, "verified_cores": survey,
             "fiber_cut": cut, "site_a": "A", "site_b": "B"}
 
 
@@ -52,7 +52,7 @@ def test_booking_messages():
 def test_starvation_check(db):
     s = segment(db, site(db, "A"), site(db, "B"), 10)
     check_count_only_holds_fit(db, s, 4)  # nothing reserved by count: any count fits
-    user = one(db, "INSERT INTO users (username, display_name, role) VALUES ('p','p','planner') RETURNING id")
+    user = one(db, "INSERT INTO users (username, role) VALUES ('p','planner') RETURNING id")
     customer = one(db, "INSERT INTO customers (name, created_by) VALUES ('C', :u) RETURNING id", u=user)
     reservation = one(db, "INSERT INTO reservations (customer_id, planner_id, unassigned_cores, unassigned_segment_id) "
                           "VALUES (:c, :u, 6, :s) RETURNING id", c=customer, u=user, s=s)

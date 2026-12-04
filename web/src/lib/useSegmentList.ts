@@ -25,7 +25,7 @@ function matches(row: SegmentRow, filters: Filters) {
   if (filters.noRoute && row.kmz_route_count > 0) {
     return false;
   }
-  return !filters.notRegistered || row.survey_cores == null;
+  return !filters.notRegistered || row.verified_cores == null;
 }
 
 // All segments once, filtered and paged here.

@@ -39,8 +39,8 @@ def admin(client, db):
 @pytest.fixture
 def sites(db):
     for n in ("AAAA", "BBBB", "CCCC", "DDDD"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": n})
-    db.execute(text("INSERT INTO sites (name, kind, active) VALUES ('OFFF', 'site', false)"))
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:n, 'site')"), {"n": n})
+    db.execute(text("INSERT INTO sites (name, type, active) VALUES ('OFFF', 'site', false)"))
 
 
 def post(client, data, name="sl.xlsx"):
@@ -112,7 +112,7 @@ def test_happy_path_new_changed_unchanged_and_apply(client, admin, sites, db):
     }
     new = segment(db, "AAAA", "BBBB")
     assert (str(new["distance_km"]), new["route"], new["section"]) == ("10.500", "R1", "S1")
-    assert new["survey_cores"] is None and new["region"] is None and new["cable_size"] == 144
+    assert new["verified_cores"] is None and new["region"] is None and new["cable_size"] == 144
     assert db.execute(text("SELECT count(*) FROM cores WHERE segment_id = :i"), {"i": new["id"]}).scalar_one() == 0
     assert str(segment(db, "BBBB", "CCCC")["distance_km"]) == "6.000"
     assert (
@@ -213,7 +213,7 @@ def test_idempotent_reupload_and_site_added_later(client, admin, sites, db):
     assert apply(client, uid).json()["created"] == 1
     j = post(client, data).json()
     assert j["counts"] == {"rows": 2, "new": 0, "changed": 0, "unchanged": 1, "problem": 1}
-    db.execute(text("INSERT INTO sites (name, kind) VALUES ('NEWW', 'site')"))
+    db.execute(text("INSERT INTO sites (name, type) VALUES ('NEWW', 'site')"))
     j = post(client, data).json()
     assert j["counts"]["new"] == 1 and j["counts"]["unchanged"] == 1
     assert apply(client, j["upload_id"]).json()["created"] == 1

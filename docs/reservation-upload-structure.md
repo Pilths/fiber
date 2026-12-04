@@ -53,11 +53,11 @@ Columns the parser reads that the template does **not** have: `Distance(KM)`, `C
 | Remark | `remark` | `reservations.remark` |
 | SRF (and variants) | `srf_id` | `reservations.srf_id` |
 | Opportunity ID (and variants) | `opportunity_id` | `reservations.opportunity_id` |
-| Port Info | `port_info_raw` | `reservations.port_info_raw` (text only, no `ports` rows) |
+| Port Info | `port_info_excel` | `reservations.port_info_excel` (text only, no `ports` rows) |
 | Fiber monitored Y/N/WIP | `fiber_monitored` | `reservations.fiber_monitored` (upper-cased; DB check Y, N, WIP) |
 | Distance(KM) | `distance_km` | `segments.distance_km` (new or changed segment) |
-| Core Secured | `survey_cores` (`int()` of the float) | `segments.survey_cores` plus `cores` rows 1..N |
-| Loss (dB), Tested on | `loss_db`, `tested_on` | `measurements` (segment, loss_db, tested_on, upload_id). No core, test type or team |
+| Core Secured | `verified_cores` (`int()` of the float) | `segments.verified_cores` plus `cores` rows 1..N |
+| Loss (dB), Tested on | `loss_db`, `tested_date` | `measurements` (segment, loss_db, tested_date, upload_id). No core, test type or team |
 | every cell | `raw` | `upload_rows.raw` (keyed by header text) |
 
 Fixed on insert: `reservations.imported = true`, `planner_id` = uploading admin, events `requested` and `approved` both by that admin. Nothing is written to `ports`, `core_holds`, `reservation_cores` or `cores.port_*`.
@@ -66,7 +66,7 @@ Fixed on insert: `reservations.imported = true`, `planner_id` = uploading admin,
 
 | Topic | What the code does |
 |---|---|
-| Core details free text (sites, core numbers, ports, customer, circuit ID) | **Not found.** No parser splits free text. `Core assignment` is never read (raw only). `Port Info` goes whole to `port_info_raw`. Customer comes only from `Fiber core requestor`. No circuit ID anywhere |
+| Core details free text (sites, core numbers, ports, customer, circuit ID) | **Not found.** No parser splits free text. `Core assignment` is never read (raw only). `Port Info` goes whole to `port_info_excel`. Customer comes only from `Fiber core requestor`. No circuit ID anywhere |
 | Nodes | `checks.split_nodes`: remove `(additional core)` (case-insensitive), split on `-`, need exactly 2 non-empty, different parts. Otherwise reason "Nodes is not in the form AABB-BBCC". Site names are exact-match against `sites.name` at evaluate time, not at parse |
 | Count | One column only. Each row becomes a count-only reservation |
 | Remark column | Goes to `reservations.remark` as typed. Nothing else is merged into it |
@@ -102,7 +102,7 @@ Reasons from several checks join with "; ". Row status is never guessed to pass.
 - Who approves: the admin who presses **Confirm import** (router has `require_admin`; planners get 403). No second approver. Imported reservations get `requested` and `approved` events at once, same user.
 - Approve (confirm): lock the upload (`status` must be `staged`, else 409), re-evaluate twice against current data (second time after `lock_segments`), then in one savepoint: create new segments and cores, apply changed fields, insert measurements, insert reservations (each in its own nested savepoint; `Skip` or `IntegrityError` lands in `skipped`), mark upload `confirmed`. Any other error rolls everything back.
 - Reject: **not found.** No reject endpoint. "Discard preview" in the UI only clears browser state (`useReservationUpload.discard`); the `uploads` row stays `staged`. `discarded` exists in the DB check but nothing sets it for this kind.
-- Protected fields: a `region`, `distance_km` or `survey_cores` edited in the dashboard is kept unless the admin ticks "Use Excel value" (`excel_wins`). `survey_cores` cannot drop below existing core rows (blocked).
+- Protected fields: a `region`, `distance_km` or `verified_cores` edited in the dashboard is kept unless the admin ticks "Use Excel value" (`excel_wins`). `verified_cores` cannot drop below existing core rows (blocked).
 - Switch: `Close reservation import` writes a `data_edits` row (entity `system`, field `reservation_import`, new value `closed`). Re-checked at confirm.
 
 ## 6. Row matches an existing reservation

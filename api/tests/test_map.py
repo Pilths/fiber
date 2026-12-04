@@ -1,5 +1,4 @@
 """Map GeoJSON (TASK-053, TASK-084)."""
-import json
 
 from sqlalchemy import text
 
@@ -12,23 +11,22 @@ def one(db, sql, **p):
     return db.execute(text(sql), p).scalar_one()
 
 
-def site(db, name, kind="site", xy=None, lrd=None, region=None):
+def site(db, name, kind="site", xy=None, region=None):
     g = "ST_SetSRID(ST_MakePoint(:x, :y), 4326)" if xy else "NULL"
     return one(
         db,
-        f"INSERT INTO sites (name, kind, geom, lrd_site_id, details) "
-        f"VALUES (:n,:k,{g},:l,CAST(:d AS jsonb)) RETURNING id",
+        f"INSERT INTO sites (name, type, geom, region) "
+        f"VALUES (:n,:k,{g},:r) RETURNING id",
         n=name,
         k=kind,
         x=xy[0] if xy else None,
         y=xy[1] if xy else None,
-        l=lrd,
-        d=json.dumps({k: v for k, v in (("region", region),) if v}),
+        r=region,
     )
 
 
 def segment(db, a, b, survey, used=0):
-    sid = one(db, "INSERT INTO segments (site_a_id, site_b_id, distance_km, survey_cores, region) "
+    sid = one(db, "INSERT INTO segments (site_a_id, site_b_id, distance_km, verified_cores, region) "
                   "VALUES (:a,:b,5,:n,'Central') RETURNING id", a=a, b=b, n=survey)
     for n in range(1, (survey or 0) + 1):
         db.execute(
@@ -38,7 +36,7 @@ def segment(db, a, b, survey, used=0):
 
 
 def mkuser(db):
-    one(db, "INSERT INTO users (username, display_name, role) VALUES ('planner1','p','planner') RETURNING id")
+    one(db, "INSERT INTO users (username, role) VALUES ('planner1','planner') RETURNING id")
 
 
 def test_requires_sign_in(client):
@@ -91,24 +89,21 @@ def test_shaped_route_parts(client, db):
 
 def test_sites(client, db):
     mkuser(db)
-    lrd = site(db, "LRD1", xy=(101, 3))
-    dc_fallback = site(db, "DC fallback", "data_center", lrd=lrd, region="North")
+    first = site(db, "First", xy=(101, 3), region="North")
     dc_none = site(db, "DC none", "data_center")
-    dc_own = site(db, "DC own", "data_center", xy=(102, 3), lrd=lrd)
+    dc_own = site(db, "DC own", "data_center", xy=(102, 3))
     toc = site(db, "TOC", "toc", xy=(103, 3))
     bad = site(db, "Nogeo")
     site(db, "Lonely", xy=(105, 3))  # no segment: still drawn
     site(db, "Lonely nogeo")  # no segment, no point: not listed as not drawn
-    for x, y in ((lrd, dc_fallback), (dc_none, dc_own), (toc, bad)):
+    for x, y in ((first, dc_none), (dc_own, toc), (toc, bad)):
         segment(db, x, y, 2)
     r = client.get("/api/map/sites", headers=H()).json()
     by = {f["properties"]["name"]: f for f in r["features"]}
-    assert set(by) == {"LRD1", "DC fallback", "DC own", "TOC", "Lonely"}
-    assert by["DC fallback"]["properties"] == {"site_id": dc_fallback, "name": "DC fallback", "kind": "data_center",
-                                               "lrd_site_id": lrd, "region": "North",
-                                               "location_from_site": "LRD1"}
-    assert by["DC fallback"]["geometry"]["coordinates"] == [101, 3]
-    assert "location_from_site" not in by["DC own"]["properties"] and by["TOC"]["properties"]["kind"] == "toc"
+    assert set(by) == {"First", "DC own", "TOC", "Lonely"}
+    assert by["First"]["properties"] == {"site_id": first, "name": "First", "kind": "site", "region": "North"}
+    assert by["First"]["geometry"]["coordinates"] == [101, 3]
+    assert by["TOC"]["properties"]["kind"] == "toc"
     assert {n["name"] for n in r["not_drawn"]} == {"DC none", "Nogeo"}
 
 

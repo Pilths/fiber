@@ -63,8 +63,8 @@ def run(db: Session) -> None:
 
     dev_hash = PasswordHasher().hash(dev_password())  # development only
     user = {
-        u: one("INSERT INTO users (username, display_name, role, password_hash, must_change_password) "
-               "VALUES (:u, :d, :r, :h, false) RETURNING id", u=u, d=f"DEV {u}", r=r, h=dev_hash)
+        u: one("INSERT INTO users (username, role, password_hash, must_change_password) "
+               "VALUES (:u, :r, :h, false) RETURNING id", u=u, r=r, h=dev_hash)
         for u, r in [("planner1", "planner"), ("planner2", "planner"), ("admin1", "admin"), ("admin2", "admin")]
     }
 
@@ -72,7 +72,7 @@ def run(db: Session) -> None:
     for code, name, kind, lonlat in SITES:
         geom = "ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)" if lonlat else "NULL"
         lon, lat = lonlat or (None, None)
-        site[code] = one(f"INSERT INTO sites (name, kind, geom) VALUES (:n, :k, {geom}) RETURNING id",
+        site[code] = one(f"INSERT INTO sites (name, type, geom) VALUES (:n, :k, {geom}) RETURNING id",
                          n=name, k=kind, lon=lon, lat=lat)
 
     for name, (state, city) in SITE_PLACE.items():
@@ -83,7 +83,7 @@ def run(db: Session) -> None:
     segment: list[int] = []
     cores: dict[int, dict[int, int]] = {}  # segment id -> core number -> core id
     for n, (a, b, _route_type, region, km, factor) in enumerate(SEGMENTS, start=1):
-        sid = one("INSERT INTO segments (site_a_id, site_b_id, region, distance_km, survey_cores) "
+        sid = one("INSERT INTO segments (site_a_id, site_b_id, region, distance_km, verified_cores) "
                   "VALUES (:a, :b, :g, :d, :n) RETURNING id", a=site[a], b=site[b], g=region, d=km, n=CORES)
         segment.append(sid)
         cores[sid] = {}
@@ -100,7 +100,7 @@ def run(db: Session) -> None:
             for _ in range(3):
                 loss_db = round(float(calculated_loss_db(km)) * factor * rng.uniform(0.97, 1.03), 3)
                 days_ago = rng.randint(1, 300)
-                ins("INSERT INTO measurements (segment_id, core_id, loss_db, tested_on) "
+                ins("INSERT INTO measurements (segment_id, core_id, loss_db, tested_date) "
                     "VALUES (:s, :c, :l, current_date - :d)",
                     s=sid, c=cores[sid][1], l=loss_db, d=days_ago)
 

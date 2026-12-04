@@ -2,7 +2,7 @@
 
 Reads only. Counts are corrected for count-only reservations (no cores picked yet): their remaining cores are
 Available in status_mix, so they are moved to Requested (pending) or Reserved (approved) here.
-Only verified segments (survey_cores > 0) count in utilisation; cut segments count normally.
+Only verified segments (verified_cores > 0) count in utilisation; cut segments count normally.
 """
 from decimal import Decimal
 from typing import Any
@@ -38,7 +38,7 @@ def _count_only(db: Session) -> dict[int, dict[str, int]]:
 
 def _counts(segment: dict[str, Any], count_only: dict[str, int]) -> dict[str, int]:
     """Verified cores split into available, requested, reserved and in use; all 0 when the segment is not verified."""
-    verified = segment["survey_cores"] or 0
+    verified = segment["verified_cores"] or 0
     if verified == 0:
         return {"available": 0, "requested": 0, "reserved": 0, "in_use": 0}
     mix = segment["status_mix"]
@@ -53,14 +53,14 @@ def _counts(segment: dict[str, Any], count_only: dict[str, int]) -> dict[str, in
 
 
 # Per segment: the mean of each core's latest reading (a reading with no core counts as one core).
-# Latest = same order as the loss service: tested_on (else created day), created_at, id.
+# Latest = same order as the loss service: tested_date (else created day), created_at, id.
 LATEST_LOSS_SQL = """
 SELECT segment_id, avg(loss_db) AS latest_db
 FROM (
   SELECT DISTINCT ON (segment_id, coalesce(core_id, -1)) segment_id, loss_db
   FROM measurements
   ORDER BY segment_id, coalesce(core_id, -1),
-           coalesce(tested_on, (created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date) DESC, created_at DESC, id DESC
+           coalesce(tested_date, (created_at AT TIME ZONE 'Asia/Kuala_Lumpur')::date) DESC, created_at DESC, id DESC
 ) latest
 GROUP BY segment_id
 """
@@ -79,7 +79,7 @@ def segment_report(db: Session) -> list[dict[str, Any]]:
     report = []
     for segment in list_segments(db, None, None, None):
         counts = _counts(segment, count_only.get(segment["id"], {}))
-        verified = segment["survey_cores"] or 0
+        verified = segment["verified_cores"] or 0
         used = counts["requested"] + counts["reserved"] + counts["in_use"]
         report.append({
             "segment_id": segment["id"],
@@ -148,7 +148,7 @@ FROM (
   JOIN core_status_v v ON v.core_id = c.id
   JOIN segments sp ON sp.id = c.segment_id
   WHERE v.status IN ('Requested', 'Reserved', 'In use')
-    AND (sp.survey_cores IS NULL OR c.number <= sp.survey_cores)
+    AND (sp.verified_cores IS NULL OR c.number <= sp.verified_cores)
   UNION ALL
   SELECT reservation_id, segment_id, remaining AS n
   FROM reservation_unassigned_v

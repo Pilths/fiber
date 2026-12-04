@@ -12,7 +12,7 @@ def w(db):
 
 
 def counts(db, segment):
-    row = db.execute(text("SELECT survey_cores, cable_size FROM segments WHERE id = :s"), {"s": segment}).one()
+    row = db.execute(text("SELECT verified_cores, cable_size FROM segments WHERE id = :s"), {"s": segment}).one()
     return tuple(row)
 
 
@@ -20,7 +20,7 @@ def test_registered_above_total_is_refused_and_nothing_changes(client, w, db):
     s = w["s1"]
     db.execute(text("UPDATE segments SET cable_size = 12 WHERE id = :s"), {"s": s})
     before = counts(db, s)
-    refused = post(client, f"segments/{s}", survey_cores=13, remarks="x")
+    refused = post(client, f"segments/{s}", verified_cores=13, remarks="x")
     assert refused.status_code == 422 and "cannot be more than Total cores (12)" in refused.text
     assert counts(db, s) == before
 
@@ -35,13 +35,13 @@ def test_lowering_total_below_registered_is_refused(client, w, db):
 
 def test_both_counts_in_one_edit_are_checked_together(client, w, db):
     s = w["s1"]
-    assert post(client, f"segments/{s}", survey_cores=20, cable_size=24, remarks="x").status_code == 200
+    assert post(client, f"segments/{s}", verified_cores=20, cable_size=24, remarks="x").status_code == 200
     assert counts(db, s) == (20, 24)
-    assert post(client, f"segments/{s}", survey_cores=30, cable_size=24, remarks="x").status_code == 422
+    assert post(client, f"segments/{s}", verified_cores=30, cable_size=24, remarks="x").status_code == 422
 
 
 def test_segment_already_above_total_can_still_edit_other_fields(client, w, db):
     s = w["s1"]
-    db.execute(text("UPDATE segments SET survey_cores = 20, cable_size = 10 WHERE id = :s"), {"s": s})
+    db.execute(text("UPDATE segments SET verified_cores = 20, cable_size = 10 WHERE id = :s"), {"s": s})
     assert post(client, f"segments/{s}", distance_km=5, remarks="x").status_code == 200
-    assert one(db, "SELECT count(*) FROM segments WHERE id = :s AND survey_cores > cable_size", s=s) == 1
+    assert one(db, "SELECT count(*) FROM segments WHERE id = :s AND verified_cores > cable_size", s=s) == 1

@@ -33,7 +33,7 @@ function segmentForm(segment: SegmentEdit, focus?: SegmentFocus) {
   return {
     distance: segment.distance_km == null ? "" : String(Number(segment.distance_km)),
     region: segment.region ?? "",
-    survey: optionalText(segment.survey_cores),
+    survey: optionalText(segment.verified_cores),
     cable: String(segment.cable_size),
     route: segment.route ?? "",
     section: segment.section ?? "",
@@ -43,7 +43,7 @@ function segmentForm(segment: SegmentEdit, focus?: SegmentFocus) {
 }
 
 type SegmentForm = ReturnType<typeof segmentForm>;
-const EMPTY_SEGMENT = { distance_km: null, region: null, survey_cores: null, cable_size: 0, fiber_cut: false } as SegmentEdit;
+const EMPTY_SEGMENT = { distance_km: null, region: null, verified_cores: null, cable_size: 0, fiber_cut: false } as SegmentEdit;
 
 // Only changed fields are sent.
 function segmentChanges(segment: SegmentEdit, form: SegmentForm, siteA: Site, siteB: Site) {
@@ -67,8 +67,8 @@ function segmentChanges(segment: SegmentEdit, form: SegmentForm, siteA: Site, si
   if (siteB.id !== segment.site_b_id) {
     body.site_b_id = siteB.id;
   }
-  if (form.survey !== "" && Number(form.survey) !== segment.survey_cores) {
-    body.survey_cores = Number(form.survey);
+  if (form.survey !== "" && Number(form.survey) !== segment.verified_cores) {
+    body.verified_cores = Number(form.survey);
   }
   if (form.cable !== "" && Number(form.cable) !== segment.cable_size) {
     body.cable_size = Number(form.cable);

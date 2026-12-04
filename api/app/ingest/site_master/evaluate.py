@@ -18,8 +18,8 @@ from app.ingest.site_master.model import (
 )
 
 SNAPSHOT_SQL = """
-SELECT s.id, s.name, s.kind, s.active, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon, s.details,
-       s.lrd_site_id AS lrd_id, s.state, s.city
+SELECT s.id, s.name, s.type AS kind, s.active, ST_Y(s.geom) AS lat, ST_X(s.geom) AS lon,
+       s.state, s.city
 FROM sites s
 """
 PROTECTED_SQL = "SELECT entity_id, field FROM data_edits WHERE entity = :entity AND upload_id IS NULL"
@@ -37,7 +37,7 @@ SELECT DISTINCT site_id FROM (
 def load_snapshot(db: Session) -> dict[str, DbSite]:
     snapshot = {}
     for row in db.execute(text(SNAPSHOT_SQL)).mappings():
-        site = DbSite(**{**row, "details": row["details"] or {}})
+        site = DbSite(**row)
         snapshot[site.name] = site
     return snapshot
 
@@ -58,8 +58,6 @@ def is_protected(protected: dict[int, set[str]], site_id: int, field_name: str) 
     if not edited:
         return False
     names = {field_name}
-    if field_name.startswith("details."):
-        names.add(field_name.removeprefix("details."))
     if field_name == "location":
         names |= LOCATION_FIELDS
     return bool(edited & names)
@@ -78,28 +76,14 @@ def _new_fields(parsed: dict[str, Any]) -> dict[str, Any]:
     for column in ("state", "city"):
         if column in parsed:
             fields[column] = parsed[column]
-    for key, value in parsed["details"].items():
-        fields["details." + key] = value
     return fields
 
 
-def _drop_region(details: dict[str, Any]) -> None:
-    """An old region stays in the database as it is, so it is never compared."""
-    for key in details:
-        if norm(key) == "region":
-            del details[key]
-            return
-
-
 def _old_fields(row: DbSite) -> dict[str, Any]:
-    details = dict(row.details)
     fields: dict[str, Any] = {"location": _fmt(row.lat, row.lon)}
     fields["kind"] = row.kind
     fields["state"] = row.state
     fields["city"] = row.city
-    _drop_region(details)
-    for key, value in details.items():
-        fields["details." + key] = value
     return fields
 
 
@@ -191,11 +175,9 @@ def _eval_sheet(
         if key and row is None and key.casefold() in folded_names:
             near = folded_names[key.casefold()]
             reasons.append(f"site name differs only by letter case from '{near}' in the dashboard")
-        if row and row.cls != kind:
-            reasons.append(f"name already used by a {row.kind} in the database")
         _set_group(item, row, reasons, protected)
 
-    active_rows = [site for site in snapshot.values() if site.cls == kind and site.active]
+    active_rows = [site for site in snapshot.values() if site.active]
     # add-only: the file is a part of the list, so nothing is "missing" and the row-count check does not apply
     if add_only:
         result.missing = []

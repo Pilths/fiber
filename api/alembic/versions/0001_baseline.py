@@ -174,43 +174,6 @@ ALTER TABLE public.data_edits ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
--- Name: release_cores; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.release_cores (
-    event_id bigint NOT NULL,
-    core_id bigint NOT NULL
-);
-
-
---
--- Name: service_cores; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.service_cores (
-    event_id bigint NOT NULL,
-    core_id bigint NOT NULL
-);
-
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.users (
-    id bigint NOT NULL,
-    username text NOT NULL,
-    display_name text NOT NULL,
-    role text NOT NULL,
-    password_hash text,
-    must_change_password boolean DEFAULT true NOT NULL,
-    active boolean DEFAULT true NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT users_role_ck CHECK ((role = ANY (ARRAY['planner'::text, 'admin'::text])))
-);
-
-
---
 -- Name: kmz_elements; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -218,9 +181,9 @@ CREATE TABLE public.kmz_elements (
     id bigint NOT NULL,
     group_id bigint NOT NULL,
     name text DEFAULT ''::text NOT NULL,
-    kind text NOT NULL,
+    type text NOT NULL,
     geom public.geometry(Geometry,4326) NOT NULL,
-    CONSTRAINT kmz_elements_kind_ck CHECK ((kind = ANY (ARRAY['point'::text, 'line'::text, 'area'::text])))
+    CONSTRAINT kmz_elements_type_ck CHECK ((type = ANY (ARRAY['point'::text, 'line'::text, 'area'::text])))
 );
 
 
@@ -291,11 +254,10 @@ CREATE TABLE public.measurements (
     id bigint NOT NULL,
     segment_id bigint NOT NULL,
     loss_db numeric(8,3) NOT NULL,
-    tested_on date,
+    tested_date date,
     upload_id bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     test_method text,
-    field_team text,
     core_id bigint,
     created_by bigint
 );
@@ -341,6 +303,16 @@ ALTER TABLE public.ports ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: release_cores; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.release_cores (
+    event_id bigint NOT NULL,
+    core_id bigint NOT NULL
+);
+
+
+--
 -- Name: reservation_cores; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -379,7 +351,7 @@ CREATE TABLE public.reservations (
     group_label text,
     additional boolean,
     remark text,
-    port_info_raw text,
+    port_info_excel text,
     unassigned_cores integer DEFAULT 0 NOT NULL,
     unassigned_segment_id bigint,
     srf_id text,
@@ -534,7 +506,7 @@ CREATE TABLE public.segments (
     region text,
     distance_km numeric(10,3),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    survey_cores integer,
+    verified_cores integer,
     cable_size integer DEFAULT 144 NOT NULL,
     route text,
     section text,
@@ -561,6 +533,16 @@ ALTER TABLE public.segments ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: service_cores; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.service_cores (
+    event_id bigint NOT NULL,
+    core_id bigint NOT NULL
+);
+
+
+--
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -579,15 +561,14 @@ CREATE TABLE public.sessions (
 CREATE TABLE public.sites (
     id bigint NOT NULL,
     name text NOT NULL,
-    kind text NOT NULL,
+    type text NOT NULL,
     geom public.geometry(Point,4326),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    details jsonb,
-    lrd_site_id bigint,
     active boolean DEFAULT true NOT NULL,
     state text,
     city text,
-    CONSTRAINT sites_kind_ck CHECK ((kind = ANY (ARRAY['site'::text, 'data_center'::text, 'toc'::text])))
+    region text,
+    CONSTRAINT sites_type_ck CHECK ((type = ANY (ARRAY['site'::text, 'data_center'::text, 'toc'::text])))
 );
 
 
@@ -619,7 +600,7 @@ CREATE TABLE public.upload_rows (
     sheet text,
     row_number integer,
     reason text,
-    raw jsonb,
+    excel_cells jsonb,
     status text,
     CONSTRAINT upload_rows_group_ck CHECK ((row_group = ANY (ARRAY['new'::text, 'changed'::text, 'conflict'::text, 'missing'::text, 'rejected'::text, 'needs_review'::text, 'unchanged'::text]))),
     CONSTRAINT upload_rows_status_ck CHECK ((status = ANY (ARRAY['ready'::text, 'needs_review'::text, 'rejected'::text])))
@@ -648,13 +629,13 @@ CREATE TABLE public.uploads (
     id bigint NOT NULL,
     user_id bigint NOT NULL,
     filename text NOT NULL,
-    kind text NOT NULL,
+    type text NOT NULL,
     status text DEFAULT 'staged'::text NOT NULL,
     summary jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     confirmed_at timestamp with time zone,
-    CONSTRAINT uploads_kind_ck CHECK ((kind = ANY (ARRAY['excel'::text, 'kmz'::text, 'site_master'::text, 'segment_list'::text, 'data_file'::text]))),
-    CONSTRAINT uploads_status_ck CHECK ((status = ANY (ARRAY['staged'::text, 'confirmed'::text, 'discarded'::text])))
+    CONSTRAINT uploads_status_ck CHECK ((status = ANY (ARRAY['staged'::text, 'confirmed'::text, 'discarded'::text]))),
+    CONSTRAINT uploads_type_ck CHECK ((type = ANY (ARRAY['excel'::text, 'kmz'::text, 'site_master'::text, 'segment_list'::text, 'data_file'::text])))
 );
 
 
@@ -669,6 +650,22 @@ ALTER TABLE public.uploads ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: users; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.users (
+    id bigint NOT NULL,
+    username text NOT NULL,
+    role text NOT NULL,
+    password_hash text,
+    must_change_password boolean DEFAULT true NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT users_role_ck CHECK ((role = ANY (ARRAY['planner'::text, 'admin'::text])))
 );
 
 
@@ -1183,13 +1180,6 @@ CREATE INDEX sites_geom_gix ON public.sites USING gist (geom);
 
 
 --
--- Name: sites_lrd_site_id_ix; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX sites_lrd_site_id_ix ON public.sites USING btree (lrd_site_id);
-
-
---
 -- Name: sites_name_trgm_ix; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1584,14 +1574,6 @@ ALTER TABLE ONLY public.service_cores
 
 ALTER TABLE ONLY public.sessions
     ADD CONSTRAINT sessions_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id);
-
-
---
--- Name: sites sites_lrd_site_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.sites
-    ADD CONSTRAINT sites_lrd_site_id_fkey FOREIGN KEY (lrd_site_id) REFERENCES public.sites(id);
 
 
 --

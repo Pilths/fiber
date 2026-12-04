@@ -23,7 +23,7 @@ SITE_FIELDS = ("site_a_id", "site_b_id")
 
 SEGMENT_SQL = f"""
 SELECT s.id, s.site_a_id, s.site_b_id, a.name AS site_a, b.name AS site_b,
-       {ROUTE_TYPE_SQL} AS route_type, s.region, s.distance_km, s.survey_cores, s.cable_size, s.fiber_cut,
+       {ROUTE_TYPE_SQL} AS route_type, s.region, s.distance_km, s.verified_cores, s.cable_size, s.fiber_cut,
        s.route, s.section
 FROM segments s JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
 WHERE s.id = :segment_id
@@ -49,9 +49,9 @@ SELECT 1 FROM segments WHERE id <> :segment_id
 """
 SEGMENT_LIST_SQL = f"""
 SELECT s.id, a.name AS site_a, b.name AS site_b, s.site_a_id, s.site_b_id, {ROUTE_TYPE_SQL} AS route_type,
-       s.route, s.section, s.distance_km, s.survey_cores, s.cable_size,
+       s.route, s.section, s.distance_km, s.verified_cores, s.cable_size,
        (SELECT count(*) FROM kmz_elements e JOIN kmz_groups g ON g.id = e.group_id
-        WHERE g.segment_id = s.id AND g.route AND g.hidden_at IS NULL AND e.kind = 'line') AS kmz_route_count
+        WHERE g.segment_id = s.id AND g.route AND g.hidden_at IS NULL AND e.type = 'line') AS kmz_route_count
 FROM segments s JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
 ORDER BY a.name, b.name
 """
@@ -76,7 +76,7 @@ class SegmentBody(BaseModel):
     section: str | None = None
     site_a_id: int | None = None
     site_b_id: int | None = None
-    survey_cores: int | None = Field(None, ge=0)
+    verified_cores: int | None = Field(None, ge=0)
     cable_size: int | None = Field(None, gt=0)
     fiber_cut: bool | None = None
 
@@ -91,7 +91,7 @@ class SegmentListRow(BaseModel):
     route: str | None
     section: str | None
     distance_km: Decimal | None
-    survey_cores: int | None
+    verified_cores: int | None
     cable_size: int
     kmz_route_count: int
 
@@ -118,7 +118,7 @@ class SegmentEdit(BaseModel):
     route_type: str | None
     region: str | None
     distance_km: Decimal | None
-    survey_cores: int | None
+    verified_cores: int | None
     cable_size: int
     fiber_cut: bool
     route: str | None
@@ -254,12 +254,12 @@ def edit_segment(db: DB, admin: Admin, sid: int, body: SegmentBody) -> Edited:
     site_b = changes.get("site_b_id", old["site_b_id"])
     if sites_change:
         _check_sites(db, sid, site_a, site_b)
-    if "survey_cores" in changes or "cable_size" in changes:
+    if "verified_cores" in changes or "cable_size" in changes:
         _check_registered_within_total(
-            changes.get("survey_cores", old["survey_cores"]), changes.get("cable_size", old["cable_size"])
+            changes.get("verified_cores", old["verified_cores"]), changes.get("cable_size", old["cable_size"])
         )
-    if "survey_cores" in changes:
-        _set_verified_cores(db, sid, old["survey_cores"], changes["survey_cores"])
+    if "verified_cores" in changes:
+        _set_verified_cores(db, sid, old["verified_cores"], changes["verified_cores"])
     for field_name, value in changes.items():
         if field_name in SITE_FIELDS:
             continue

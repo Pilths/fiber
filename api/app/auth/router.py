@@ -30,7 +30,7 @@ _failed_logins_lock = threading.Lock()
 BAD_LOGIN = HTTPException(401, "Wrong username or password")
 
 SELECT_USER_FOR_LOGIN = """
-    SELECT id, username, display_name, role, must_change_password, password_hash, active
+    SELECT id, username, role, must_change_password, password_hash, active
     FROM users
     WHERE username = :username
 """

@@ -35,7 +35,7 @@ Anything a tool can enforce lives in config, not in review comments. Reviewers s
 - Known word clashes to avoid spreading:
   - `remarks` is the user's note everywhere; the old `reservations.remark` column (`api/app/models.py:197`) is the
     one exception. Don't copy its name.
-  - "Core verification" in UI, docs and messages; `survey_cores` stays only as the DB column and API field.
+  - "Core verification" in UI, docs and messages; `verified_cores` stays only as the DB column and API field.
   - `route_type` is the name of the derived Trunk / Metro / DC-DC / DC-TOC value (computed in
     `api/app/link_type.py`). Don't call it link type in new code.
   - "Needs review" means an upload row status (`needs_review`). The reservation alert list (`web/src/components/reservations/NeedsReview.tsx`:

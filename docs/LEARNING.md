@@ -60,7 +60,7 @@ Each area has a `router.py` (the web address and input checks), a `service.py` (
 
 ### Database models and migrations
 - What it does: the tables, views and rules that keep data correct.
-- Key files: `api/app/models.py` (Python view of the tables), `api/alembic/versions/0001_baseline.py` (all tables, the views `core_status_v`, `reservation_state_v`, `reservation_unassigned_v`, and the triggers) and migrations `0002` to `0007`.
+- Key files: `api/app/models.py` (Python view of the tables), `api/alembic/versions/0001_baseline.py` (all tables, the views `core_status_v`, `reservation_state_v`, `reservation_unassigned_v`, and the triggers). New migrations start at `0002`.
 - Called by: `alembic upgrade head`. The API checks the version at `/api/ready`.
 
 ### Web app shell and tabs

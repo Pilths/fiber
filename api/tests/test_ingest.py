@@ -74,7 +74,7 @@ def test_reservation_sheet(workbook):
     assert r3.parsed == {
         "srf_id": "SRF-1", "site_a": "AABB", "site_b": "BBCC", "unassigned_cores": 2,
         "planned_date": date(2025, 10, 10), "planner": "plan", "customer": "Acme", "remark": "note",
-        "port_info_raw": "raw port info", "legacy_core_assignment": PORTS.format(a="AABB", b="BBCC"),
+        "port_info_excel": "raw port info", "legacy_core_assignment": PORTS.format(a="AABB", b="BBCC"),
         "opportunity_id": "OPP-1", "group_label": None, "additional": False,
     }
     assert "Tray 1" in r3.raw["Core assignment (legacy)"]
@@ -97,8 +97,8 @@ def test_missing_required_values_are_needs_review(workbook):
 
 def test_columns_outside_the_template_are_ignored(workbook):
     rows = by_row(parse_workbook(workbook), "Reservation")
-    assert not {"region", "distance_km", "survey_cores", "cv_ready_date", "contractor", "monitoring_code",
-                "fiber_monitored", "loss_db", "tested_on"} & set(rows[3].parsed)
+    assert not {"region", "distance_km", "verified_cores", "cv_ready_date", "contractor", "monitoring_code",
+                "fiber_monitored", "loss_db", "tested_date"} & set(rows[3].parsed)
 
 
 def test_unreadable_date(workbook):

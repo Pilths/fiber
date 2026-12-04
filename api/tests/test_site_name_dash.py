@@ -11,7 +11,7 @@ admin = tsl.admin
 
 def test_segment_list_with_three_letter_site_names(client, admin, db):
     for name in ("KLG", "SBG"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": name})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:n, 'site')"), {"n": name})
     upload = tsl.post(client, tsl.workbook([tsl.row("KLG-SBG")])).json()["upload_id"]
     assert tsl.apply(client, upload).status_code == 200
     assert tsl.segment(db, "KLG", "SBG") is not None
@@ -35,7 +35,7 @@ def test_dashboard_rename_with_dash_is_422(client, db):
 
 def test_segment_list_site_names_with_spaces_and_numbers(client, admin, db):
     for name in ("KL Hub 2", "Ipoh DC"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": name})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:n, 'site')"), {"n": name})
     data = tsl.workbook([tsl.row("KL Hub 2 - Ipoh DC"), tsl.row("kl hub 2-Ipoh DC")])
     upload = tsl.post(client, data).json()["upload_id"]
     problems = tsl.problems(client, upload)

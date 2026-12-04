@@ -13,7 +13,7 @@ def w(db):
 def add_kmz_group(db, w, segment_id, hidden):
     upload = one(
         db,
-        "INSERT INTO uploads (kind, filename, status, user_id) VALUES ('kmz', 'x.kmz', 'confirmed', :u) RETURNING id",
+        "INSERT INTO uploads (type, filename, status, user_id) VALUES ('kmz', 'x.kmz', 'confirmed', :u) RETURNING id",
         u=w["admin1"],
     )
     hidden_at = "now()" if hidden else "NULL"
@@ -25,7 +25,7 @@ def add_kmz_group(db, w, segment_id, hidden):
     )
     db.execute(
         text(
-            "INSERT INTO kmz_elements (group_id, kind, geom) "
+            "INSERT INTO kmz_elements (group_id, type, geom) "
             "VALUES (:g, 'line', ST_GeomFromText('LINESTRING(101 3, 102 4)', 4326))"
         ),
         {"g": group},
@@ -44,7 +44,7 @@ def test_site_list(client, w, db):
 
 
 def test_segment_list(client, w, db):
-    db.execute(text("UPDATE sites SET kind = 'data_center' WHERE name IN ('A', 'B')"))
+    db.execute(text("UPDATE sites SET type = 'data_center' WHERE name IN ('A', 'B')"))
     add_kmz_group(db, w, w["s1"], hidden=False)
     add_kmz_group(db, w, w["s2"], hidden=True)
     rows = client.get("/api/admin/segments/list", headers=H("admin1")).json()
@@ -52,7 +52,7 @@ def test_segment_list(client, w, db):
     assert by_id[w["s1"]]["route_type"] == "DC-DC"
     assert by_id[w["s1"]]["kmz_route_count"] == 1
     assert by_id[w["s2"]]["kmz_route_count"] == 0
-    assert by_id[w["s3"]]["survey_cores"] is None
+    assert by_id[w["s3"]]["verified_cores"] is None
     assert by_id[w["s1"]]["site_a"] == "A"
 
 
@@ -75,7 +75,7 @@ def test_create_segment(client, w, db):
     assert response.status_code == 200
     segment_id = response.json()["id"]
     assert one(db, "SELECT cable_size FROM segments WHERE id = :i", i=segment_id) == 144
-    assert one(db, "SELECT survey_cores IS NULL FROM segments WHERE id = :i", i=segment_id)
+    assert one(db, "SELECT verified_cores IS NULL FROM segments WHERE id = :i", i=segment_id)
     assert len(edits(db, "segment", segment_id)) == 1
     assert post(client, "segments", site_a_id=a, site_b_id=a, distance_km="1").status_code == 422
     assert post(client, "segments", site_a_id=a, site_b_id=b, distance_km="1").status_code == 409

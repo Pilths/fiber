@@ -54,7 +54,6 @@ test("new user: temporary password, forced change, deactivate blocks, activate r
   await form.getByRole("button", { name: "Create" }).click();
   await expect(form.getByRole("alert")).toContainText("Username already exists");
   await form.getByLabel("Username").fill(name);
-  await form.getByLabel("Display name").fill("E2E Planner");
   await form.getByLabel("Remarks (optional)").fill("e2e test");
   await form.getByLabel("Password").fill(`${DEV_PASSWORD}-first`);
   await form.getByRole("button", { name: "Create" }).click();

@@ -9,8 +9,8 @@ DEV = {"X-Dev-User": "planner1"}
 
 def mkuser(db, name, role="planner", must_change=False, active=True, pw=PW):
     return db.execute(
-        text("INSERT INTO users (username, display_name, role, password_hash, must_change_password, active) "
-             "VALUES (:u, :u, :r, :h, :m, :a) RETURNING id"),
+        text("INSERT INTO users (username, role, password_hash, must_change_password, active) "
+             "VALUES (:u, :r, :h, :m, :a) RETURNING id"),
         {"u": name, "r": role, "h": PasswordHasher().hash(pw), "m": must_change, "a": active}).scalar_one()
 
 

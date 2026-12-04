@@ -79,10 +79,10 @@ def test_segment_edit_each_field_own_row_and_noop(client, w, db):
 
 def test_survey_raise_adds_portless_cores(client, w, db):
     s = w["s2"]  # 4 cores
-    assert post(client, f"segments/{s}", survey_cores=7, remarks="resurvey").status_code == 200
+    assert post(client, f"segments/{s}", verified_cores=7, remarks="resurvey").status_code == 200
     rows = db.execute(text("SELECT number, port_a_id FROM cores WHERE segment_id = :s ORDER BY number"), {"s": s}).all()
     assert [r[0] for r in rows] == list(range(1, 8)) and all(r[1] is None for r in rows)
-    assert edits(db, "segment", s) == [("survey_cores", "4", "7", "resurvey")]
+    assert edits(db, "segment", s) == [("verified_cores", "4", "7", "resurvey")]
     assert (
         one(
             db,
@@ -97,36 +97,36 @@ def test_survey_raise_adds_portless_cores(client, w, db):
 def test_survey_lower_blocked_by_held_or_history_allowed_when_free(client, w, db):
     s = w["s1"]  # 6 cores
     rid = approved(client, w, [w["c1"][6]])
-    r = post(client, f"segments/{s}", survey_cores=5, remarks="resurvey")
+    r = post(client, f"segments/{s}", verified_cores=5, remarks="resurvey")
     assert r.status_code == 409 and r.json()["detail"]["blocking_core_numbers"] == [6]
     assert one(db, "SELECT count(*) FROM cores WHERE segment_id = :s", s=s) == 6 and not edits(db, "segment", s)
     assert act(client, rid, "release", cores=[w["c1"][6]]).status_code == 200
     # released, but the reservation history keeps the core: still blocked
-    assert post(client, f"segments/{s}", survey_cores=5, remarks="resurvey").status_code == 409
+    assert post(client, f"segments/{s}", verified_cores=5, remarks="resurvey").status_code == 409
     # cores 4 and 5 are free and untouched: lowering to 5 is blocked only by 6, lowering is by highest numbers
     s2 = w["s2"]
-    assert post(client, f"segments/{s2}", survey_cores=2, remarks="resurvey").status_code == 200
+    assert post(client, f"segments/{s2}", verified_cores=2, remarks="resurvey").status_code == 200
     assert one(db, "SELECT count(*) FROM cores WHERE segment_id = :s", s=s2) == 4  # rows stay, nothing is deleted
-    assert edits(db, "segment", s2) == [("survey_cores", "4", "2", "resurvey")]
+    assert edits(db, "segment", s2) == [("verified_cores", "4", "2", "resurvey")]
     # an old core status edit (history) blocks too
     db.execute(text("INSERT INTO data_edits (entity, entity_id, field, new_value, remarks, user_id) "
                     "VALUES ('core', :c, 'status', 'Faulty', 'old', :u)"), {"c": w["c1"][3], "u": w["admin1"]})
-    blocked = post(client, f"segments/{s}", survey_cores=2, remarks="r")
+    blocked = post(client, f"segments/{s}", verified_cores=2, remarks="r")
     assert blocked.json()["detail"]["blocking_core_numbers"] == [3, 6]
 
 
 def test_survey_lower_blocked_by_count_only_reservation(client, w, db):
     from test_reservations import count_only
     count_only(db, w, 3, segment="s2")  # 4 surveyed, 3 reserved by count
-    assert post(client, f"segments/{w['s2']}", survey_cores=2, remarks="x").status_code == 409
-    assert post(client, f"segments/{w['s2']}", survey_cores=3, remarks="x").status_code == 200
+    assert post(client, f"segments/{w['s2']}", verified_cores=2, remarks="x").status_code == 409
+    assert post(client, f"segments/{w['s2']}", verified_cores=3, remarks="x").status_code == 200
 
 
 def test_not_surveyed_segment_bookable_after_count(client, w, db):
     s3 = w["s3"]
     assert book(client, w, [w["c3"]]).status_code == 409
-    assert post(client, f"segments/{s3}", survey_cores=3, remarks="onsite survey").status_code == 200
-    assert edits(db, "segment", s3) == [("survey_cores", None, "3", "onsite survey")]
+    assert post(client, f"segments/{s3}", verified_cores=3, remarks="onsite survey").status_code == 200
+    assert edits(db, "segment", s3) == [("verified_cores", None, "3", "onsite survey")]
     assert one(db, "SELECT count(*) FROM cores WHERE segment_id = :s", s=s3) == 3
     assert book(client, w, [w["c3"]]).status_code == 200
 
@@ -134,7 +134,7 @@ def test_not_surveyed_segment_bookable_after_count(client, w, db):
 def test_segment_sites_change_rules(client, w, db):
     s1, s2 = w["s1"], w["s2"]
     a, b, c, _d = (one(db, "SELECT id FROM sites WHERE name = :n", n=n) for n in "ABCD")
-    e = one(db, "INSERT INTO sites (name, kind) VALUES ('E','site') RETURNING id")
+    e = one(db, "INSERT INTO sites (name, type) VALUES ('E','site') RETURNING id")
     assert post(client, f"segments/{s1}", site_b_id=a, remarks="x").status_code == 422  # same site
     assert post(client, f"segments/{s1}", site_b_id=99999, remarks="x").status_code == 422  # unknown
     assert post(client, f"segments/{s1}", site_a_id=b, site_b_id=c, remarks="x").status_code == 409  # B-C is segment s2
@@ -146,7 +146,7 @@ def test_segment_sites_change_rules(client, w, db):
     assert post(client, f"segments/{s1}", site_a_id=e, site_b_id=a, remarks="swap").status_code == 200
     # an active hold blocks
     rid = approved(client, w, [w["c2"][1]])
-    f = one(db, "INSERT INTO sites (name, kind) VALUES ('F','site') RETURNING id")
+    f = one(db, "INSERT INTO sites (name, type) VALUES ('F','site') RETURNING id")
     assert post(client, f"segments/{s2}", site_a_id=f, remarks="x").status_code == 409
     assert act(client, rid, "release", cores=[w["c2"][1]]).status_code == 200
     assert post(client, f"segments/{s2}", site_a_id=f, remarks="x").status_code == 200
@@ -174,7 +174,7 @@ def test_site_edit(client, w, db):
     assert post(client, f"sites/{a}", region="Atlantis", remarks="x").status_code == 422
     assert post(client, f"sites/{a}", name=" ", remarks="x").status_code == 422
     assert post(client, f"sites/{a}", active=False, remarks="x").status_code == 409  # used by segment s1
-    e = one(db, "INSERT INTO sites (name, kind) VALUES ('E','site') RETURNING id")
+    e = one(db, "INSERT INTO sites (name, type) VALUES ('E','site') RETURNING id")
     assert post(client, f"sites/{e}", active=False, remarks="closed").status_code == 200
     assert edits(db, "site", e) == [("active", "true", "false", "closed")]
     assert [q["name"] for q in client.get("/api/admin/sites", params={"q": "alph"}, headers=H("admin1")).json()] == [
@@ -305,7 +305,7 @@ def test_dashboard_site_edit_marks_site_master_field_protected(client, db):
     done = client.post(f"{tsm.URL}/uploads/{uid}/apply", json={}, headers=tru.ADMIN)
     assert done.status_code == 200
     assert one(db, "SELECT ST_Y(geom) FROM sites WHERE id = :i", i=sid) == pytest.approx(3.5)
-    assert one(db, "SELECT details->>'region' FROM sites WHERE id = :i", i=sid) == "North"
+    assert one(db, "SELECT region FROM sites WHERE id = :i", i=sid) == "North"
 
 
 @pytest.mark.skip(reason="step C removes segment fields from the reservation upload")
@@ -313,19 +313,19 @@ def test_dashboard_segment_edit_marks_reservation_upload_field_protected(client,
     mkuser(db, "boss", "admin")
     mkuser(db, "plan", "planner")
     for n in ("AABB", "BBCC"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:n, 'site')"), {"n": n})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:n, 'site')"), {"n": n})
     tru.run(client, tru.row())
     sid = one(db, "SELECT id FROM segments")
     for body in (
         {"distance_km": "9", "remarks": "re-measured"},
-        {"survey_cores": 6, "remarks": "resurvey"},
+        {"verified_cores": 6, "remarks": "resurvey"},
         {"region": "South", "remarks": "moved"},
     ):
         assert client.post(f"/api/admin/segments/{sid}", json=body, headers=tru.ADMIN).status_code == 200
     j = tru.up(client, tru.workbook(tru.row(km=5, survey=4, region="Central"))).json()
     ch = tru.rows_of(client, j["upload_id"], "changed")[0]["data"]
     by = {c["field"]: c for c in ch["changes"]}
-    assert set(by) == {"distance_km", "survey_cores", "region"}
+    assert set(by) == {"distance_km", "verified_cores", "region"}
     for c in by.values():
         assert c["protected"] and c["note"] == "edited in dashboard, file differs"
 
@@ -333,9 +333,9 @@ def test_dashboard_segment_edit_marks_reservation_upload_field_protected(client,
 def test_lowered_cores_are_hidden_everywhere_and_raise_reuses_rows(client, w, db):
     s = w["s2"]  # 4 cores
     ids = dict(db.execute(text("SELECT number, id FROM cores WHERE segment_id = :s"), {"s": s}).all())
-    assert post(client, f"segments/{s}", survey_cores=2, remarks="resurvey").status_code == 200
+    assert post(client, f"segments/{s}", verified_cores=2, remarks="resurvey").status_code == 200
     d = client.get(f"/api/segments/{s}", headers=H("planner1")).json()
-    assert [c["number"] for c in d["cores"]] == [1, 2] and d["survey_cores"] == 2
+    assert [c["number"] for c in d["cores"]] == [1, 2] and d["verified_cores"] == 2
     assert d["free_cores"] == 2 and d["free_to_reserve"] == 2 and d["status_mix"] == {"Available": 2}
     assert next(x["id"] for x in client.get("/api/segments", headers=H("planner1")).json() if x["id"] == s) == s
     assert next(x for x in client.get("/api/segments", headers=H("planner1")).json() if x["id"] == s)["free_cores"] == 2
@@ -345,7 +345,7 @@ def test_lowered_cores_are_hidden_everywhere_and_raise_reuses_rows(client, w, db
     assert not client.get("/api/search", params={"q": "3"}, headers=H("planner1")).json() or all(
         r.get("core_id") != ids[3] for r in client.get("/api/search", params={"q": "3"}, headers=H("planner1")).json())
     # raising reuses the same rows; new rows only beyond the highest existing number
-    assert post(client, f"segments/{s}", survey_cores=5, remarks="resurvey").status_code == 200
+    assert post(client, f"segments/{s}", verified_cores=5, remarks="resurvey").status_code == 200
     now = dict(db.execute(text("SELECT number, id FROM cores WHERE segment_id = :s"), {"s": s}).all())
     assert sorted(now) == [1, 2, 3, 4, 5] and all(now[n] == ids[n] for n in ids)
     assert (
@@ -475,7 +475,7 @@ def test_fiber_cut_read_side_and_free_to_reserve(client, w):
     assert sp(w["s1"])["free_to_reserve"] == 6 and sp(w["s1"])["fiber_cut"] is False
     cut(client, w["s1"])
     d = sp(w["s1"])
-    assert d["fiber_cut"] is True and d["free_to_reserve"] == 0 and d["survey_cores"] == 6 and len(d["cores"]) == 6
+    assert d["fiber_cut"] is True and d["free_to_reserve"] == 0 and d["verified_cores"] == 6 and len(d["cores"]) == 6
     lst = {x["id"]: x for x in client.get("/api/segments", headers=H("planner1")).json()}
     assert (lst[w["s1"]]["fiber_cut"], lst[w["s1"]]["free_to_reserve"]) == (True, 0)
     assert (lst[w["s2"]]["fiber_cut"], lst[w["s2"]]["free_to_reserve"]) == (False, 4)  # a normal segment is unaffected
@@ -542,12 +542,12 @@ def test_core_ports_land_at_their_own_end_site(client, w, db):
 
 def test_raise_verified_count_after_lowering_ignores_hidden_core_history(client, w, db):
     s = w["s1"]  # 6 cores
-    assert post(client, f"segments/{s}", survey_cores=3, remarks="lower").status_code == 200
+    assert post(client, f"segments/{s}", verified_cores=3, remarks="lower").status_code == 200
     # core 6 is hidden now; its old edit must not block raising to 5
     core_6 = one(db, "SELECT id FROM cores WHERE segment_id = :s AND number = 6", s=s)
     db.execute(text("INSERT INTO data_edits (entity, entity_id, field, new_value, remarks, user_id) "
                     "VALUES ('core', :c, 'status', 'Faulty', 'old', :u)"), {"c": core_6, "u": w["admin1"]})
-    r = post(client, f"segments/{s}", survey_cores=5, remarks="raise")
+    r = post(client, f"segments/{s}", verified_cores=5, remarks="raise")
     assert r.status_code == 200
     detail = client.get(f"/api/segments/{s}", headers=H("planner1")).json()
     assert [c["number"] for c in detail["cores"]] == [1, 2, 3, 4, 5]

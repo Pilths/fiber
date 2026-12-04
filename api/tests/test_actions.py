@@ -3,9 +3,9 @@ import pytest
 from app.auth.deps import CurrentUser
 from app.reservations.actions import allowed_names
 
-OWN = CurrentUser(id=1, username="p1", display_name="p1", role="planner")
-OTHER = CurrentUser(id=2, username="p2", display_name="p2", role="planner")
-ADMIN = CurrentUser(id=3, username="a", display_name="a", role="admin")
+OWN = CurrentUser(id=1, username="p1", role="planner")
+OTHER = CurrentUser(id=2, username="p2", role="planner")
+ADMIN = CurrentUser(id=3, username="a", role="admin")
 
 
 def row(status, last_event="approved", is_stale=False, remaining=0):

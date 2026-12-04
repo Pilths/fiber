@@ -76,9 +76,8 @@ def seed_sites(db, names, kind="site"):
     for n in names:
         db.execute(
             text(
-                "INSERT INTO sites (name, kind, geom, details) "
-                "VALUES (:n, :k, ST_SetSRID(ST_MakePoint(101.6, 3.1), 4326), "
-                'CAST(\'{"region": "Central", "SITE_TYPE": "Tower"}\' AS jsonb))'
+                "INSERT INTO sites (name, type, geom, region) "
+                "VALUES (:n, :k, ST_SetSRID(ST_MakePoint(101.6, 3.1), 4326), 'Central')"
             ),
             {"n": n, "k": kind},
         )
@@ -121,7 +120,7 @@ def test_placeholders_are_blank_not_invalid_text(client, admin):
     assert p["AAAA"]["reason"] == "missing coordinates"
     assert "BBBB" not in p  # Site Location has no region, so a blank or odd region is not a problem
     ok = row_of(client, r.json()["upload_id"], "sites", "added", "CCCC")
-    assert "SITE_TYPE" not in ok["parsed"]["details"]
+    assert "details" not in ok["parsed"]
 
 
 def test_preview_groups_and_nothing_written_before_apply(client, admin, db):
@@ -203,19 +202,6 @@ def test_dc_list_sheet_is_ignored(client, admin, db):
     assert count(db) == 2  # the DC row created nothing
 
 
-def test_old_dc_list_dc_is_left_alone(client, admin, db):
-    seed_sites(db, ["AAAA", "KEEP"])
-    seed_sites(db, ["Old DC"], "data_center")
-    db.execute(text("UPDATE sites SET lrd_site_id = (SELECT id FROM sites WHERE name = 'AAAA') WHERE name = 'Old DC'"))
-    r = post_add_only(client, workbook([site("AAAA"), site("KEEP")]))
-    assert sheets(r)["sites"]["counts"]["missing"] == 0
-    r = post(client, workbook([site("AAAA"), site("KEEP")]))
-    assert sheets(r)["sites"]["counts"]["missing"] == 0  # not in the Sites sheet's own set
-    assert apply(client, r.json()["upload_id"]).status_code == 200
-    assert count(db, "SELECT active FROM sites WHERE name = 'Old DC'") is True
-    assert count(db, "SELECT lrd_site_id IS NOT NULL FROM sites WHERE name = 'Old DC'") is True
-
-
 def test_site_with_bad_coordinates_is_needs_review_and_not_applied(client, admin, db):
     r = post(client, workbook([site("GOOD"), site("BADD", 0, 0)]))
     assert apply(client, r.json()["upload_id"]).status_code == 200
@@ -242,10 +228,10 @@ def test_apply_updates_with_history_and_deactivates_missing(client, admin, db):
     assert count(db, "SELECT active FROM sites WHERE name = 'GONE'") is False  # never deleted
     assert count(db, "SELECT active FROM sites WHERE name = 'BACK'") is True
     # an upload never touches region
-    assert count(db, "SELECT details->>'region' FROM sites WHERE name = 'AAAA'") == "Central"
+    assert count(db, "SELECT region FROM sites WHERE name = 'AAAA'") == "Central"
     edits = db.execute(text("SELECT field, old_value, new_value, remarks FROM data_edits WHERE entity = 'site' "
                             "AND entity_id = (SELECT id FROM sites WHERE name = 'AAAA') ORDER BY field")).all()
-    assert [e[0] for e in edits] == ["details.SITE_TYPE", "location"]
+    assert [e[0] for e in edits] == ["location"]
     assert all(e[3] == f"site master upload master-oct.xlsx #{uid}" for e in edits)
     assert db.execute(text("SELECT user_id FROM data_edits WHERE field = 'location'")).scalar_one() == admin
     assert apply(client, uid).status_code == 409  # already applied
@@ -278,7 +264,7 @@ def test_dashboard_edited_field_is_protected(client, admin, db):
     loc = next(c for c in row["changes"] if c["field"] == "location")
     assert row["edited_in_dashboard"] and loc["protected"] and loc["note"] == "edited in dashboard, file differs"
     res = apply(client, uid).json()["sheets"]["sites"]
-    assert res["changed"] == 1 and res["protected_kept"] == 1  # SITE_TYPE changes; the location stays as edited
+    assert res["changed"] == 0 and res["protected_kept"] == 1  # the only difference is the location, kept as edited
     assert count(db, "SELECT ST_Y(geom) FROM sites WHERE name = 'AAAA'") == pytest.approx(3.1)  # dashboard value kept
 
 
@@ -356,7 +342,7 @@ def typed_workbook(*pairs):
 
 
 def kind_of(db, name):
-    return count(db, f"SELECT kind FROM sites WHERE name = '{name}'")
+    return count(db, f"SELECT type FROM sites WHERE name = '{name}'")
 
 
 def test_type_column_sets_kind_on_insert(client, admin, db):
@@ -364,7 +350,6 @@ def test_type_column_sets_kind_on_insert(client, admin, db):
     uid = r.json()["upload_id"]
     assert apply(client, uid).status_code == 200
     assert [kind_of(db, n) for n in ("AAAA", "BBBB", "CCCC", "DDDD")] == ["site", "data_center", "toc", "toc"]
-    assert count(db, "SELECT count(*) FROM sites WHERE details ? 'Type'") == 0  # Type never lands in details
 
 
 def test_bad_type_is_needs_review(client, admin, db):
@@ -429,12 +414,11 @@ def place_of(db, name):
     return tuple(db.execute(text("SELECT state, city FROM sites WHERE name = :n"), {"n": name}).one())
 
 
-def test_state_and_city_are_trimmed_kept_as_typed_and_never_land_in_details(client, admin, db):
+def test_state_and_city_are_trimmed_kept_as_typed_and_are_their_own_columns(client, admin, db):
     uid = post(client, place_workbook(("AAAA", " Perak ", "Ipoh"), ("BBBB", "KL", None))).json()["upload_id"]
     assert apply(client, uid).status_code == 200
     assert place_of(db, "AAAA") == ("Perak", "Ipoh")
     assert place_of(db, "BBBB") == ("KL", None)  # spelling kept, an empty cell is NULL
-    assert count(db, "SELECT count(*) FROM sites WHERE details ?| array['State', 'City', 'state', 'city']") == 0
 
 
 def test_file_without_state_and_city_columns_leaves_them_alone(client, admin, db):

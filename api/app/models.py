@@ -62,7 +62,6 @@ class User(Base):
     __table_args__ = (_in("role", ("planner", "admin"), "users_role_ck"),)
     id: Mapped[int] = _id()
     username: Mapped[str] = mapped_column(Text, unique=True)
-    display_name: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(Text)
     must_change_password: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
@@ -73,17 +72,15 @@ class User(Base):
 class Site(Base):
     __tablename__ = "sites"
     __table_args__ = (
-        _in("kind", ("site", "data_center", "toc"), "sites_kind_ck"),
+        _in("type", ("site", "data_center", "toc"), "sites_type_ck"),
         Index("sites_geom_gix", "geom", postgresql_using="gist"),
         Index("sites_name_trgm_ix", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"}),
-        Index("sites_lrd_site_id_ix", "lrd_site_id"),
     )
     id: Mapped[int] = _id()
     name: Mapped[str] = mapped_column(Text, unique=True)
-    kind: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
     geom: Mapped[Any] = mapped_column(Geometry("Point"), nullable=True)
-    details: Mapped[Any] = mapped_column(JSONB, nullable=True)
-    lrd_site_id: Mapped[int | None] = _fk("sites", True)
+    region: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     state: Mapped[str | None] = mapped_column(Text)
     city: Mapped[str | None] = mapped_column(Text)
@@ -109,7 +106,7 @@ class Segment(Base):
     route: Mapped[str | None] = mapped_column(Text)
     section: Mapped[str | None] = mapped_column(Text)
     distance_km: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
-    survey_cores: Mapped[int | None] = mapped_column(Integer)
+    verified_cores: Mapped[int | None] = mapped_column(Integer)
     cable_size: Mapped[int] = mapped_column(Integer, server_default=text("144"))
     fiber_cut: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))  # whole cable out; set by an admin
     created_at: Mapped[datetime] = _created()
@@ -200,7 +197,7 @@ class Reservation(Base):
     remark: Mapped[str | None] = mapped_column(Text)
     srf_id: Mapped[str | None] = mapped_column(Text)
     opportunity_id: Mapped[str | None] = mapped_column(Text)
-    port_info_raw: Mapped[str | None] = mapped_column(Text)
+    port_info_excel: Mapped[str | None] = mapped_column(Text)
     unassigned_cores: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # set at INSERT only
     unassigned_segment_id: Mapped[int | None] = _fk("segments", True)
 
@@ -280,13 +277,13 @@ class Upload(Base):
     __tablename__ = "uploads"
     __table_args__ = (
         Index("uploads_user_id_ix", "user_id"),
-        _in("kind", ("excel", "kmz", "site_master", "segment_list", "data_file"), "uploads_kind_ck"),
+        _in("type", ("excel", "kmz", "site_master", "segment_list", "data_file"), "uploads_type_ck"),
         _in("status", ("staged", "confirmed", "discarded"), "uploads_status_ck"),
     )
     id: Mapped[int] = _id()
     user_id: Mapped[int] = _fk("users")
     filename: Mapped[str] = mapped_column(Text)
-    kind: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, server_default="staged")
     summary: Mapped[Any] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = _created()
@@ -324,14 +321,14 @@ class KmzElement(Base):
 
     __tablename__ = "kmz_elements"
     __table_args__ = (
-        _in("kind", ("point", "line", "area"), "kmz_elements_kind_ck"),
+        _in("type", ("point", "line", "area"), "kmz_elements_type_ck"),
         Index("kmz_elements_group_id_ix", "group_id"),
         Index("kmz_elements_geom_ix", "geom", postgresql_using="gist"),
     )
     id: Mapped[int] = _id()
     group_id: Mapped[int] = _fk("kmz_groups")
     name: Mapped[str] = mapped_column(Text, server_default="")
-    kind: Mapped[str] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text)
     geom: Mapped[Any] = mapped_column(Geometry("Geometry"))
 
 
@@ -356,7 +353,7 @@ class UploadRow(Base):
     row_number: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[str | None] = mapped_column(Text)
     reason: Mapped[str | None] = mapped_column(Text)
-    raw: Mapped[Any] = mapped_column(JSONB, nullable=True)
+    excel_cells: Mapped[Any] = mapped_column(JSONB, nullable=True)
 
 
 class Measurement(Base):
@@ -370,11 +367,10 @@ class Measurement(Base):
     id: Mapped[int] = _id()
     segment_id: Mapped[int] = _fk("segments")
     loss_db: Mapped[Decimal] = mapped_column(Numeric(8, 3))
-    tested_on: Mapped[date | None] = mapped_column(Date)
+    tested_date: Mapped[date | None] = mapped_column(Date)
     upload_id: Mapped[int | None] = _fk("uploads", True)
     created_at: Mapped[datetime] = _created()
     test_method: Mapped[str | None] = mapped_column(Text)
-    field_team: Mapped[str | None] = mapped_column(Text)
     core_id: Mapped[int | None] = _fk("cores", True)
     created_by: Mapped[int | None] = _fk("users", True)
 

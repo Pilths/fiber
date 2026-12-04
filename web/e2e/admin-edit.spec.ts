@@ -26,8 +26,8 @@ test("core drawer: opens from a taken core with history, no Keep while not stale
   await expect(d.getByTestId("core-status")).toContainText("Reserved");
   await expect(d).toContainText("Meranti Telecom Sdn Bhd");
   const hist = d.getByRole("list", { name: "Core history, newest first" });
-  await expect(hist).toContainText("Requested by DEV planner1");
-  await expect(hist).toContainText("Approved by DEV admin1");
+  await expect(hist).toContainText("Requested by planner1");
+  await expect(hist).toContainText("Approved by admin1");
   await expect(hist.getByRole("listitem").last()).toContainText("Requested by");
   await expect(d.getByRole("button", { name: "Request release of core 1" })).toBeVisible();
   await expect(d.getByRole("button", { name: /^Mark / })).toHaveCount(0); // planners cannot edit status
@@ -44,7 +44,7 @@ test("planner sees no Keep on others' cores and no edit buttons", async ({ page 
   await openCore(page, 1);
   const d = drawer(page);
   await expect(d).toContainText("Meranti Telecom Sdn Bhd");
-  await expect(d.getByText(/^DEV planner1, reservation #\d+$/)).toBeVisible(); // Reserved by: from GET /api/cores/{id}
+  await expect(d.getByText(/^planner1, reservation #\d+$/)).toBeVisible(); // Reserved by: from GET /api/cores/{id}
   await expect(d).toContainText("No events on this core that you can see"); // another planner's reservation
   await expect(d.getByRole("button", { name: "Keep" })).toHaveCount(0);
   await expect(d.getByRole("button", { name: /Request release/ })).toHaveCount(0);
@@ -206,8 +206,8 @@ test("reservation History disclosure lists events in order", async ({ page }) =>
   await card.click();
   const drawer = page.getByRole("dialog");
   const items = drawer.getByRole("listitem"); // History is a section of the drawer
-  await expect(items.first()).toContainText("Requested by DEV planner1");
-  await expect(items.nth(1)).toContainText("Approved by DEV admin1");
+  await expect(items.first()).toContainText("Requested by planner1");
+  await expect(items.nth(1)).toContainText("Approved by admin1");
 });
 
 test("admin picks an FDF port in the ports dialog, then puts the old ports back", async ({ page }) => {

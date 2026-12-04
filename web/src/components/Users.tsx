@@ -50,7 +50,6 @@ function AddUser({ onCreated, onCancel }: { onCreated: () => void; onCancel: () 
     try {
       const body = {
         username: text("username"),
-        display_name: text("display_name") || null,
         role: text("role") as "planner" | "admin",
         password: String(form.get("password") ?? ""),
         remarks: text("remarks"),
@@ -65,14 +64,10 @@ function AddUser({ onCreated, onCancel }: { onCreated: () => void; onCancel: () 
   return (
     <form onSubmit={submit} aria-label="Add user" className="mb-4 rounded-md border bg-subtle p-4">
       {error && <p role="alert" className={`mb-3 ${ERROR_BOX}`}>{error}</p>}
-      <div className="grid grid-cols-[1fr_1fr_1fr_160px_1.4fr] gap-3">
+      <div className="grid grid-cols-[1fr_1fr_160px_1.4fr] gap-3">
         <label>
           <span className={lbl}>Username</span>
           <input name="username" className="field" required autoFocus autoComplete="off" spellCheck={false} />
-        </label>
-        <label>
-          <span className={lbl}>Display name</span>
-          <input name="display_name" className="field" autoComplete="off" />
         </label>
         <label>
           <span className={lbl}>Password</span>
@@ -155,7 +150,6 @@ function UserRow(props: UserRowProps) {
         {user.username}
         {user.id === me.id && <span className="ml-2 text-xs font-medium text-muted-foreground">(you)</span>}
       </th>
-      <td>{user.display_name}</td>
       <td>{ROLE[user.role] ?? user.role}</td>
       <td className="text-center">
         {user.active ? <span className="pill h-green">Active</span> : <span className="pill h-ns">Deactivated</span>}
@@ -239,7 +233,7 @@ export function Users({ me }: { me: Me }) {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Username</th><th>Display name</th><th>Role</th><th className="text-center">Status</th><th>Created</th>
+              <th>Username</th><th>Role</th><th className="text-center">Status</th><th>Created</th>
               <th><span className="sr-only">Actions</span></th>
             </tr>
           </thead>

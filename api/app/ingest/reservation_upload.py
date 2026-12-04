@@ -34,7 +34,7 @@ from app.inventory import service as inventory
 from app.reservations.service import lock_segments
 
 REMARKS = "reservation upload"
-SEGMENT_FIELDS = ("region", "distance_km", "survey_cores")
+SEGMENT_FIELDS = ("region", "distance_km", "verified_cores")
 GROUPS = (
     "new", "changed", "unchanged", "missing", "reservations", "conflicts", "already_imported", "ignored",
     "needs_review", "rejected",
@@ -67,10 +67,10 @@ SELECT_IMPORT_CLOSED = """
 """
 LOCK_IMPORT_SWITCH = "SELECT pg_advisory_xact_lock(7001)"
 SELECT_SEGMENT_FOR_COMPARE = """
-    SELECT region, distance_km, survey_cores,
+    SELECT region, distance_km, verified_cores,
            (SELECT count(*) FROM cores c
             WHERE c.segment_id = :segment_id
-              AND (segments.survey_cores IS NULL OR c.number <= segments.survey_cores)) AS n_cores
+              AND (segments.verified_cores IS NULL OR c.number <= segments.verified_cores)) AS n_cores
     FROM segments
     WHERE id = :segment_id
 """
@@ -78,7 +78,7 @@ SELECT_SAME_MEASUREMENT = """
     SELECT 1 FROM measurements
     WHERE segment_id = :segment_id
       AND loss_db = :loss_db
-      AND tested_on IS NOT DISTINCT FROM CAST(:tested_on AS date)
+      AND tested_date IS NOT DISTINCT FROM CAST(:tested_date AS date)
 """
 SELECT_SAME_RESERVATIONS = """
     SELECT r.id,
@@ -107,8 +107,8 @@ SELECT_STAGED_SEGMENT_KEYS = """
     WHERE upload_id = :upload_id AND entity = 'segment' AND row_group <> 'missing'
 """
 INSERT_MEASUREMENT = """
-    INSERT INTO measurements (segment_id, loss_db, tested_on, upload_id)
-    VALUES (:segment_id, :loss_db, :tested_on, :upload_id)
+    INSERT INTO measurements (segment_id, loss_db, tested_date, upload_id)
+    VALUES (:segment_id, :loss_db, :tested_date, :upload_id)
 """
 
 
@@ -225,11 +225,11 @@ def _add_row_to_segment_item(row: Row, item: SegmentItem) -> None:
         return
     measurement = {
         "loss_db": row.parsed["loss_db"],
-        "tested_on": row.parsed.get("tested_on"),
+        "tested_date": row.parsed.get("tested_date"),
         "row_number": row.row_number,
     }
     already_listed = any(
-        _num_same(other["loss_db"], measurement["loss_db"]) and other["tested_on"] == measurement["tested_on"]
+        _num_same(other["loss_db"], measurement["loss_db"]) and other["tested_date"] == measurement["tested_date"]
         for other in item.measurements
     )
     if not already_listed:
@@ -244,8 +244,8 @@ def _compare_with_database(
     wins: set[tuple[str, str]],
 ) -> None:
     old = db.execute(text(SELECT_SEGMENT_FOR_COMPARE), {"segment_id": segment_id}).mappings().one()
-    item.db_verified_cores = old["survey_cores"]
-    item.verified_cores = old["survey_cores"]
+    item.db_verified_cores = old["verified_cores"]
+    item.verified_cores = old["verified_cores"]
     item.db_free = inventory.list_segments(db, None, None, None, segment_id)[0]["free_to_reserve"]
     for field_name in SEGMENT_FIELDS:
         new = item.values.get(field_name)
@@ -261,17 +261,17 @@ def _compare_with_database(
         change: dict[str, Any] = {"field": field_name, "old": old_value, "new": new, "protected": is_protected}
         if is_protected:
             change["note"] = "edited in dashboard, file differs"
-        if field_name == "survey_cores" and new < old["n_cores"]:
+        if field_name == "verified_cores" and new < old["n_cores"]:
             change["blocked"] = f"cannot lower below the {old['n_cores']} cores that already exist"
         change["applied"] = "blocked" not in change and (not is_protected or (item.key, field_name) in wins)
-        if change["applied"] and field_name == "survey_cores":
+        if change["applied"] and field_name == "verified_cores":
             item.verified_cores = new
         item.changes.append(change)
     for measurement in list(item.measurements):
         params = {
             "segment_id": segment_id,
             "loss_db": measurement["loss_db"],
-            "tested_on": measurement["tested_on"],
+            "tested_date": measurement["tested_date"],
         }
         if db.execute(text(SELECT_SAME_MEASUREMENT), params).first():
             item.measurements.remove(measurement)
@@ -298,7 +298,7 @@ def _segment_items(
         if found is None:
             item.segment_id = None
             item.group = "new"
-            item.verified_cores = item.values.get("survey_cores")
+            item.verified_cores = item.values.get("verified_cores")
             continue
         item.segment_id = found[0]
         _compare_with_database(db, item, found[0], protected, wins)
@@ -483,7 +483,7 @@ def _segment_payload(item: SegmentItem) -> dict[str, Any]:
         "fields": item.values,
         "changes": item.changes,
         "measurements": item.measurements,
-        "survey_cores_after": item.verified_cores,
+        "verified_cores_after": item.verified_cores,
         "edited_in_dashboard": any(change["protected"] for change in item.changes),
         "warnings": item.warnings,
     })
@@ -571,7 +571,7 @@ def stage(db: Session, admin_id: int, filename: str, results: list[RowResult], i
 
 def _unjson(parsed: dict[str, Any]) -> dict[str, Any]:
     parsed = dict(parsed)
-    for key in ("planned_date", "tested_on"):
+    for key in ("planned_date", "tested_date"):
         if parsed.get(key):
             parsed[key] = date.fromisoformat(parsed[key])
     return parsed
@@ -633,14 +633,14 @@ def _apply_segment_changes(
         )
         if not written:
             continue
-        if change["field"] == "survey_cores":
+        if change["field"] == "verified_cores":
             counts["cores"] += add_cores(db, segment_id, change["new"])
         counts["segment_updates"] += 1
     for measurement in item.measurements:
         params = {
             "segment_id": segment_id,
             "loss_db": measurement["loss_db"],
-            "tested_on": measurement["tested_on"],
+            "tested_date": measurement["tested_date"],
             "upload_id": upload_id,
         }
         db.execute(text(INSERT_MEASUREMENT), params)

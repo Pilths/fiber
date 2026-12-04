@@ -22,7 +22,7 @@ SELECT coalesce(sum(remaining), 0) FROM reservation_unassigned_v WHERE segment_i
 
 def free_to_reserve(row: dict[str, Any]) -> int:
     """Available cores minus cores reserved by count only; 0 when the segment is cut or not verified."""
-    if row["fiber_cut"] or row["survey_cores"] is None:
+    if row["fiber_cut"] or row["verified_cores"] is None:
         return 0
     free = row["status_mix"].get("Available", 0)
     return max(free - row["unassigned_reserved"], 0)
@@ -31,7 +31,7 @@ def free_to_reserve(row: dict[str, Any]) -> int:
 def health(row: dict[str, Any]) -> Health:
     if row["fiber_cut"]:
         return "cut"
-    if row["survey_cores"] is None:
+    if row["verified_cores"] is None:
         return "not_verified"
     if free_to_reserve(row) == 0:
         return "full"
@@ -44,7 +44,7 @@ def check_booking(segment: dict[str, Any], requested: int, **extra: Any) -> None
     message = None
     if segment["fiber_cut"]:
         message = f"Fiber cut on {label}."
-    elif segment["survey_cores"] is None:
+    elif segment["verified_cores"] is None:
         message = f"{label} has no verified core count yet; it cannot be booked."
     elif requested > segment["free_to_reserve"]:
         message = (f"{label}: {requested} requested but only {segment['free_to_reserve']} free to reserve "

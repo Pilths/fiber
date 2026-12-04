@@ -18,7 +18,7 @@ def admin(client, db):
     admin_id = mkuser(db, "boss", "admin")
     assert login(client, "boss").status_code == 200
     for name in ("AABB", "BBCC"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:name, 'site')"), {"name": name})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:name, 'site')"), {"name": name})
     return admin_id
 
 

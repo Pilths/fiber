@@ -16,10 +16,10 @@ from app.load_data import SEGMENTS, SITES
 
 KIND_TO_TYPE = {"site": "Trunk", "data_center": "DC", "toc": "TOC"}
 SELECT_SITES = """
-    SELECT name, ST_Y(geom) AS lat, ST_X(geom) AS lon, kind, state, city FROM sites WHERE active ORDER BY name
+    SELECT name, ST_Y(geom) AS lat, ST_X(geom) AS lon, type AS kind, state, city FROM sites WHERE active ORDER BY name
 """
 SELECT_SEGMENTS = """
-    SELECT a.name AS site_a, b.name AS site_b, s.distance_km, s.route, s.section, s.survey_cores, s.cable_size
+    SELECT a.name AS site_a, b.name AS site_b, s.distance_km, s.route, s.section, s.verified_cores, s.cable_size
     FROM segments s JOIN sites a ON a.id = s.site_a_id JOIN sites b ON b.id = s.site_b_id
     ORDER BY a.name, b.name
 """
@@ -63,7 +63,7 @@ def _segments_sheet(ws: Worksheet, db: Session) -> None:
     for row in db.execute(text(SELECT_SEGMENTS)).mappings():
         distance = float(row["distance_km"]) if row["distance_km"] is not None else None
         ws.append([f"{row['site_a']}-{row['site_b']}", distance, row["route"], row["section"],
-                   row["survey_cores"], row["cable_size"]])
+                   row["verified_cores"], row["cable_size"]])
     last = max(ws.max_row, 2)
     _validation(ws, "decimal", "0", f"B2:B{last}", "Distance is a number, 0 or more")
     ws.data_validations.dataValidation[-1].operator = "greaterThanOrEqual"

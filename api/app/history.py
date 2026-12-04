@@ -26,7 +26,7 @@ SELECT_CORE_LINKS = """
     ORDER BY c.segment_id, c.number
 """
 SELECT_EVENTS = """
-    SELECT e.id, e.reservation_id, e.type, e.user_id, u.display_name AS "user", e.created_at AS at, e.remarks,
+    SELECT e.id, e.reservation_id, e.type, e.user_id, u.username AS "user", e.created_at AS at, e.remarks,
            cu.name AS customer, e.planned_date, r.unassigned_cores
     FROM reservation_events e
     JOIN users u ON u.id = e.user_id
@@ -46,7 +46,7 @@ SELECT_RESERVATION_OWNER = "SELECT planner_id FROM reservations WHERE id = :rese
 SELECT_CORE_EXISTS = "SELECT 1 FROM cores WHERE id = :core_id"
 SELECT_RESERVATIONS_OF_CORE = "SELECT reservation_id FROM reservation_cores WHERE core_id = :core_id"
 SELECT_CORE_DATA_EDITS = """
-    SELECT d.id, d.created_at AS at, d.field, d.old_value, d.new_value, d.remarks, u.display_name AS "user"
+    SELECT d.id, d.created_at AS at, d.field, d.old_value, d.new_value, d.remarks, u.username AS "user"
     FROM data_edits d
     JOIN users u ON u.id = d.user_id
     WHERE d.entity = 'core' AND d.entity_id = :core_id

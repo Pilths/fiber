@@ -42,11 +42,11 @@ NETWORK_PLACE = {
 KL, CJ, IPH, PEN = "DEV Kuala Lumpur DC", "DEV Cyberjaya DC", "DEV Ipoh Exchange", "DEV Penang Tower"
 BW, TP, TI, TM, KG, SB, ML, KJ = (s[0] for s in SITES)
 INSERT_SITE_SQL = (
-    "INSERT INTO sites (name, kind, geom) VALUES (:n, :k, ST_SetSRID(ST_MakePoint(:x, :y), 4326)) RETURNING id"
+    "INSERT INTO sites (name, type, geom) VALUES (:n, :k, ST_SetSRID(ST_MakePoint(:x, :y), 4326)) RETURNING id"
 )
 FIND_SEGMENT_SQL = "SELECT id FROM segments WHERE site_a_id IN (:a, :b) AND site_b_id IN (:a, :b)"
 INSERT_SEGMENT_SQL = """
-INSERT INTO segments (site_a_id, site_b_id, region, distance_km, survey_cores, cable_size)
+INSERT INTO segments (site_a_id, site_b_id, region, distance_km, verified_cores, cable_size)
 VALUES (:a, :b, :g, :d, :n, :c) RETURNING id
 """
 INSERT_CORE_WITH_PORTS_SQL = "INSERT INTO cores (segment_id, number, port_a_id, port_b_id) VALUES (:s, :n, :pa, :pb)"
@@ -64,7 +64,7 @@ DEV_TRUNK_ROUTES_SQL = """
 UPDATE segments s SET route = CASE WHEN s.region = 'South' THEN 'R3' ELSE 'R1' END
 FROM sites a, sites b
 WHERE a.id = s.site_a_id AND b.id = s.site_b_id AND a.name LIKE 'DEV %' AND b.name LIKE 'DEV %'
-  AND a.kind <> 'data_center' AND b.kind <> 'data_center' AND s.route IS NULL
+  AND a.type <> 'data_center' AND b.type <> 'data_center' AND s.route IS NULL
 """
 # One DEV segment with gaps in its ports, as real build sheets have:
 # cores 5-8 lack the site A port, 9-12 lack the site B port, 13-16 have no ports at all.
@@ -134,12 +134,12 @@ WHERE name LIKE 'DEV %' AND name LIKE '%' || :old || ' DC %'
 
 
 INSERT_NEAR_DC_SQL = """
-INSERT INTO sites (name, kind, geom) VALUES (:name, 'data_center', ST_SetSRID(ST_MakePoint(:lon, :lat), 4326))
+INSERT INTO sites (name, type, geom) VALUES (:name, 'data_center', ST_SetSRID(ST_MakePoint(:lon, :lat), 4326))
 RETURNING id
 """
 FIND_SEGMENT_SQL = "SELECT id FROM segments WHERE site_a_id IN (:a, :b) AND site_b_id IN (:a, :b)"
 INSERT_NEAR_DC_SEGMENT_SQL = """
-INSERT INTO segments (site_a_id, site_b_id, region, distance_km, survey_cores, cable_size)
+INSERT INTO segments (site_a_id, site_b_id, region, distance_km, verified_cores, cable_size)
 VALUES (:a, :b, 'Central', :km, :cores, 48) RETURNING id
 """
 INSERT_PORT_SQL = "INSERT INTO ports (port_id, site_id) VALUES (:label, :site_id) RETURNING id"

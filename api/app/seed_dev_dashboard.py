@@ -13,12 +13,12 @@ from app.db import engine
 from app.seed_dev_env import require_development
 from app.loss.service import calculated_loss_db
 
-TAG = "DEV-DASH"
+TAG = "OTDR (dev dashboard)"
 CUSTOMERS = ["Awan Biru Cloud Sdn Bhd", "Langit Data Sdn Bhd", "Gemilang Cloud Sdn Bhd", "Merbau Telecom Sdn Bhd",
              "Tembusu Fibre Sdn Bhd", "Kenari Media Sdn Bhd", "Delima Bank Berhad"]
 LOSS_FACTORS = [0.95, 1.0, 1.04, 1.08]
 
-SELECT_SEGMENTS = "SELECT id, survey_cores, distance_km FROM segments WHERE survey_cores > 0 ORDER BY id"
+SELECT_SEGMENTS = "SELECT id, verified_cores, distance_km FROM segments WHERE verified_cores > 0 ORDER BY id"
 SELECT_FREE_CORES = """
 SELECT c.id FROM cores c
 WHERE c.segment_id = :segment_id AND c.number <= :verified
@@ -39,8 +39,8 @@ INSERT_HOLD = "INSERT INTO core_holds (core_id, reservation_id) VALUES (:c, :r)"
 HAS_READING = "SELECT 1 FROM measurements WHERE segment_id = :segment_id LIMIT 1"
 SELECT_CORES = "SELECT id FROM cores WHERE segment_id = :segment_id ORDER BY number LIMIT 2"
 INSERT_MEASUREMENT = """
-INSERT INTO measurements (segment_id, core_id, loss_db, tested_on, test_method, field_team)
-VALUES (:segment_id, :core_id, :loss_db, current_date - :days_ago, 'OTDR', :tag)
+INSERT INTO measurements (segment_id, core_id, loss_db, tested_date, test_method)
+VALUES (:segment_id, :core_id, :loss_db, current_date - :days_ago, :tag)
 """
 
 
@@ -62,7 +62,7 @@ def main() -> None:
         segments = list(db.execute(text(SELECT_SEGMENTS)).mappings())
         reserved = requested = count_only = readings = 0
         for index, segment in enumerate(segments):
-            segment_id, verified = segment["id"], segment["survey_cores"]
+            segment_id, verified = segment["id"], segment["verified_cores"]
             plan = [("approved", customer[index % 7], (index * 5) % 9),
                     ("requested", customer[(index + 3) % 7], (index * 3) % 4)]
             for status, customer_id, wanted in plan:

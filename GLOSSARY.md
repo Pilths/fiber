@@ -9,7 +9,7 @@ Domain terms used in code, docs and reviews. Domain rules live in `CLAUDE.md`; t
   active count-only reservations on the segment. 0 when the segment is cut or not verified.
 - **Health**: the display state of free to reserve, one of `free`, `full` (0 free), `cut`, `not_verified`. Decided
   by the API; the web only maps it to a word and a style.
-- **Verified cores**: `segments.survey_cores`, set by core verification. A segment shows one core cell per verified
+- **Verified cores**: `segments.verified_cores`, set by core verification. A segment shows one core cell per verified
   core. Lowering the count hides the core rows above it; rows are never deleted.
 - **Span, segment, route (naming map)**: the code and UI keep their names. Code and UI "segment" is one cable from
   site A to site B, which the owner calls a span. Code and UI "route" is several of them end to end, which the owner

@@ -6,7 +6,7 @@ Reset:  python -m app.seed_dev_demo --reset (also removes e2e test leftovers and
 
 Needs app.seed_dev and app.seed_dev_network first (users, DEV customers, DEV segments with verified cores).
 Adding twice does nothing. Removing deletes only what this script made: the DEMO- reservations with their events and
-core links, the OTDR readings tagged field_team 'DEMO', and the demo ports (labels FDF91-... and FDF92-...).
+core links, the OTDR readings tagged test_method 'OTDR (demo)', and the demo ports (labels FDF91-... and FDF92-...).
 Those tables are append-only, so the removal switches their append-only triggers off inside one transaction and
 back on before it commits; a failure rolls the whole thing back.
 """
@@ -22,7 +22,7 @@ from app.seed_dev_env import require_development
 from app.loss.service import calculated_loss_db
 
 PREFIX = "DEMO-"
-FIELD_TEAM = "DEMO"
+READING_METHOD = "OTDR (demo)"
 APPEND_ONLY_TABLES = ("reservations", "reservation_events", "reservation_cores", "release_cores", "service_cores",
                       "assign_cores", "measurements")
 
@@ -57,10 +57,10 @@ DEMOS = [
          "Cores are held for another request."),
 ]
 
-SEGMENTS = "SELECT id, site_a_id, site_b_id, distance_km FROM segments WHERE survey_cores > 0 ORDER BY id"
+SEGMENTS = "SELECT id, site_a_id, site_b_id, distance_km FROM segments WHERE verified_cores > 0 ORDER BY id"
 FREE_CORES = """
 SELECT c.id, c.number, c.port_a_id FROM cores c JOIN segments s ON s.id = c.segment_id
-WHERE c.segment_id = :segment AND c.number <= s.survey_cores AND NOT c.in_use
+WHERE c.segment_id = :segment AND c.number <= s.verified_cores AND NOT c.in_use
   AND NOT EXISTS (SELECT 1 FROM core_holds h WHERE h.core_id = c.id)
 ORDER BY c.number
 """
@@ -82,8 +82,8 @@ ON CONFLICT (site_id, port_id) DO UPDATE SET port_id = EXCLUDED.port_id RETURNIN
 """
 SET_PORTS = "UPDATE cores SET port_a_id = :port_a, port_b_id = :port_b WHERE id = :core"
 READING = """
-INSERT INTO measurements (segment_id, core_id, loss_db, tested_on, test_method, field_team)
-VALUES (:segment, :core, :loss, current_date - :days, 'OTDR', :team)
+INSERT INTO measurements (segment_id, core_id, loss_db, tested_date, test_method)
+VALUES (:segment, :core, :loss, current_date - :days, :method)
 """
 
 # old seed customer names, renamed in place by --reset so existing dev databases match the seed scripts
@@ -188,7 +188,7 @@ def add_reading(db: Session, segment, core, position: int) -> None:
         return
     loss = round(float(calculated) * (0.96 + 0.04 * (position % 3)), 2)
     db.execute(text(READING), {"segment": segment["id"], "core": core.id, "loss": loss,
-                               "days": 9 + 3 * position, "team": FIELD_TEAM})
+                               "days": 9 + 3 * position, "method": READING_METHOD})
 
 
 def add_demo(db: Session, demo: Demo, index: int, users: dict[str, int], customer_id: int,
@@ -311,7 +311,7 @@ def remove_reservations(db: Session, ids: list[int]) -> None:
         db.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER {table}_append_only"))
     for statement in DELETE_STEPS:
         db.execute(text(statement), {"ids": ids})
-    db.execute(text("DELETE FROM measurements WHERE field_team = :team"), {"team": FIELD_TEAM})
+    db.execute(text("DELETE FROM measurements WHERE test_method = :method"), {"method": READING_METHOD})
     for table in APPEND_ONLY_TABLES:
         db.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER {table}_append_only"))
     db.execute(text(CLEAR_IN_USE), {"cores": in_service})

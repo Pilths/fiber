@@ -27,14 +27,15 @@ def g(db):
     Route 'A - D' labels A-B, B-D. B-C exists too (more paths)."""
     w = {}
     for u, role in [("planner1", "planner"), ("admin1", "admin")]:
-        w[u] = one(db, "INSERT INTO users (username, display_name, role) VALUES (:u,:u,:r) RETURNING id", u=u, r=role)
-    s = {n: one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCDEF"}
+        w[u] = one(db, "INSERT INTO users (username, role) VALUES (:u,:r) RETURNING id", u=u, r=role)
+    s = {n: one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCDEF"}
     w["site"] = s
 
     def segment(a, b, km, survey):
         sid = one(
             db,
-            "INSERT INTO segments (site_a_id, site_b_id, distance_km, survey_cores) VALUES (:a,:b,:k,:n) RETURNING id",
+            "INSERT INTO segments (site_a_id, site_b_id, distance_km, verified_cores) "
+            "VALUES (:a,:b,:k,:n) RETURNING id",
             a=s[a],
             b=s[b],
             k=km,
@@ -211,15 +212,15 @@ def test_fiber_cut_segment_is_not_routed(client, g, db):
 
 def graph(db, edges):
     """Make sites for the letters in edges [(a, b, km)] with segments (2 cores each); returns {letter: site id}."""
-    one(db, "INSERT INTO users (username, display_name, role) VALUES ('planner1','planner1','planner') RETURNING id")
+    one(db, "INSERT INTO users (username, role) VALUES ('planner1','planner') RETURNING id")
     s = {
-        n: one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n)
+        n: one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n)
         for n in sorted({x for a, b, _ in edges for x in (a, b)})
     }
     for a, b, km in edges:
         sid = one(
             db,
-            "INSERT INTO segments (site_a_id, site_b_id, distance_km, survey_cores) VALUES (:a,:b,:k,2) RETURNING id",
+            "INSERT INTO segments (site_a_id, site_b_id, distance_km, verified_cores) VALUES (:a,:b,:k,2) RETURNING id",
             a=s[a],
             b=s[b],
             k=km,

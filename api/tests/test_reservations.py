@@ -19,12 +19,12 @@ def build(db):
     """planner1/2, admin1/2, segment s1 (6 surveyed cores), s2 (4), s3 (never surveyed, 1 stray core), customers."""
     w = {}
     for u, role in [("planner1", "planner"), ("planner2", "planner"), ("admin1", "admin"), ("admin2", "admin")]:
-        w[u] = one(db, "INSERT INTO users (username, display_name, role) VALUES (:u,:u,:r) RETURNING id", u=u, r=role)
-    a, b, c, d = (one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCD")
+        w[u] = one(db, "INSERT INTO users (username, role) VALUES (:u,:r) RETURNING id", u=u, r=role)
+    a, b, c, d = (one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCD")
     w["s1"], w["s2"], w["s3"] = (
         one(
             db,
-            "INSERT INTO segments (site_a_id, site_b_id, survey_cores) VALUES (:a,:b,:n) RETURNING id",
+            "INSERT INTO segments (site_a_id, site_b_id, verified_cores) VALUES (:a,:b,:n) RETURNING id",
             a=x,
             b=y,
             n=n,
@@ -286,7 +286,7 @@ def viewer(w, user):
     from app.auth.deps import CurrentUser
 
     role = "admin" if user.startswith("admin") else "planner"
-    return CurrentUser(id=w[user], username=user, display_name=user, role=role)
+    return CurrentUser(id=w[user], username=user, role=role)
 
 
 def review_items(db, w, user="planner1"):
@@ -390,7 +390,7 @@ def test_not_surveyed_segment_refuses_booking(client, w):
     r = book(client, w, [w["c3"]])
     assert r.status_code == 409 and "no verified core count" in r.json()["detail"]["message"]
     s = segment(client, w["s3"])
-    assert (s["survey_cores"], s["not_surveyed"], s["free_to_reserve"]) == (None, None, 0)
+    assert (s["verified_cores"], s["not_surveyed"], s["free_to_reserve"]) == (None, None, 0)
 
 
 def test_count_only_limits_booking(client, w, db):
@@ -513,7 +513,7 @@ def test_core_holder_endpoint_and_segment_stale(client, w, db):
     assert rows[old]["stale_since"] == h["stale_since"]
     assert rows[held]["stale"] is False and rows[held]["reservation_id"] == rid
     assert rows[free]["reservation_id"] is None and rows[free]["stale"] is False
-    # hidden core (above survey_cores) and unknown core
+    # hidden core (above verified_cores) and unknown core
     hidden = one(db, "INSERT INTO cores (segment_id, number) VALUES (:s, 7) RETURNING id", s=w["s1"])
     assert client.get(f"/api/cores/{hidden}", headers=H("planner1")).status_code == 404
     assert client.get("/api/cores/999999", headers=H("planner1")).status_code == 404
@@ -599,7 +599,7 @@ def test_reservation_cores_carry_ports_and_loss(client, w, db):
     db.execute(text("UPDATE cores SET port_a_id = :p WHERE id = :c"), {"p": port, "c": c1})
     db.execute(text("UPDATE segments SET distance_km = 32.5 WHERE id = :s"), {"s": w["s1"]})
     for loss, day in ((9.5, "2026-11-01"), (10.1, "2026-11-20")):  # the later test is the latest reading
-        db.execute(text("INSERT INTO measurements (segment_id, core_id, loss_db, tested_on) VALUES (:s,:c,:l,:d)"),
+        db.execute(text("INSERT INTO measurements (segment_id, core_id, loss_db, tested_date) VALUES (:s,:c,:l,:d)"),
                    {"s": w["s1"], "c": c1, "l": loss, "d": day})
     rid = book(client, w, [c1, c2]).json()["id"]
     reservation = client.get(f"/api/reservations/{rid}", headers=H("planner1")).json()

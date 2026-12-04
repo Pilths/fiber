@@ -42,8 +42,8 @@ def one(db, sql, **p):
 
 @pytest.fixture
 def segments(db):
-    one(db, "INSERT INTO users (username, display_name, role) VALUES ('planner1','p','planner') RETURNING id")
-    s = [one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCD"]
+    one(db, "INSERT INTO users (username, role) VALUES ('planner1','planner') RETURNING id")
+    s = [one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n) for n in "ABCD"]
     ids = [one(db, "INSERT INTO segments (site_a_id, site_b_id, region, distance_km) "
                    "VALUES (:a,:b,:r,:d) RETURNING id", a=s[i], b=s[i + 1], r=r, d=d)
            for i, (r, d) in enumerate([("North", 10), ("North", 20), ("South", None)])]
@@ -52,8 +52,8 @@ def segments(db):
 
 def measure(db, segment, loss, at="now()"):
     from sqlalchemy import text
-    db.execute(text(f"INSERT INTO measurements (segment_id, loss_db, created_at, test_method, field_team) "
-                    f"VALUES (:s,:l,{at},'OTDR','T1')"), {"s": segment, "l": loss})
+    db.execute(text(f"INSERT INTO measurements (segment_id, loss_db, created_at, test_method) "
+                    f"VALUES (:s,:l,{at},'OTDR')"), {"s": segment, "l": loss})
 
 
 def test_loss_requires_sign_in(client, segments):
@@ -81,8 +81,8 @@ def test_latest_is_newest_test_date_not_recorded_time(client, db, segments):
     for loss, day, rec in ((3.3, "2026-10-24", "now() - interval '2 days'"), (3.0, "2026-10-19", "now()")):
         db.execute(
             text(
-                f"INSERT INTO measurements (segment_id, loss_db, tested_on, created_at, test_method, field_team) "
-                f"VALUES (:s,:l,:d,{rec},'OTDR','T1')"
+                f"INSERT INTO measurements (segment_id, loss_db, tested_date, created_at, test_method) "
+                f"VALUES (:s,:l,:d,{rec},'OTDR')"
             ),
             {"s": a, "l": loss, "d": day},
         )
@@ -101,14 +101,14 @@ def mk_cores(db, segment, n=2):
 
 def measure_core(db, segment, core, loss, at="now()"):
     from sqlalchemy import text
-    db.execute(text(f"INSERT INTO measurements (segment_id, core_id, loss_db, created_at, test_method, field_team) "
-                    f"VALUES (:s,:c,:l,{at},'OTDR','T1')"), {"s": segment, "c": core, "l": loss})
+    db.execute(text(f"INSERT INTO measurements (segment_id, core_id, loss_db, created_at, test_method) "
+                    f"VALUES (:s,:c,:l,{at},'OTDR')"), {"s": segment, "c": core, "l": loss})
 
 
 def test_worst_core_wins_and_detail_cores(client, db, segments):
     from sqlalchemy import text
     a = segments[0]  # 10 km -> calculated 3.75
-    db.execute(text("UPDATE segments SET survey_cores = 4 WHERE id = :s"), {"s": a})
+    db.execute(text("UPDATE segments SET verified_cores = 4 WHERE id = :s"), {"s": a})
     c1, c2 = mk_cores(db, a)
     measure_core(db, a, c1, 3.6, "now() - interval '3 days'")  # old, superseded
     measure_core(db, a, c1, 3.75, "now() - interval '1 day'")

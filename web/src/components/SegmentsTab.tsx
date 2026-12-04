@@ -21,7 +21,7 @@ function Row({ row, onEdit }: { row: SegmentRow; onEdit: (segmentId: number) => 
       <td>{row.route || "-"}</td>
       <td>{row.section || "-"}</td>
       <td className="num">{row.distance_km == null ? "Not set" : formatKm(Number(row.distance_km))}</td>
-      <td className="num">{cell(row.survey_cores)}</td>
+      <td className="num">{cell(row.verified_cores)}</td>
       <td className="num">{row.cable_size}</td>
       <td className="num">{row.kmz_route_count === 0 ? "-" : row.kmz_route_count}</td>
       <td>

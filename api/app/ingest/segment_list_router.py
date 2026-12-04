@@ -35,11 +35,11 @@ class UploadOut(BaseModel):
 
 
 # Rows staged before route type was derived may still hold a route_type change; it is skipped when shown.
-CHANGE_FIELDS = ("distance_km", "route", "section", "survey_cores", "cable_size")
+CHANGE_FIELDS = ("distance_km", "route", "section", "verified_cores", "cable_size")
 
 
 class Change(BaseModel):
-    field: Literal["distance_km", "route", "section", "survey_cores", "cable_size"]
+    field: Literal["distance_km", "route", "section", "verified_cores", "cable_size"]
     old: str | None
     new: str | None
     protected: bool  # edited in the dashboard: shown, not applied

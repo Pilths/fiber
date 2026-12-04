@@ -13,16 +13,16 @@ from app.db import set_lock_timeout
 logger = logging.getLogger("app.upload")
 
 INSERT_UPLOAD_SQL = """
-INSERT INTO uploads (user_id, filename, kind, status, summary)
+INSERT INTO uploads (user_id, filename, type, status, summary)
 VALUES (:user_id, :filename, :kind, 'staged', CAST(:summary AS jsonb)) RETURNING id
 """
 LOCK_UPLOAD_SQL = """
-SELECT id, filename, status, summary FROM uploads WHERE id = :upload_id AND kind = :kind FOR UPDATE
+SELECT id, filename, status, summary FROM uploads WHERE id = :upload_id AND type = :kind FOR UPDATE
 """
 GET_UPLOAD_SQL = """
-SELECT id, filename, status, summary, created_at, confirmed_at FROM uploads WHERE id = :upload_id AND kind = :kind
+SELECT id, filename, status, summary, created_at, confirmed_at FROM uploads WHERE id = :upload_id AND type = :kind
 """
-UPLOAD_EXISTS_SQL = "SELECT 1 FROM uploads WHERE id = :upload_id AND kind = :kind"
+UPLOAD_EXISTS_SQL = "SELECT 1 FROM uploads WHERE id = :upload_id AND type = :kind"
 FINISH_UPLOAD_SQL = """
 UPDATE uploads SET status = 'confirmed', confirmed_at = now(), summary = COALESCE(CAST(:summary AS jsonb), summary)
 WHERE id = :upload_id

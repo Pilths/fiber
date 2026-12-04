@@ -10,8 +10,8 @@ def one(db, sql, **p):
 @pytest.fixture
 def ids(db):
     """A user, three sites, a segment, a core and a reservation."""
-    u = one(db, "INSERT INTO users (username, display_name, role) VALUES ('u','U','admin') RETURNING id")
-    a, b, _c = (one(db, "INSERT INTO sites (name, kind) VALUES (:n,'site') RETURNING id", n=n) for n in "ABC")
+    u = one(db, "INSERT INTO users (username, role) VALUES ('u','admin') RETURNING id")
+    a, b, _c = (one(db, "INSERT INTO sites (name, type) VALUES (:n,'site') RETURNING id", n=n) for n in "ABC")
     segment = one(db, "INSERT INTO segments (site_a_id, site_b_id) VALUES (:a,:b) RETURNING id", a=a, b=b)
     core = one(db, "INSERT INTO cores (segment_id, number) VALUES (:s,1) RETURNING id", s=segment)
     cust = one(db, "INSERT INTO customers (name) VALUES ('X') RETURNING id")
@@ -96,9 +96,9 @@ def test_routes_share_end_sites(db, ids):
     db.execute(text(sql), {"x": ids["b"], "y": ids["a"]})
 
 
-def test_measurement_method_and_team(db, ids):
-    db.execute(text("INSERT INTO measurements (segment_id, loss_db, test_method, field_team) "
-                    "VALUES (:segment, 1.5, 'OTDR', 'Team A')"), ids)
+def test_measurement_method(db, ids):
+    db.execute(text("INSERT INTO measurements (segment_id, loss_db, test_method) "
+                    "VALUES (:segment, 1.5, 'OTDR')"), ids)
 
 
 def test_second_hold_fails(db, ids):

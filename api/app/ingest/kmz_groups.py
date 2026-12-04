@@ -23,7 +23,7 @@ VALUES (:upload_id, :name, :folder_path, :segment_id, :site_id, :user_id)
 RETURNING id
 """
 INSERT_ELEMENT_SQL = """
-INSERT INTO kmz_elements (group_id, name, kind, geom)
+INSERT INTO kmz_elements (group_id, name, type, geom)
 VALUES (:group_id, :name, :kind, ST_SetSRID(ST_GeomFromGeoJSON(:geometry), 4326))
 """
 

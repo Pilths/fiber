@@ -55,14 +55,14 @@ def one(db, sql, **params):
 
 def make_site(db, name, xy):
     sql = (
-        "INSERT INTO sites (name, kind, geom) "
+        "INSERT INTO sites (name, type, geom) "
         "VALUES (:n, 'site', ST_SetSRID(ST_MakePoint(:x, :y), 4326)) RETURNING id"
     )
     return one(db, sql, n=name, x=xy[0], y=xy[1])
 
 
 def make_segment(db, site_a, site_b):
-    return one(db, "INSERT INTO segments (site_a_id, site_b_id, distance_km, survey_cores) "
+    return one(db, "INSERT INTO segments (site_a_id, site_b_id, distance_km, verified_cores) "
                    "VALUES (:a, :b, 5, 2) RETURNING id", a=site_a, b=site_b)
 
 
@@ -76,7 +76,7 @@ def route_coords(db, segment_id):
 
 
 def test_titles_shape_two_segments(db, tmp_path):
-    one(db, "INSERT INTO users (username, display_name, role) VALUES ('admin1','a','admin') RETURNING id")
+    one(db, "INSERT INTO users (username, role) VALUES ('admin1','admin') RETURNING id")
     ejh1, rini, okid = make_site(db, "EJH1", EJH1), make_site(db, "RINI", RINI), make_site(db, "OKID", OKID)
     first = make_segment(db, ejh1, rini)
     second = make_segment(db, okid, rini)  # site A is OKID, the title says RINI first
@@ -89,7 +89,7 @@ def test_titles_shape_two_segments(db, tmp_path):
 
     assert one(db, "SELECT count(*) FROM routes") == 2
     assert one(db, "SELECT count(*) FROM route_segments") == 2
-    assert one(db, "SELECT count(*) FROM uploads WHERE kind = 'kmz' AND status = 'confirmed'") == 2
+    assert one(db, "SELECT count(*) FROM uploads WHERE type = 'kmz' AND status = 'confirmed'") == 2
 
     shape_one = route_coords(db, first)
     assert shape_one[0] == list(EJH1)  # drawn RINI to EJH1, stored A to B
@@ -128,7 +128,7 @@ def test_unknown_folder_and_user_fail(db, tmp_path, capsys):
     build_kmz(path)
     session = Session(bind=db)
     assert run(session, "nobody", path, "propose route") == 1
-    one(db, "INSERT INTO users (username, display_name, role) VALUES ('admin1','a','admin') RETURNING id")
+    one(db, "INSERT INTO users (username, role) VALUES ('admin1','admin') RETURNING id")
     assert run(session, "admin1", path, "no such folder") == 1
     assert "ex infra" in capsys.readouterr().out
 

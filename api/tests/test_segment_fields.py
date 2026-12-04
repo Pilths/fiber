@@ -6,7 +6,7 @@ from test_auth import mkuser
 
 def test_numbers_compare_as_numbers():
     assert same_value("distance_km", "12.000", 12)
-    assert same_value("survey_cores", 12, "12")
+    assert same_value("verified_cores", 12, "12")
     assert not same_value("distance_km", "12.000", "12.001")
     assert not same_value("distance_km", None, 12)
     assert same_value("route", "R1", "R1")
@@ -15,7 +15,7 @@ def test_numbers_compare_as_numbers():
 def test_same_value_writes_no_history_row(db):
     admin_id = mkuser(db, "boss", "admin")
     for name in ("AAAA", "BBBB"):
-        db.execute(text("INSERT INTO sites (name, kind) VALUES (:name, 'site')"), {"name": name})
+        db.execute(text("INSERT INTO sites (name, type) VALUES (:name, 'site')"), {"name": name})
     segment_id = db.execute(
         text(
             "INSERT INTO segments (site_a_id, site_b_id, distance_km) "

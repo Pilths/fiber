@@ -31,13 +31,13 @@ def test_loads_sites_segments_and_counts_then_reruns_cleanly(db, monkeypatch, tm
     assert run(monkeypatch, db, tmp_path, sites, segs) == 1  # problem rows make the exit code 1
     out = capsys.readouterr().out
     assert "CCCC" in out and "needs review" in out  # bad coordinates and unknown site are reported, not guessed
-    seg = db.exec_driver_sql("SELECT s.distance_km, s.survey_cores, s.cable_size, "
+    seg = db.exec_driver_sql("SELECT s.distance_km, s.verified_cores, s.cable_size, "
                              "(SELECT count(*) FROM cores c WHERE c.segment_id = s.id) FROM segments s").all()
     assert [(str(d), sc, cs, n) for d, sc, cs, n in seg] == [("32.500", 24, 144, 24)]
     # a later run raises the verified count and adds the missing core rows
     segs[0][4] = 48
     run(monkeypatch, db, tmp_path, sites, segs[:1])
-    assert db.exec_driver_sql("SELECT survey_cores FROM segments").scalar() == 48
+    assert db.exec_driver_sql("SELECT verified_cores FROM segments").scalar() == 48
     assert db.exec_driver_sql("SELECT count(*) FROM cores").scalar() == 48
 
 
@@ -68,9 +68,9 @@ def test_invisible_characters_from_copied_cells_are_ignored(db, monkeypatch, tmp
         db.exec_driver_sql("SELECT count(*) FROM sites WHERE name IN ('AAAA', 'BBBB') AND geom IS NOT NULL").scalar()
         == 2
     )
-    assert db.exec_driver_sql("SELECT survey_cores FROM segments").scalar() == 24
+    assert db.exec_driver_sql("SELECT verified_cores FROM segments").scalar() == 24
     raw = db.exec_driver_sql(
-        "SELECT raw->>'latitude_in_decimal' FROM upload_rows WHERE raw->>'site_name' LIKE 'AAAA%%'"
+        "SELECT excel_cells->>'latitude_in_decimal' FROM upload_rows WHERE excel_cells->>'site_name' LIKE 'AAAA%%'"
     ).scalar()
     assert raw == f"3.1{zw}"  # raw cell kept exactly as read
 
