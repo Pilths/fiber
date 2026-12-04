@@ -250,7 +250,6 @@ Reservation sheet (header on row 1):
 - **Nodes:** `AABB-BBCC`, split on '-' and matched to a segment by the unordered site pair. The suffix "(additional core)" means another reservation on the same segment: it is stripped to match the segment, and the reservation gets an `additional` flag. An unknown site code is Needs review.
 - **Distance(KM):** the segment's distance comes from this sheet.
 - **Core Secured:** the number of cores found available at core verification. Stored on the segment as `survey_cores`. It sets how many core cells the segment shows.
-- **Expected CV Ready:** the core verification date (an Excel serial date). Stored on the reservation as `cv_ready_date`.
 - **Port Info:** physical labels from both sites, free text with checklists, quality comments, sometimes dB loss and distance. Stored raw only in the MVP. Parsing it is a nice-to-have for later.
 - **Contractor, Remark:** free text, stored raw.
 - **Fiber core monitoring:** one of two 3-letter codes the data owner cannot disclose. Stored as free text; the dashboard suggests values already in use. The codes are never hardcoded.

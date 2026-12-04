@@ -197,7 +197,6 @@ class Reservation(Base):
     created_at: Mapped[datetime] = _created()
     group_label: Mapped[str | None] = mapped_column(Text)
     additional: Mapped[bool | None] = mapped_column(Boolean)
-    cv_ready_date: Mapped[date | None] = mapped_column(Date)
     remark: Mapped[str | None] = mapped_column(Text)
     srf_id: Mapped[str | None] = mapped_column(Text)
     opportunity_id: Mapped[str | None] = mapped_column(Text)

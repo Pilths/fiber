@@ -138,7 +138,6 @@ erDiagram
         bigint unassigned_segment_id FK "null, required when unassigned_cores > 0"
         text group_label "null, IMPORT-ONLY"
         boolean additional "null, IMPORT-ONLY"
-        date cv_ready_date "null, IMPORT-ONLY"
         text remark "null, IMPORT-ONLY"
         text port_info_raw "null, IMPORT-ONLY"
         timestamptz created_at "not null"
@@ -293,7 +292,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `users` | planning | Accounts. `role` is `planner` or `admin`. Accounts are deactivated, never deleted. |
 | `sessions` | planning | Login sessions, keyed by a hash of the cookie token. |
 | `customers` | planning | Customer names, unique ignoring case. |
-| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
+| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `group_label`, `additional`, `port_info_raw`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
 | `reservation_events` | planning | The life of a reservation: requested, approved, released, and so on. Insert-only. |
 | `reservation_cores` | planning | The cores a reservation asked for. Insert-only. |
 | `core_holds` | planning | The lock: one row per held core, naming the reservation that holds it. The only mutable planning table (a release removes the row). |
@@ -437,6 +436,6 @@ Evidence is from the dev database on 3 Dec 2026; counts will differ in productio
 | F19 | `routes.geom` has no spatial index; `kmz_elements.geom` is generic. | GiST exists on `sites.geom` and `kmz_elements.geom` only. `kmz_elements.geom` holds Point, LineString, Polygon and MultiPolygon (type `geometry(Geometry, 4326)`). All SRIDs are 4326. | Add a GiST index on `routes.geom` if routes grow past a few hundred rows. No change needed for `kmz_elements`. |
 | F20 | Nullable columns that are really required. | `segments.region` allows NULL, and the segment list upload and Edit segment insert segments without it; only the Excel reservation import and the DEV seeds set it. `segments.distance_km` has 1 NULL row. `segments.survey_cores` NULL is meant (not verified). | Keep `region` nullable unless the segment list upload and Edit segment get a Region field. Decide whether a segment without a distance is allowed and say so in the guide. |
 | F3 | `cores.in_use` is seeded/legacy, and history does not back it. | 24 cores are `in_use` in dev; 20 of them have no `service_cores` row and no hold. Migration 0014 clears `in_use` on cores that have a hold, so only held cores follow events. | In production treat `in_use` as a value that should follow `service_cores`. Backfill or document any `in_use` core that has no `in_service` event, or derive the flag from `service_cores`. |
-| F5 | Import-only columns on `reservations`. | `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` appear only in the Excel import path. All are NULL on every row. | Keep them until the Excel import is closed for good, then drop them in a migration (DDL does not fire the append-only row trigger). |
+| F5 | Import-only columns on `reservations`. | `group_label`, `additional`, `port_info_raw`, `remark` appear only in the Excel import path. All are NULL on every row. | Keep them until the Excel import is closed for good, then drop them in a migration (DDL does not fire the append-only row trigger). |
 | F21 | Port-to-segment site match is code only. | See "Where rules live". 0 mismatches today. | Keep the application check; a composite FK is possible but heavy. |
 | F22 | One unique key still has its old name. | `route_segments` unique key `route_routes_route_id_position_key` (migration history renamed only the primary key). `routes` and `route_segments` hold no rows in dev. | Rename it in the next migration, or leave it. No code uses the name. |

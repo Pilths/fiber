@@ -436,7 +436,6 @@ CREATE TABLE public.reservations (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     group_label text,
     additional boolean,
-    cv_ready_date date,
     remark text,
     port_info_raw text,
     unassigned_cores integer DEFAULT 0 NOT NULL,

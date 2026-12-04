@@ -571,7 +571,7 @@ def stage(db: Session, admin_id: int, filename: str, results: list[RowResult], i
 
 def _unjson(parsed: dict[str, Any]) -> dict[str, Any]:
     parsed = dict(parsed)
-    for key in ("planned_date", "cv_ready_date", "tested_on"):
+    for key in ("planned_date", "tested_on"):
         if parsed.get(key):
             parsed[key] = date.fromisoformat(parsed[key])
     return parsed

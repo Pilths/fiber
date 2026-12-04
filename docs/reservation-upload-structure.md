@@ -50,13 +50,10 @@ Columns the parser reads that the template does **not** have: `Distance(KM)`, `C
 | No of core requested | `unassigned_cores` | `reservations.unassigned_cores`; `reservations.unassigned_segment_id` = the segment |
 | Fiber core requestor | `customer` | `customers.name` (match `lower(name)`, else insert); `reservations.customer_id` |
 | Fiber core request date | `planned_date` | `reservations.planned_date` |
-| Expected CV Ready | `cv_ready_date` | `reservations.cv_ready_date` |
-| Contractor | `contractor` | `reservations.contractor` |
 | Remark | `remark` | `reservations.remark` |
 | SRF (and variants) | `srf_id` | `reservations.srf_id` |
 | Opportunity ID (and variants) | `opportunity_id` | `reservations.opportunity_id` |
 | Port Info | `port_info_raw` | `reservations.port_info_raw` (text only, no `ports` rows) |
-| Fiber core monitoring | `monitoring_code` | `reservations.monitoring_code` |
 | Fiber monitored Y/N/WIP | `fiber_monitored` | `reservations.fiber_monitored` (upper-cased; DB check Y, N, WIP) |
 | Distance(KM) | `distance_km` | `segments.distance_km` (new or changed segment) |
 | Core Secured | `survey_cores` (`int()` of the float) | `segments.survey_cores` plus `cores` rows 1..N |
@@ -116,7 +113,7 @@ Reasons from several checks join with "; ". Row status is never guessed to pass.
 | Same but any one of those differs (other count, date, customer) | Treated as a new reservation, subject to the free-core check. **No "changed" or "clash" label and no update path** (code comment: not built) |
 | Same file, same identity twice | second row Needs review "identical to row N in this file" |
 | Same file, same segment, two rows without `(additional core)` | warning `duplicate_cable`, rows still import |
-| Match ignores | `SRF`, `Opportunity ID`, contractor, remark, status of the reservation (released ones count too) |
+| Match ignores | `SRF`, `Opportunity ID`, remark, status of the reservation (released ones count too) |
 | Dashboard-made reservations | never match: they have `unassigned_cores = 0` |
 | After an admin assigns cores | The `unassigned_cores` column is not changed (remaining is derived from events), so the match still works |
 
