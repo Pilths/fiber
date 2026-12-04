@@ -276,72 +276,22 @@ def coordinates_text(parent: ElementTree.Element) -> str:
     return ""
 
 
-def closed_ring(vertices: list[tuple[float, float]]) -> list[list[float]] | None:
-    """A ring needs 4 vertices with the first repeated at the end; an open ring is closed. None if too short."""
-    if len(vertices) < 3:
-        return None
-    if vertices[0] != vertices[-1]:
-        vertices = vertices + [vertices[0]]
-    if len(vertices) < 4:
-        return None
-    return [list(vertex) for vertex in vertices]
-
-
-def polygon_rings(polygon: ElementTree.Element) -> list[list[list[float]]]:
-    """Outer ring first, then the holes. Empty when the outer ring is not usable."""
-    outer = None
-    holes = []
-    for boundary in polygon:
-        tag = local_tag(boundary)
-        if tag not in ("outerBoundaryIs", "innerBoundaryIs"):
-            continue
-        ring = closed_ring(parse_coordinates(coordinates_text(boundary)))
-        if ring is None:
-            continue
-        if tag == "outerBoundaryIs":
-            outer = ring
-        else:
-            holes.append(ring)
-    if outer is None:
-        return []
-    return [outer] + holes
-
-
-def collect_shapes(parent: ElementTree.Element, shapes: dict[str, list]) -> None:
+def collect_lines(parent: ElementTree.Element, lines: list[list[list[float]]]) -> None:
+    """The LineStrings of a Placemark, also inside a MultiGeometry. Points and areas are ignored."""
     for child in parent:
         tag = local_tag(child)
-        if tag == "Point":
-            vertices = parse_coordinates(coordinates_text(child))
-            if vertices:
-                shapes["point"].append(list(vertices[0]))
-        elif tag == "LineString":
+        if tag == "LineString":
             vertices = parse_coordinates(coordinates_text(child))
             if len(vertices) >= 2:
-                shapes["line"].append([list(vertex) for vertex in vertices])
-        elif tag == "LinearRing":
-            ring = closed_ring(parse_coordinates(coordinates_text(child)))
-            if ring is not None:
-                shapes["area"].append([ring])
-        elif tag == "Polygon":
-            rings = polygon_rings(child)
-            if rings:
-                shapes["area"].append(rings)
+                lines.append([list(vertex) for vertex in vertices])
         elif tag == "MultiGeometry":
-            collect_shapes(child, shapes)
+            collect_lines(child, lines)
 
 
-def placemark_shapes(placemark: ElementTree.Element) -> dict[str, list]:
-    """Parts of one Placemark by kind: point = [lon, lat], line = vertices, area = [outer ring, *holes]."""
-    shapes: dict[str, list] = {"point": [], "line": [], "area": []}
-    collect_shapes(placemark, shapes)
-    return shapes
-
-
-def geojson_of(kind: str, parts: list) -> dict:
-    names = {"point": "Point", "line": "LineString", "area": "Polygon"}
-    if len(parts) == 1:
-        return {"type": names[kind], "coordinates": parts[0]}
-    return {"type": f"Multi{names[kind]}", "coordinates": parts}
+def line_geojson(lines: list[list[list[float]]]) -> dict:
+    if len(lines) == 1:
+        return {"type": "LineString", "coordinates": lines[0]}
+    return {"type": "MultiLineString", "coordinates": lines}
 
 
 def direct_placemarks(parent: ElementTree.Element) -> list[ElementTree.Element]:
@@ -357,18 +307,14 @@ def direct_placemarks(parent: ElementTree.Element) -> list[ElementTree.Element]:
 
 
 def elements_in_folder(folder: ElementTree.Element) -> list[dict]:
-    """The folder's own elements: {name, kind, geometry (GeoJSON dict)}. A MultiGeometry gives one
-    element per kind (several parts of a kind become one Multi* geometry). Altitude is dropped."""
+    """The folder's own line elements: {name, geometry (GeoJSON dict)}. Several lines of one Placemark become one
+    MultiLineString. Altitude is dropped."""
     elements = []
     for placemark in direct_placemarks(folder):
-        shapes = placemark_shapes(placemark)
-        for kind in ("point", "line", "area"):
-            if shapes[kind]:
-                elements.append({
-                    "name": placemark_title(placemark),
-                    "kind": kind,
-                    "geometry": geojson_of(kind, shapes[kind]),
-                })
+        lines: list[list[list[float]]] = []
+        collect_lines(placemark, lines)
+        if lines:
+            elements.append({"name": placemark_title(placemark), "geometry": line_geojson(lines)})
     return elements
 
 
@@ -403,8 +349,6 @@ def route_lines_in_folders(
     for folder_id, folder, chain in selected_folders(root, folder_ids):
         folder_path = folder_path_of(root, chain)
         for index, element in enumerate(elements_in_folder(folder)):
-            if element["kind"] != "line":
-                continue
             pair = pair_from_title(element["name"])
             segment_id = None if pair is None else segment_ids.get(frozenset(pair))
             folder_pair = pair_from_title(folder_path.split(" / ")[-1])
