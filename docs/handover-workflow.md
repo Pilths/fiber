@@ -6,10 +6,15 @@ Audience: solution architect, developers and planners of the receiving team.
 ## Before the demo
 
 ```bash
+cp .env.example .env
 docker compose up -d --build
 docker compose exec api alembic upgrade head
+docker compose exec api python -m app.seed_dev
+docker compose exec api python -m app.seed_dev_network
 docker compose exec api python -m app.seed_dev_demo --reset
 ```
+
+The first four lines are the one-time setup (see `README.md`); `seed_dev_demo --reset` can be run again before each demo.
 
 `--reset` removes e2e test leftovers, renames old DEV customers to dummy company names and adds 10 fresh `DEMO-`
 reservations. Accounts: `planner1` (planner) and `admin1` (admin), DEV password `dev-password-123`. Open
