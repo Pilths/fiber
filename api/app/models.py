@@ -76,6 +76,7 @@ class Site(Base):
         _in("kind", ("site", "building", "data_center", "toc"), "sites_kind_ck"),
         Index("sites_geom_gix", "geom", postgresql_using="gist"),
         Index("sites_name_trgm_ix", "name", postgresql_using="gin", postgresql_ops={"name": "gin_trgm_ops"}),
+        Index("sites_lrd_site_id_ix", "lrd_site_id"),
     )
     id: Mapped[int] = _id()
     name: Mapped[str] = mapped_column(Text, unique=True)
@@ -103,7 +104,7 @@ class Segment(Base):
     id: Mapped[int] = _id()
     site_a_id: Mapped[int] = _fk("sites")
     site_b_id: Mapped[int] = _fk("sites")
-    # ponytail: unused since route type is derived from the end sites (app/link_type.py); drop in a later migration
+    # set only by the Excel reservation import and the DEV seeds; segment list and Edit segment leave it NULL
     region: Mapped[str | None] = mapped_column(Text)
     route: Mapped[str | None] = mapped_column(Text)
     section: Mapped[str | None] = mapped_column(Text)
@@ -129,7 +130,7 @@ class Route(Base):
     created_at: Mapped[datetime] = _created()
 
 
-class RouteSpan(Base):
+class RouteSegment(Base):
     __tablename__ = "route_segments"
     __table_args__ = (
         UniqueConstraint("route_id", "position"),
@@ -165,7 +166,10 @@ class Core(Base):
 
 class Customer(Base):
     __tablename__ = "customers"
-    __table_args__ = (Index("customers_name_lower_uq", func.lower(text("name")), unique=True),)
+    __table_args__ = (
+        Index("customers_name_lower_uq", func.lower(text("name")), unique=True),
+        Index("customers_created_by_ix", "created_by"),
+    )
     id: Mapped[int] = _id()
     name: Mapped[str] = mapped_column(Text)
     created_by: Mapped[int | None] = _fk("users", True)
@@ -178,7 +182,6 @@ class Reservation(Base):
         Index("reservations_customer_id_ix", "customer_id"),
         Index("reservations_planner_id_ix", "planner_id"),
         Index("reservations_unassigned_segment_id_ix", "unassigned_segment_id"),
-        _in("fiber_monitored", ("Y", "N", "WIP"), "reservations_fiber_monitored_ck"),
         CheckConstraint("unassigned_cores >= 0", name="reservations_unassigned_ck"),
         CheckConstraint(
             "unassigned_cores = 0 OR unassigned_segment_id IS NOT NULL",
@@ -195,13 +198,10 @@ class Reservation(Base):
     group_label: Mapped[str | None] = mapped_column(Text)
     additional: Mapped[bool | None] = mapped_column(Boolean)
     cv_ready_date: Mapped[date | None] = mapped_column(Date)
-    contractor: Mapped[str | None] = mapped_column(Text)
     remark: Mapped[str | None] = mapped_column(Text)
     srf_id: Mapped[str | None] = mapped_column(Text)
     opportunity_id: Mapped[str | None] = mapped_column(Text)
     port_info_raw: Mapped[str | None] = mapped_column(Text)
-    monitoring_code: Mapped[str | None] = mapped_column(Text)
-    fiber_monitored: Mapped[str | None] = mapped_column(Text)
     unassigned_cores: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # set at INSERT only
     unassigned_segment_id: Mapped[int | None] = _fk("segments", True)
 
@@ -223,6 +223,7 @@ class ReservationEvent(Base):
     __tablename__ = "reservation_events"
     __table_args__ = (
         Index("reservation_events_user_id_ix", "user_id"),
+        Index("reservation_events_customer_id_ix", "customer_id"),
         _in("type", EVENT_TYPES, "reservation_events_type_ck"),
         CheckConstraint("type = 'corrected' OR (customer_id IS NULL AND planned_date IS NULL)",
                         name="reservation_events_correction_ck"),
@@ -279,6 +280,7 @@ class CoreHold(Base):
 class Upload(Base):
     __tablename__ = "uploads"
     __table_args__ = (
+        Index("uploads_user_id_ix", "user_id"),
         _in("kind", ("excel", "kmz", "site_master", "segment_list", "data_file"), "uploads_kind_ck"),
         _in("status", ("staged", "confirmed", "discarded"), "uploads_status_ck"),
     )
@@ -366,6 +368,8 @@ class Measurement(Base):
     __table_args__ = (
         Index("measurements_segment_created_ix", "segment_id", "created_at"),
         Index("measurements_core_ix", "core_id"),
+        Index("measurements_created_by_ix", "created_by"),
+        Index("measurements_upload_id_ix", "upload_id"),
     )
     id: Mapped[int] = _id()
     segment_id: Mapped[int] = _fk("segments")
@@ -384,6 +388,7 @@ class DataEdit(Base):
     __table_args__ = (
         Index("data_edits_entity_ix", "entity", "entity_id", "field", "created_at"),
         Index("data_edits_upload_id_ix", "upload_id"),
+        Index("data_edits_user_id_ix", "user_id"),
     )
     id: Mapped[int] = _id()
     entity: Mapped[str] = mapped_column(Text)
@@ -395,13 +400,6 @@ class DataEdit(Base):
     user_id: Mapped[int] = _fk("users")
     upload_id: Mapped[int | None] = _fk("uploads", nullable=True)  # empty = a dashboard edit
     created_at: Mapped[datetime] = _created()
-
-
-class JobRun(Base):
-    __tablename__ = "job_runs"
-    job_name: Mapped[str] = mapped_column(Text, primary_key=True)
-    run_date: Mapped[date] = mapped_column(Date, primary_key=True)
-    ran_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class LoginSession(Base):

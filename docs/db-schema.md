@@ -1,10 +1,10 @@
 # Database schema (as built)
 
-Read from the live dev database `fiber` (Alembic head `0016`, PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and `api/alembic/versions/`. Read only: nothing was changed.
+Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 Dec 2026, cross-checked against `api/app/models.py` and `api/alembic/versions/`. Updated 4 Dec 2026 for Alembic head `0017` (schema tidy: unused table and columns dropped, one key renamed, every foreign key indexed).
 
 Facts that shape the ERD:
 
-- 28 application tables, 4 views, 1 trigger function. Every table has a primary key.
+- 27 application tables, 4 views, 1 trigger function. Every table has a primary key.
 - There is **no** `racks`, `planners` or `roles` table. A planner is a `users` row with `role = 'planner'`; roles are a CHECK (`planner`, `admin`). Racks, frames and trays exist only as text inside `ports.port_id` (for example `FDF1-MOD2-T3-P5`).
 - There are **no database enums**. Every controlled set is a CHECK constraint on a `text` column, or is derived in a view.
 - All 43 foreign keys are `ON DELETE NO ACTION` and `ON UPDATE NO ACTION`. Nothing is deleted by design.
@@ -12,7 +12,7 @@ Facts that shape the ERD:
 - All geometry is SRID 4326.
 - **Reservation status and core status are derived in views, not stored.** There is no `status` column on `reservations` or `cores`. `reservation_state_v` computes `pending`, `approved`, `ended`, `rejected`, `withdrawn` from the last event and the hold rows; `core_status_v` computes `Available`, `Requested`, `Reserved`, `In use` from `core_holds`, the holder's last event and `cores.in_use`. Never write a status; add an event.
 - `models.py` matches the database (`alembic check` reports no differences) since `KmzGroup` and `KmzElement` were added to it.
-- Legend: **UNUSED** = no code reads or writes it. **IMPORT-ONLY** = only the Excel reservation import fills it. **SEEDED/LEGACY** = value came from seed data or an old path, not from a recorded event.
+- Legend: **IMPORT-ONLY** = only the Excel reservation import fills it. **SEEDED/LEGACY** = value came from seed data or an old path, not from a recorded event.
 
 ## 1. ERD
 
@@ -138,11 +138,8 @@ erDiagram
         text group_label "null, IMPORT-ONLY"
         boolean additional "null, IMPORT-ONLY"
         date cv_ready_date "null, IMPORT-ONLY"
-        text contractor "null, UNUSED"
         text remark "null, IMPORT-ONLY"
         text port_info_raw "null, IMPORT-ONLY"
-        text monitoring_code "null, UNUSED"
-        text fiber_monitored "null, CHECK Y/N/WIP, UNUSED"
         timestamptz created_at "not null"
     }
     reservation_events {
@@ -267,16 +264,11 @@ erDiagram
         bigint upload_id FK "null = dashboard edit"
         timestamptz created_at "not null"
     }
-    job_runs {
-        text job_name PK "UNUSED TABLE"
-        date run_date PK
-        timestamptz ran_at "not null"
-    }
     users ||--o{ data_edits : "user_id"
     uploads ||--o{ data_edits : "upload_id"
 ```
 
-Reservation history is `reservation_events` plus the three core-list tables in 1.2. `job_runs` is listed here because it was meant to record scheduled-job runs, but it is **unused**: nothing reads or writes it (see Known gaps).
+Reservation history is `reservation_events` plus the three core-list tables in 1.2.
 
 ### 1.5 Views and trigger
 
@@ -302,7 +294,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `users` | planning | Accounts. `role` is `planner` or `admin`. Accounts are deactivated, never deleted. |
 | `sessions` | planning | Login sessions, keyed by a hash of the cookie token. |
 | `customers` | planning | Customer names, unique ignoring case. |
-| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `contractor`, `monitoring_code`, `fiber_monitored` are **unused**; `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
+| `reservations` | planning | The request itself: customer, planner, SRF, Opportunity, planned date, count-only quantity. Insert-only. `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` are **import-only** (filled by the Excel path, null on dashboard rows). |
 | `reservation_events` | planning | The life of a reservation: requested, approved, released, and so on. Insert-only. |
 | `reservation_cores` | planning | The cores a reservation asked for. Insert-only. |
 | `core_holds` | planning | The lock: one row per held core, naming the reservation that holds it. The only mutable planning table (a release removes the row). |
@@ -314,7 +306,6 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | `kmz_groups` | geo | A folder of a KMZ upload, attached to one segment or one site; can be hidden. |
 | `kmz_elements` | geo | A point, line or area of a KMZ group, as PostGIS geometry. |
 | `data_edits` | history | Field-level change log for sites, segments, cores, users and KMZ groups. Append-only. |
-| `job_runs` | history | **Unused.** Intended once-a-day job guard; only `models.py` mentions it, 0 rows. |
 | `alembic_version` | system | Alembic head. |
 | `spatial_ref_sys` | system | PostGIS reference table. |
 
@@ -336,8 +327,7 @@ Reservation history is `reservation_events` plus the three core-list tables in 1
 | Upload kind | `excel`, `kmz`, `site_master`, `segment_list`, `data_file` | `uploads.kind`, CHECK | No |
 | Upload state | `staged`, `confirmed`, `discarded` | `uploads.status`, CHECK | No |
 | Upload row group | `new`, `changed`, `conflict`, `missing`, `rejected`, `needs_review`, `unchanged` | `upload_rows.row_group`, CHECK | No |
-| Upload row status | `ready`, `needs_review`, `rejected` | `upload_rows.status`, CHECK, NULL allowed | No |
-| Fiber monitored | `Y`, `N`, `WIP` | `reservations.fiber_monitored`, CHECK, unused | No |
+| Upload row status | `ready`, `needs_review`, `rejected` | `upload_rows.status`, CHECK; NULL on `missing` rows (a database row absent from the file, so there is no file row to judge) | No |
 | KMZ colour mode | `theme`, `kmz` | `kmz_groups.colour_mode`, CHECK | No |
 | KMZ element kind | `point`, `line`, `area` | `kmz_elements.kind`, CHECK | No |
 | Measurement test type | `OTDR` in data | `measurements.test_method`, plain text | **Yes** |
@@ -415,10 +405,9 @@ One concept, the name it has in each layer. Use the UI name in any document for 
 | A fiber link between two sites | table `segments` | `Segment` | Segment (the Site A to B panel) | `segment`, `segment_id` |
 | Cores that can be booked | column `segments.survey_cores` | `Segment.survey_cores` | Verified cores (core verification) | `survey_cores`, `not_surveyed` (old name kept) |
 | Cores in the cable | column `segments.cable_size` | `Segment.cable_size` | Total cores | `cable_size` |
-| A named end-to-end path | table `routes`, `route_segments` | `Route`, `RouteSpan` | Route (search and "Reserve on this route") | `route` |
+| A named end-to-end path | table `routes`, `route_segments` | `Route`, `RouteSegment` | Route (search and "Reserve on this route") | `route` |
 | Route label such as R1 | column `segments.route` (text, not the `routes` table) | `Segment.route` | Route | `route` |
 | Kind of route | none (derived from end-site kinds) | none | Trunk, Metro, DC-DC, DC-TOC | `route_type` |
-| Primary key of `route_segments` | constraint `route_routes_pkey` (old name) | none | none | none |
 | A site, building or equipment place | table `sites` | `Site` | Site | `site`, `site_id` |
 | Site type | column `sites.kind` | `Site.kind` | Type | `kind` |
 | Patch port label | column `ports.port_id` (a label, not an id) | `Port.port_id` | Port | `port_id` (label) |
@@ -435,22 +424,20 @@ One concept, the name it has in each layer. Use the UI name in any document for 
 | Count-only booking | `reservations.unassigned_cores`, `unassigned_segment_id` | same | cores requested (no ports) | `unassigned_cores` |
 | Hidden or deactivated item | `active`, `hidden_at` columns | same | Inactive, Hidden | `active` |
 
-Words that are not used any more: "link" and "span" for a segment (only `RouteSpan` and the old key name remain), "circuit ID" (dropped, migration 0004), "paste ports" (removed from Edit segment; only an old docstring in `api/app/admin_edits/ports.py` line 1 still says so), "cluster" (removed, migration 0016; 42 old `data_edits` rows with entity `cluster` remain as history), "faulty" core (a fiber cut is a state of the segment).
+Words that are not used any more: "link" and "span" for a segment (the model `RouteSpan` became `RouteSegment` and the key `route_routes_pkey` became `route_segments_pkey` in migration 0017), "circuit ID" (dropped, migration 0004), "paste ports" (removed from Edit segment on 3 Dec 2026 and its API on 4 Dec 2026), "cluster" (removed, migration 0016; 42 old `data_edits` rows with entity `cluster` remain as history), "faulty" core (a fiber cut is a state of the segment).
 
 ## 7. Known gaps (recommendations for the receiving team)
 
-Nothing below was changed. Evidence is from the dev database on 3 Dec 2026; counts will differ in production.
+Evidence is from the dev database on 3 Dec 2026; counts will differ in production. Fixed by migration 0017 (4 Dec 2026) and removed from this list: unused `job_runs` (F4), unused reservation columns `contractor`, `monitoring_code`, `fiber_monitored` (F5, first half), the seven unindexed foreign keys (F10), the old key name `route_routes_pkey`.
 
 | Ref | Gap | Evidence | Recommendation |
 |---|---|---|---|
-| F7 | Upload staging grows without limit, and the history keeps rows of removed features. | `upload_rows` holds thousands of `missing` rows. 240 staged uploads are more than 7 days old and none was discarded. `upload_rows.row_group` allows `conflict` and `changed`, which never occur. `data_edits` has 42 rows with entity `cluster`. | Add a scheduled purge (or a "discard stale staged uploads" action) for staged uploads older than a set age; this needs a rule for the append-only `data_edits` link (`data_edits.upload_id`) so only unreferenced uploads are purged. Drop the two unused `row_group` values in a migration. Keep the `cluster` rows as history and say so in the handover. |
-| F8 | `upload_rows.status` disagrees with `row_group`, and the column is nullable. | 98 rows have `row_group = rejected` and `status = ready`. The CHECK allows NULL. | Find the writer that sets `ready` on rejected rows, fix it, backfill, then make `status` NOT NULL. |
-| F9 | Some controlled-looking fields are plain text. | `segments.section` has no CHECK although the UI offers four values (24 of 24 segments in dev have it NULL, so a CHECK is safe today). `measurements.test_method` (value `OTDR`), `data_edits.entity`, `data_edits.field` and `upload_rows.entity` are also free text. | Add a CHECK on `segments.section` (NULL or the four values). Leave the other four as labels and list their allowed values in the developer guide. |
-| F10 | Seven foreign keys have no index. | `data_edits.user_id`, `customers.created_by`, `measurements.created_by`, `measurements.upload_id`, `uploads.user_id`, `sites.lrd_site_id`, `reservation_events.customer_id`. | Add the seven indexes in one migration. Low urgency: the tables are small. Add a trigram index on `reservations.srf_id` only if the UI gets an SRF search. |
-| F18 | Expired sessions are never purged. | 35 expired rows in `sessions` in dev. | Delete expired rows at login or in a daily job (`job_runs` could serve as the once-a-day guard it was meant for). |
+| F7 | Upload staging grows without limit, and the history keeps rows of removed features. | `upload_rows` holds thousands of `missing` rows. 240 staged uploads are more than 7 days old and none was discarded. `upload_rows.row_group` values `changed` and `conflict` are written by the segment list and reservation uploads, so they stay. `data_edits` has 42 rows with entity `cluster`. | Add a scheduled purge (or a "discard stale staged uploads" action) for staged uploads older than a set age; this needs a rule for the append-only `data_edits` link (`data_edits.upload_id`) so only unreferenced uploads are purged. Keep the `cluster` rows as history and say so in the handover. |
+| F8 | `upload_rows.status` disagrees with `row_group` on some rows. | 98 rows have `row_group = rejected` and `status = ready`. NULL is meant on `missing` rows (no file row), so the column stays nullable. | Find the writer that sets `ready` on rejected rows, fix it and backfill. |
+| F9 | Some controlled-looking fields are plain text. | `segments.section` has no CHECK although the UI offers four values (24 of 24 segments in dev have it NULL, so a CHECK is safe today). `measurements.test_method` (value `OTDR`), `data_edits.entity`, `data_edits.field` and `upload_rows.entity` are also free text. | A CHECK on `segments.section` would make segment list uploads with other text fail at apply: the upload accepts any text (`segments.section` is plain text by design). Add one only together with an upload check that marks other values Needs review. Leave the other four as labels and list their allowed values in the developer guide. |
+| F18 | Expired sessions are never purged. | 35 expired rows in `sessions` in dev. | Delete expired rows at login or in a daily job (a daily job needs its own run record; `job_runs` was dropped unused in 0017). |
 | F19 | `routes.geom` has no spatial index; `kmz_elements.geom` is generic. | GiST exists on `sites.geom` and `kmz_elements.geom` only. `kmz_elements.geom` holds Point, LineString, Polygon and MultiPolygon (type `geometry(Geometry, 4326)`). All SRIDs are 4326. | Add a GiST index on `routes.geom` if routes grow past a few hundred rows. No change needed for `kmz_elements`. |
-| F20 | Nullable columns that are really required, and one stale text. | `segments.region` has no NULL rows but allows NULL. `segments.distance_km` has 1 NULL row. `segments.survey_cores` NULL is meant (not verified). `api/app/admin_edits/ports.py` line 1 still mentions paste ports. | Make `region` NOT NULL after checking that no upload path can leave it empty. Decide whether a segment without a distance is allowed and say so in the guide. Fix the docstring. |
+| F20 | Nullable columns that are really required. | `segments.region` allows NULL, and the segment list upload and Edit segment insert segments without it; only the Excel reservation import and the DEV seeds set it. `segments.distance_km` has 1 NULL row. `segments.survey_cores` NULL is meant (not verified). | Keep `region` nullable unless the segment list upload and Edit segment get a Region field. Decide whether a segment without a distance is allowed and say so in the guide. |
 | F3 | `cores.in_use` is seeded/legacy, and history does not back it. | 24 cores are `in_use` in dev; 20 of them have no `service_cores` row and no hold. Migration 0014 clears `in_use` on cores that have a hold, so only held cores follow events. | In production treat `in_use` as a value that should follow `service_cores`. Backfill or document any `in_use` core that has no `in_service` event, or derive the flag from `service_cores`. |
-| F4 | `job_runs` is unused. | Appears only in `models.py`; 0 rows. | Drop it, or use it for the daily-digest guard. |
-| F5 | Unused and import-only columns on `reservations`. | `contractor`, `monitoring_code`, `fiber_monitored` appear only in `models.py`. `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` appear only in the Excel import path. All are NULL on every row. | Drop the three unused columns in a migration (the table is append-only, so disable the trigger inside the migration), and keep the import-only ones until the Excel import is closed for good. |
+| F5 | Import-only columns on `reservations`. | `group_label`, `additional`, `cv_ready_date`, `port_info_raw`, `remark` appear only in the Excel import path. All are NULL on every row. | Keep them until the Excel import is closed for good, then drop them in a migration (DDL does not fire the append-only row trigger). |
 | F21 | Port-to-segment site match is code only. | See "Where rules live". 0 mismatches today. | Keep the application check; a composite FK is possible but heavy. |
