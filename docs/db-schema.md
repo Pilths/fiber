@@ -4,7 +4,7 @@ Read from the live dev database `fiber` (PostgreSQL + PostGIS + pg_trgm) on 3 De
 
 Facts that shape the ERD:
 
-- 27 application tables, 4 views, 1 trigger function. Every table has a primary key.
+- 22 application tables (plus the system tables `alembic_version` and PostGIS `spatial_ref_sys`), 4 views, 1 trigger function. Every table has a primary key.
 - There is **no** `racks`, `planners` or `roles` table. A planner is a `users` row with `role = 'planner'`; roles are a CHECK (`planner`, `admin`). Racks, frames and trays exist only as text inside `ports.port_id` (for example `FDF1-MOD2-T3-P5`).
 - There are **no database enums**. Every controlled set is a CHECK constraint on a `text` column, or is derived in a view.
 - All 43 foreign keys are `ON DELETE NO ACTION` and `ON UPDATE NO ACTION`. Nothing is deleted by design.
