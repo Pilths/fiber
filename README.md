@@ -19,6 +19,4 @@ docker compose exec api python -m app.create_admin USERNAME "Display name"
 ```
 
 The site is http://SERVER:8000 (`API_PORT` in `.env`). `create_admin` asks for the password.
-Back up before every update: `./scripts/backup-db.sh`, then `docker compose up -d --build` and `alembic upgrade head`.
-
-The database has one migration, `api/alembic/versions/0001_baseline.py`.
+To update: `git pull`, then `docker compose up -d --build` and `docker compose exec api alembic upgrade head`.

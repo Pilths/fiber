@@ -67,7 +67,7 @@ export function rowAction(reservation: Reservation): { name: string; label: stri
 }
 
 // The open form of one reservation: reject or decline-release ask for remarks; the other three ask for cores.
-export type Mode = "reject" | "decline-release" | "request-release" | "mark-in-service" | "undo-in-service" | null;
+type Mode = "reject" | "decline-release" | "request-release" | "mark-in-service" | "undo-in-service" | null;
 
 // The cores that are on a reservation: all of them when it was withdrawn or rejected (nothing is held then), the
 // held ones otherwise (a core that is not held on an approved or ended reservation was released).
@@ -93,7 +93,7 @@ export function groupCores(reservation: Reservation) {
 }
 
 // Segment names of a reservation: the named cores' segments, then the count-only segment.
-export function segmentNames(reservation: Reservation): string[] {
+function segmentNames(reservation: Reservation): string[] {
   const names = groupCores(reservation).map(([segment]) => segment);
   const counted = reservation.unassigned_segment;
   if (counted && !names.includes(counted)) {

@@ -17,14 +17,14 @@ function luminance([red, green, blue]: Rgb): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function contrast(first: Rgb, second: Rgb): number {
+function contrast(first: Rgb, second: Rgb): number {
   const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
   return (light + 0.05) / (dark + 0.05);
 }
 
 const mix = (low: Rgb, high: Rgb, at: number): Rgb => low.map((value, index) => Math.round(value + (high[index] - value) * at)) as Rgb;
 
-export type HeatCell = { background: string; color: string; ratio: number };
+type HeatCell = { background: string; color: string; ratio: number };
 
 // `at` is 0 (fewest) to 1 (most); `ink` is the dark text colour as hex.
 export function heatCell(at: number, low: string, middle: string, high: string, ink: string): HeatCell {

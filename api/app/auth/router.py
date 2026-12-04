@@ -55,11 +55,6 @@ def temp_password() -> str:
     return secrets.token_urlsafe(12)
 
 
-def clear_login_throttle() -> None:
-    with _failed_logins_lock:
-        _failed_logins.clear()
-
-
 def _recent_failures(key: str, now: float) -> list[float]:
     recent = [at for at in _failed_logins.get(key, []) if now - at < FAILED_LOGIN_WINDOW_SECONDS]
     if recent:

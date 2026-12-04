@@ -6,8 +6,8 @@ import { segmentName } from "@/lib/status";
 
 export type RouteLine = components["schemas"]["KmzRouteLineOut"];
 export type Group = "ready" | "check" | "skipped";
-export type SegmentInfo = { id: number; name: string; siteIds: [number, number] | null; shaped: boolean };
-export type SitePoint = { name: string; lonLat: [number, number] };
+type SegmentInfo = { id: number; name: string; siteIds: [number, number] | null; shaped: boolean };
+type SitePoint = { name: string; lonLat: [number, number] };
 type Applied = components["schemas"]["KmzApplyOut"];
 
 // Segments (all, for the dropdowns), which ones already have a line on the map, and the site points.
@@ -37,7 +37,7 @@ async function loadNetwork(): Promise<{ segments: Map<number, SegmentInfo>; site
 }
 
 // A line equal to a stored route, or drawn twice in the file, starts in Skipped.
-export function startsTicked(line: RouteLine): boolean {
+function startsTicked(line: RouteLine): boolean {
   return !line.same && !line.duplicate;
 }
 

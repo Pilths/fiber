@@ -29,7 +29,7 @@ export type RouteOption = {
   fewest_free: number;
 };
 type Result = { options: RouteOption[]; message: string | null };
-export type FieldErrors = Partial<Record<"from" | "to" | "cores_needed" | "form", string>>;
+type FieldErrors = Partial<Record<"from" | "to" | "cores_needed" | "form", string>>;
 type Fetched = { key: string; result: Result | null; errors: FieldErrors };
 
 // Shareable selection:

@@ -3,8 +3,8 @@ import { type Reservation, reservationRoute, type Shown, shownStatus } from "@/c
 import { hopText } from "@/lib/routeChain";
 
 export type Sort = "newest" | "oldest" | "planned";
-export type ChipKey = "all" | "needs" | "pending" | "stale";
-export type ListView = { q: string; status: "" | Shown; sort: Sort; chip: ChipKey; planner: string };
+type ChipKey = "all" | "needs" | "pending" | "stale";
+type ListView = { q: string; status: "" | Shown; sort: Sort; chip: ChipKey; planner: string };
 
 const START: ListView = { q: "", status: "", sort: "newest", chip: "all", planner: "" };
 

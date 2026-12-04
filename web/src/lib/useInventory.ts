@@ -7,7 +7,7 @@ import { inFilter, NO_FILTER, segmentName, type LossDetail, type SegmentFilter }
 import { useRoutePlanner, type RouteOption } from "@/lib/useRoutePlanner";
 import { ignoreFailure } from "@/lib/utils";
 
-export type Segment = components["schemas"]["SegmentSummary"];
+type Segment = components["schemas"]["SegmentSummary"];
 export type Detail = components["schemas"]["SegmentDetail"];
 
 // Selection lives in the URL hash so links can be shared: #segment=<site A> - <site B>.

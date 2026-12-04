@@ -88,7 +88,7 @@ type Drawer = ReturnType<typeof useCoreDrawer>;
 // The holder comes from GET /api/cores/{id}: everyone sees who holds a core; buttons follow holder.actions.
 // Loss is per core: `calc` is the core's calculated loss (the segment's formula when the core has no row),
 // `loss` its tests.
-export function CoreDrawer({ core, segment, ends, me, onClose, onChanged, loss, calc }: {
+function CoreDrawer({ core, segment, ends, me, onClose, onChanged, loss, calc }: {
   core: Core;
   segment: string;
   ends: [string, string];

@@ -17,11 +17,11 @@ const FIELD: Record<string, string> = {
   site_b_id: "Site B (id)", survey_cores: "Verified cores", cable_size: "Total cores", fiber_cut: "Fiber cut",
   route: "Route", section: "Section", kind: "Type", name: "Name", location: "Location", active: "Active", status: "Status",
 };
-export const SECTIONS = ["North to North", "North to Central", "Central to Central", "Central to South", "South to South"];
+const SECTIONS = ["North to North", "North to Central", "Central to Central", "Central to South", "South to South"];
 const lbl = "lbl mb-1 block text-body! text-foreground!";
 
 // Latest edits of one item as a table, newest first (same look as the reservation history).
-export function EditHistory({ rows }: { rows: Row[] }) {
+function EditHistory({ rows }: { rows: Row[] }) {
   return (
     <section className="mt-4 border-t pt-3 text-body" aria-labelledby="edit-history-h" data-testid="edit-history">
       <h3 id="edit-history-h" className="font-semibold">History</h3>
@@ -59,7 +59,7 @@ function Remarks({ value, onChange, autoFocus }: {
 }
 
 // Site typeahead on the native <datalist>; a name must match one from the list to count.
-export function SitePicker({ label, site, onPick }: {
+function SitePicker({ label, site, onPick }: {
   label: string; site: Site | null; onPick: (site: Site | null) => void;
 }) {
   const id = useId();

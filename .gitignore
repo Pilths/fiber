@@ -23,8 +23,5 @@ Thumbs.db
 # Workbooks for the app.load_* commands
 api/data/
 
-# Database backups from scripts/backup-db.sh (real data, never commit)
-backups/
-
 # Built web app, copied in by the production image only
 api/static/

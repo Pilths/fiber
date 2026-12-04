@@ -39,7 +39,7 @@ function isPmtilesError(event: unknown): boolean {
   return sourceId === "pm" || /pmtiles/i.test(message);
 }
 
-export type NetworkMapOptions = {
+type NetworkMapOptions = {
   selectedIds: number[];
   routeKey: string | null;
   version: number;

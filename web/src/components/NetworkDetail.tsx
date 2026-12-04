@@ -116,7 +116,7 @@ function KmzLink({ segment, ids, route }: { segment: Detail; ids?: number[]; rou
   );
 }
 
-export type Leg = {
+type Leg = {
   id: number;
   a: string;
   b: string;

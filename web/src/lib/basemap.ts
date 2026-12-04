@@ -10,8 +10,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Protocol } from "pmtiles";
 import malaysiaOutline from "./malaysiaOutline.json";
 
-export const PMTILES = "/map/malaysia.pmtiles";
-export const GLYPH_PROBE = "/map/fonts/Noto Sans Regular/0-255.pbf";
+const PMTILES = "/map/malaysia.pmtiles";
+const GLYPH_PROBE = "/map/fonts/Noto Sans Regular/0-255.pbf";
 
 setWorkerUrl(workerUrl);
 addProtocol("pmtiles", new Protocol().tile);
