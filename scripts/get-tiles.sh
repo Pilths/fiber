@@ -4,10 +4,24 @@
 #   fonts/Noto Sans Regular/*.pbf  label glyphs for the basemap style (the only font stack it uses)
 # Run once per machine that has internet (personal laptop, dev VM, prod VM). The app never fetches these at runtime
 # from the internet; without them the map still draws segments and sites on a plain background.
-# Optional: BUILD=YYYYMMDD picks a Protomaps daily build (default: yesterday, UTC).
+# Optional: BUILD=YYYYMMDD picks a Protomaps daily build (default: newest of the last 7 days, UTC).
 set -eu
 cd "$(dirname "$0")/.."
-BUILD="${BUILD:-$(date -u -d yesterday +%Y%m%d)}"
+# Default: newest daily build that exists (tries yesterday, then up to 6 days older; some days have no build).
+if [ -z "${BUILD:-}" ]; then
+  for days_ago in 1 2 3 4 5 6 7; do
+    candidate=$(date -u -d "$days_ago days ago" +%Y%m%d)
+    if curl -fsI "https://build.protomaps.com/$candidate.pmtiles" > /dev/null; then
+      BUILD=$candidate
+      break
+    fi
+    echo "No Protomaps build for $candidate, trying an older day..."
+  done
+fi
+if [ -z "${BUILD:-}" ]; then
+  echo "No Protomaps build found in the last 7 days. Set BUILD=YYYYMMDD." >&2
+  exit 1
+fi
 # protomaps/basemaps-assets, pinned commit (2025-10-31); fonts are SIL OFL (OFL.txt is copied next to them).
 ASSETS_SHA=028c18f713baecad011301ff7a69acc39bcc2ae7
 FONT="Noto Sans Regular"
